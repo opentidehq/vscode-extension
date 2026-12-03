@@ -9,10 +9,10 @@ those of the opentide release it ships, and every release is stable.
 
 ### Fixed
 
-- **Snippets and completions show up as you type a value in threats, objectives and rules.** Typing
-  `tide-sentinel` after `sentinel: ` now opens the suggestion list, as it does in a YAML file.
-  Before, only Ctrl+Space showed it. Object files now turn on `editor.quickSuggestions` for strings,
-  as VS Code's YAML does ([#164](https://github.com/opentidehq/vscode-extension/issues/164)).
+- **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
+  `sentinel: ` in a threat, objective or rule opens the suggestion list, as in a YAML file; before,
+  only Ctrl+Space showed it. Object files turn on `editor.quickSuggestions` for strings, as VS
+  Code's YAML does ([#164](https://github.com/opentidehq/vscode-extension/issues/164)).
 
 ## [1.1.1] - 2026-11-27
 

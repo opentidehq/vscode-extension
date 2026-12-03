@@ -318,8 +318,6 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.quickSuggestions": {
-          "other": "on",
-          "comments": "off",
           "strings": "on"
         }
       },
@@ -331,8 +329,6 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.quickSuggestions": {
-          "other": "on",
-          "comments": "off",
           "strings": "on"
         }
       },
@@ -344,8 +340,6 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.quickSuggestions": {
-          "other": "on",
-          "comments": "off",
           "strings": "on"
         }
       },
@@ -357,8 +351,6 @@
         "editor.insertSpaces": true,
         "editor.tabSize": 2,
         "editor.quickSuggestions": {
-          "other": "on",
-          "comments": "off",
           "strings": "on"
         }
       },
