@@ -7,6 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
+  `sentinel: ` in a threat, objective or rule opens the suggestion list, as in a YAML file; before,
+  only Ctrl+Space showed it. Object files turn on `editor.quickSuggestions` for strings, as VS
+  Code's YAML does ([#164](https://github.com/opentidehq/vscode-extension/issues/164)).
+
 ## [1.1.1] - 2026-11-27
 
 Fixes 1.1.0's file icons: threats, objectives and rules now show their own in the Explorer and tabs. It

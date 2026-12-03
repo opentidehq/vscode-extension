@@ -191,6 +191,19 @@ describe("package.json", () => {
     assert.equal(pkg.contributes.configurationDefaults["[opentide-yaml]"]["editor.tabSize"], 2);
   });
 
+  it("opens the suggestion list while typing a value in an object file, as VS Code's YAML does", () => {
+    // A value after `key: ` is a string token, and editor.quickSuggestions leaves strings off: no
+    // tide-<platform> snippet after `sentinel: `, no value completion, without Ctrl+Space (#164).
+    // Only `strings`, as VS Code sets for [yaml]: a language default's other keys would override
+    // the user's own `other` and `comments`.
+    for (const id of ["opentide-yaml", "opentide-threat", "opentide-objective", "opentide-rule"])
+      assert.deepEqual(
+        pkg.contributes.configurationDefaults[`[${id}]`]["editor.quickSuggestions"],
+        { strings: "on" },
+        id,
+      );
+  });
+
   it("tests for an object file by every object language, never opentide-yaml alone", () => {
     // A threat, an objective and a rule are opentide-threat, opentide-objective and opentide-rule.
     const whens = [];
