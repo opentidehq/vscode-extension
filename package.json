@@ -316,7 +316,12 @@
           "source.fixAll.opentide": "never"
         },
         "editor.insertSpaces": true,
-        "editor.tabSize": 2
+        "editor.tabSize": 2,
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        }
       },
       "[opentide-threat]": {
         "editor.semanticHighlighting.enabled": true,
@@ -324,7 +329,12 @@
           "source.fixAll.opentide": "never"
         },
         "editor.insertSpaces": true,
-        "editor.tabSize": 2
+        "editor.tabSize": 2,
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        }
       },
       "[opentide-objective]": {
         "editor.semanticHighlighting.enabled": true,
@@ -332,7 +342,12 @@
           "source.fixAll.opentide": "never"
         },
         "editor.insertSpaces": true,
-        "editor.tabSize": 2
+        "editor.tabSize": 2,
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        }
       },
       "[opentide-rule]": {
         "editor.semanticHighlighting.enabled": true,
@@ -340,7 +355,12 @@
           "source.fixAll.opentide": "never"
         },
         "editor.insertSpaces": true,
-        "editor.tabSize": 2
+        "editor.tabSize": 2,
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        }
       },
       "[opentide-config]": {
         "editor.semanticHighlighting.enabled": true,
