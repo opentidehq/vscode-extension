@@ -3,6 +3,7 @@ import * as assert from "node:assert/strict";
 import type { CatalogState } from "../../../src/core/catalog/store";
 import {
   buildCatalogue,
+  folderOf,
   fromSymbols,
   isEmptyRepository,
   platformsText,
@@ -128,6 +129,50 @@ describe("sidebar: catalogue", () => {
       "T1003 OS Credential Dumping",
       "T1003.001 LSASS Memory",
     ]);
+  });
+
+  it("groups every object by the folder its file is in, so several object folders stay apart", () => {
+    const doc = catalog();
+    const objects = [
+      ...doc.objects,
+      object({ uuid: "r5", type: "rule", name: "Splunk rule", path: "detections/splunk/a.yaml" }),
+      object({ uuid: "t2", type: "threat", name: "Top threat", path: "top.yaml" }),
+    ];
+    const model = one(ready({ ...doc, objects }), { groupBy: "folder" });
+    assert.equal(model.description, "by folder");
+    assert.deepEqual(labels(model.nodes), [
+      "Workspace root",
+      "detections/splunk",
+      "objects/objectives",
+      "objects/rules",
+      "objects/threats",
+      "Files that failed to load",
+    ]);
+    const rules = find(model.nodes, "objects/rules");
+    assert.equal(rules.description, "4");
+    assert.equal(rules.tooltip, "objects/rules/");
+    assert.deepEqual(labels(rules.children ?? []), [
+      "Dangling rule",
+      "LSASS dump via comsvcs",
+      "Orphan rule",
+      "Suspicious LSASS Access",
+    ]);
+    assert.equal(rules.children?.[0]?.ref?.kind, "object");
+    assert.equal(find(model.nodes, "Workspace root").children?.[0]?.label, "Top threat");
+    // Threats, then objectives, then rules within a folder.
+    const mixed = one(
+      ready({
+        ...doc,
+        objects: [
+          object({ uuid: "a", type: "rule", name: "A rule", path: "x/a.yaml" }),
+          object({ uuid: "b", type: "threat", name: "B threat", path: "x/b.yaml" }),
+        ],
+      }),
+      { groupBy: "folder" },
+    );
+    assert.deepEqual(labels(mixed.nodes[0]?.children ?? []), ["B threat", "A rule"]);
+    assert.equal(folderOf("a/b/c.yaml"), "a/b");
+    assert.equal(folderOf("c.yaml"), "");
   });
 
   it("filters by name, UUID or technique, keeping ancestors and recounting groups", () => {
