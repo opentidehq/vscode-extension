@@ -93,6 +93,11 @@
     "onLanguage:kuery",
     "onLanguage:lucene",
     "onLanguage:falco",
+    "onLanguage:cql",
+    "onLanguage:yara",
+    "onLanguage:exabeam",
+    "onLanguage:yaral",
+    "onLanguage:datadog",
     "onMcpCollection:opentide",
     "onWebviewPanel:opentide.graph",
     "onStartupFinished",
@@ -266,6 +271,9 @@
           "CQL",
           "cql"
         ],
+        "extensions": [
+          ".cql"
+        ],
         "configuration": "./language-configuration/cql.json"
       },
       {
@@ -273,6 +281,9 @@
         "aliases": [
           "Exabeam",
           "exabeam"
+        ],
+        "extensions": [
+          ".exabeam"
         ],
         "configuration": "./language-configuration/exabeam.json"
       },
@@ -282,6 +293,10 @@
           "YARA",
           "yara"
         ],
+        "extensions": [
+          ".yar",
+          ".yara"
+        ],
         "configuration": "./language-configuration/yara.json"
       },
       {
@@ -290,7 +305,22 @@
           "YARA-L",
           "yaral"
         ],
+        "extensions": [
+          ".yaral",
+          ".yl2"
+        ],
         "configuration": "./language-configuration/yaral.json"
+      },
+      {
+        "id": "datadog",
+        "aliases": [
+          "Datadog search syntax",
+          "datadog"
+        ],
+        "extensions": [
+          ".datadog"
+        ],
+        "configuration": "./language-configuration/datadog.json"
       }
     ],
     "viewsContainers": {
@@ -411,6 +441,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[yaral]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[datadog]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -2199,6 +2232,11 @@
         "path": "./syntaxes/cql.tmLanguage.json"
       },
       {
+        "language": "datadog",
+        "scopeName": "source.datadog",
+        "path": "./syntaxes/datadog.tmLanguage.json"
+      },
+      {
         "language": "eql",
         "scopeName": "source.eql",
         "path": "./syntaxes/eql.tmLanguage.json"
@@ -2244,8 +2282,10 @@
         "path": "./syntaxes/tide.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.cql": "cql",
+          "meta.embedded.block.datadog": "datadog",
           "meta.embedded.block.eql": "eql",
           "meta.embedded.block.esql": "esql",
+          "meta.embedded.block.exabeam": "exabeam",
           "meta.embedded.block.falco": "falco",
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
@@ -2260,8 +2300,10 @@
         "path": "./syntaxes/opentide-threat.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.cql": "cql",
+          "meta.embedded.block.datadog": "datadog",
           "meta.embedded.block.eql": "eql",
           "meta.embedded.block.esql": "esql",
+          "meta.embedded.block.exabeam": "exabeam",
           "meta.embedded.block.falco": "falco",
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
@@ -2276,8 +2318,10 @@
         "path": "./syntaxes/opentide-objective.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.cql": "cql",
+          "meta.embedded.block.datadog": "datadog",
           "meta.embedded.block.eql": "eql",
           "meta.embedded.block.esql": "esql",
+          "meta.embedded.block.exabeam": "exabeam",
           "meta.embedded.block.falco": "falco",
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
@@ -2292,8 +2336,10 @@
         "path": "./syntaxes/opentide-rule.tmLanguage.json",
         "embeddedLanguages": {
           "meta.embedded.block.cql": "cql",
+          "meta.embedded.block.datadog": "datadog",
           "meta.embedded.block.eql": "eql",
           "meta.embedded.block.esql": "esql",
+          "meta.embedded.block.exabeam": "exabeam",
           "meta.embedded.block.falco": "falco",
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
@@ -3273,7 +3319,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.4",
-    "@opentide/wasi-host": "1.1.0",
+    "@opentide/wasi-host": "1.2.0",
     "@vscode/codicons": "0.0.45",
     "@vscode/wasm-wasi": "1.0.1",
     "cytoscape": "3.35.0",

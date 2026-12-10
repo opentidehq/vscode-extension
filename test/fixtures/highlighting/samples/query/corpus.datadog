@@ -1,0 +1,43 @@
+*:mimikatz
+
+source:okta AND @evt.outcome:FAILURE
+
+@user.first\ name:alice
+
+#duration_ms:>500
+
+CIDR(@network.client.ip, fc00::/7)
+
+CIDR(@network.client.ip, 10.0.0.0/8, 172.16.0.0/12)
+
+@duration:>=100ms
+
+@evt.name:ConsoleLogin
+
+(source:okta OR source:auth0) @evt.outcome:FAILURE
+
+*:*
+
+-@level:Error NOT (status:debug)
+
+source:okta OR source:auth0
+
+"hello world"
+
+"service.status":disabled
+
+@http.status_code:[400 TO 499]
+
+@timestamp:[2024-01-01T00:00:00 TO *]
+
+service:web-api
+
+web* a?b waiting\ un*
+
+@user_perms:(4 AND 6)
+
+env:(prod OR staging)
+
+@process.args:(-*)
+
+@http.status_code:(500 OR 503)

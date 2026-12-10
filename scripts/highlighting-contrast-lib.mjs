@@ -338,6 +338,7 @@ export function semanticHighlightingOn(pkg, theme, language) {
 const LANGUAGE_OF_EXTENSION = {
   yaml: "opentide-yaml",
   cql: "cql",
+  datadog: "datadog",
   eql: "eql",
   esql: "esql",
   exabeam: "exabeam",
