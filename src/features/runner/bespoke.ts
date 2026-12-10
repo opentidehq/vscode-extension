@@ -1,5 +1,6 @@
 // Logic of the palette commands SPEC §11 gives a home of their own: Generate…, Open generated docs, Show
-// vocabulary…, Show unreviewed rules, Explain a code…. vscode-free.
+// vocabulary…, Show unreviewed rules, Explain a code…, Validate changed queries on tenants…, Fix filenames….
+// vscode-free.
 import type { CommandTree } from "../../core/capabilities/tree";
 
 // ---------------------------------------------------------------------------------------------- generate
@@ -217,4 +218,101 @@ export function explainMarkdown(document: unknown): string {
   if (typeof d.markdown === "string" && d.markdown.trim()) return d.markdown;
   const code = typeof d.code === "string" ? d.code : "code";
   return `# ${code}\n\n${typeof d.meaning === "string" ? d.meaning : ""}\n`;
+}
+
+// ------------------------------------------------------------------- changed queries on tenants (#40)
+
+/** What `hasOption` answers: the capabilities or a command tree. */
+interface Options {
+  hasOption(path: string, flag: string): boolean;
+}
+
+/** Whether the active opentide has `validate query --changed --live --platform`. */
+export function supportsChangedLive(options: Options): boolean {
+  return ["--changed", "--live", "--platform"].every((flag) => options.hasOption("validate query", flag));
+}
+
+/**
+ * The platforms "Validate Changed Queries on Tenants" offers, from `info`: the enabled ones whose tenants
+ * can check a query (`can_validate`; a platform that does not say is offered, and opentide answers for it).
+ */
+export function liveValidationPlatforms(info: unknown): string[] {
+  const list = (info as { platforms?: unknown } | null)?.platforms;
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && !Array.isArray(p))
+    .filter((p) => typeof p.name === "string" && p.enabled === true && p.can_validate !== false)
+    .map((p) => String(p.name));
+}
+
+/** `validate query --changed --live --platform <platform>`: `--live` checks one platform's tenants. */
+export function changedLiveArgv(platform: string): string[] {
+  return ["validate", "query", "--changed", "--live", "--platform", platform];
+}
+
+// ------------------------------------------------------------------------------- fix filenames (#40)
+
+/** Whether the active opentide has `lint --fix --file`: the renames the user keeps, and only those. */
+export function supportsFixFilenames(options: Options): boolean {
+  return options.hasOption("lint", "--fix") && options.hasOption("lint", "--file");
+}
+
+/** A rename `lint --fix` makes: workspace-relative, `/`-separated paths. */
+export interface FilenameRename {
+  readonly from: string;
+  readonly to: string;
+}
+
+const FILENAME_MISMATCH = "filename_mismatch";
+
+const findingsOf = (document: unknown): Record<string, unknown>[] => {
+  const list = (document as { findings?: unknown } | null)?.findings;
+  if (!Array.isArray(list)) return [];
+  return list.filter(
+    (f): f is Record<string, unknown> => typeof f === "object" && f !== null && !Array.isArray(f),
+  );
+};
+
+/**
+ * The renames `lint --fix` would make, from a `lint` run without `--fix`: each `filename_mismatch` finding
+ * names the file (`path`) and the name its object's name gives (`expected`). Sorted, one per file.
+ */
+export function filenameRenames(document: unknown): FilenameRename[] {
+  const out = new Map<string, FilenameRename>();
+  for (const finding of findingsOf(document)) {
+    if (finding.code !== FILENAME_MISMATCH || finding.fixed === true) continue;
+    const { path: from, expected: to } = finding;
+    if (typeof from !== "string" || typeof to !== "string" || !from || !to || from === to) continue;
+    if (!out.has(from)) out.set(from, { from, to });
+  }
+  return [...out.values()].sort((a, b) => a.from.localeCompare(b.from));
+}
+
+/** `lint --fix --file <from>…`: renames the picked files, and no other. */
+export function fixFilenamesArgv(renames: readonly FilenameRename[]): string[] {
+  return ["lint", "--fix", ...renames.flatMap((rename) => ["--file", rename.from])];
+}
+
+export interface RenameOutcome {
+  /** What opentide renamed (`fixed: true`; `from` is the path before). */
+  readonly renamed: FilenameRename[];
+  /** What it tried and left (`fixed: false`), with its message: the target exists, the rename failed. */
+  readonly skipped: { readonly path: string; readonly message: string }[];
+}
+
+/** What a `lint --fix` run renamed and what it left, from its findings. */
+export function renameOutcome(document: unknown): RenameOutcome {
+  const renamed: FilenameRename[] = [];
+  const skipped: { path: string; message: string }[] = [];
+  for (const finding of findingsOf(document)) {
+    if (finding.code !== FILENAME_MISMATCH || typeof finding.path !== "string") continue;
+    if (finding.fixed === true && typeof finding.from === "string")
+      renamed.push({ from: finding.from, to: finding.path });
+    else if (finding.fixed === false)
+      skipped.push({
+        path: finding.path,
+        message: typeof finding.message === "string" ? finding.message : "",
+      });
+  }
+  return { renamed, skipped };
 }

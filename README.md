@@ -312,7 +312,8 @@ The editor never deploys: copy the deploy command or a ready-made CI step instea
   CI.
 - **Palette:** Generate… (pick phases), Open Generated Docs, Show Vocabulary…, Show Unreviewed Rules,
   Preview Sharing, Show Sharing Status, Show Sharing Targets, Open TUI in Terminal, Show Last Command
-  Result.
+  Result, Validate Changed Queries on Tenants… (`validate query --changed --live`, one platform at a
+  time), Fix Filenames… (lists the renames `lint --fix` would make; opentide renames the ones you keep).
 - **Tasks:** `{ "type": "opentide", "command": "validate", "args": ["--strict"], "problemMatcher":
   "$opentide" }`. The provider lists validate, lint, generate, deploy --dry-run and validate query. Bind
   one to a key with `workbench.action.tasks.runTask`, or bind `opentide.runner.run` with
