@@ -22,6 +22,11 @@ those of the opentide release it ships, and every release is stable.
 - **Open Generated Docs in the editor title of threats, objectives and rules.** It opens that object's
   own page from `opentide generate docs`. When there is none yet, it offers to generate the docs
   ([#39](https://github.com/opentidehq/vscode-extension/issues/39)).
+- **See where a rule is deployed.** Hover a rule in the Catalogue, or open the `{}` language status
+  of a rule file, for its deployment state: `CrowdStrike ✓ prod · SentinelOne —`. It reads
+  `.opentide/states/deployment/` through opentide; `—` means none recorded. Platforms without a
+  vendor rule id, such as Sentinel and Splunk, record no state, so they always show `—`. The status
+  entry's link previews the rule's deploy ([#38](https://github.com/opentidehq/vscode-extension/issues/38)).
 - **A Search panel.** The new **Search** view in the opentide sidebar keeps a Find Detection query
   open, with counts by type, platform, status and technique; choose one to narrow the search.
   Select many results to validate them, show them in the graph or preview their deploy, and save
