@@ -9,11 +9,24 @@ those of the opentide release it ships, and every release is stable.
 
 ### Added
 
+- **Datadog search syntax.** `.datadog` files are the `datadog` language, checked and coloured by
+  the language server, and a rule's `configurations.datadog` queries are highlighted as Datadog
+  search ([opentide#1922](https://github.com/opentidehq/opentide/issues/1922)).
 - **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
   and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
   ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
 
+### Changed
+
+- **The extension carries opentide 1.2.0.** The WASI module, the engine and the grammars come from
+  opentide 1.2.0, and CI tests against it. The grammars highlight an Elastic query in the language
+  its `type` and `language` name, `type: query` as Kibana KQL, and Exabeam's list-item queries.
+
 ### Fixed
+
+- **Standalone CQL, YARA, Exabeam and YARA-L files are checked.** `.cql`, `.yar`, `.yara`,
+  `.exabeam`, `.yaral` and `.yl2` files now open in their language and reach the language server;
+  before, only the queries inside a rule did.
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
   `sentinel: ` in a threat, objective or rule opens the suggestion list, as in a YAML file; before,

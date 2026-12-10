@@ -14,7 +14,12 @@
     "onLanguage:eql",
     "onLanguage:kuery",
     "onLanguage:lucene",
-    "onLanguage:falco"
+    "onLanguage:falco",
+    "onLanguage:cql",
+    "onLanguage:yara",
+    "onLanguage:exabeam",
+    "onLanguage:yaral",
+    "onLanguage:datadog"
   ],
   "contributes": {
     "languages": [
@@ -113,22 +118,32 @@
       {
         "id": "cql",
         "aliases": ["CrowdStrike Query Language", "CQL", "cql"],
+        "extensions": [".cql"],
         "configuration": "./language-configuration/cql.json"
       },
       {
         "id": "exabeam",
         "aliases": ["Exabeam", "exabeam"],
+        "extensions": [".exabeam"],
         "configuration": "./language-configuration/exabeam.json"
       },
       {
         "id": "yara",
         "aliases": ["YARA", "yara"],
+        "extensions": [".yar", ".yara"],
         "configuration": "./language-configuration/yara.json"
       },
       {
         "id": "yaral",
         "aliases": ["YARA-L", "yaral"],
+        "extensions": [".yaral", ".yl2"],
         "configuration": "./language-configuration/yaral.json"
+      },
+      {
+        "id": "datadog",
+        "aliases": ["Datadog search syntax", "datadog"],
+        "extensions": [".datadog"],
+        "configuration": "./language-configuration/datadog.json"
       }
     ],
     "viewsContainers": {
@@ -242,6 +257,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[yaral]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[datadog]": {
         "editor.semanticHighlighting.enabled": true
       }
     },

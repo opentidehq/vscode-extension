@@ -3,7 +3,7 @@
 The data of `test/scripts/highlighting-contrast.test.mjs`. `scripts/highlighting-contrast.mjs` writes what is generated.
 
 - `samples/query/corpus.<language>`: the `*__valid` files of opentide's `crates/testdata/corpus/<language>` at
-  v1.0.0, one after the other, without their `prod:` header lines (EUPL-1.2, opentidehq/opentide).
+  v1.0.0 (`corpus.datadog` at v1.2.0), one after the other, without their `prod:` header lines (EUPL-1.2, opentidehq/opentide).
 - `samples/yaml/`: opentide's golden rules (`tests/golden/payloads/corpus/objects/rules`: sentinel-full,
   splunk-full, elastic-*, crowdstrike-full, sysdig-full, carbon-black-full, s1-single, harfanglab-yara),
   `microsoft-defender.yaml` (`tests/golden/fixtures/deploy-tenants/objects/rules/microsoft-defender-a-create.yaml`)
