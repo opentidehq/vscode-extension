@@ -1,7 +1,7 @@
 // The handoff from the TextMate grammar to the language server's semantic tokens (the QA report
 // docs/qa/highlighting-v0.3.0.md, on the branch test/wasi-e2e-2026-11-21 only): the YAML structure must have the
 // colours before the server's tokens that it has after.
-// The grammar (syntaxes/tide.tmLanguage.json, from scripts/tide-align.mjs) is run here with vscode-textmate, the
+// The grammar (syntaxes/tide.tmLanguage.json, the highlights zip's as it is) is run here with vscode-textmate, the
 // tokenizer VS Code uses, and every token of representative rules is checked against the semantic token type the
 // server gives the same text (taken from a run of the server on these rules).
 import * as assert from "node:assert/strict";
@@ -11,7 +11,16 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { KEY, OPERATOR, OPERATOR_LIST, renameScopes, VALUE, VALUE_BLOCK } from "../../scripts/tide-align.mjs";
+/**
+ * The scopes opentide's generator gives the YAML structure (opentide#1809): a YAML file's, under the scopes of the token
+ * type the server gives the same text; contrib/highlighting.json lists them first.
+ */
+const KEY = "entity.name.tag.yaml.tide";
+const OPERATOR = "punctuation.separator.key-value.tide";
+const OPERATOR_LIST = "punctuation.definition.list.begin.tide";
+const VALUE = "string.unquoted.plain.out.yaml.tide";
+const VALUE_BLOCK = "string.unquoted.block.yaml.tide";
+const ENUM_VALUE = "support.constant.enum.tide";
 
 const require = createRequire(import.meta.url);
 const vsctm = require("vscode-textmate");
@@ -263,8 +272,8 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
         `FROM: ${from.scopes}`,
       );
       assert.ok(underType(from.scopes.at(-1), "keyword"), from.scopes.at(-1));
-      // the type: line: a key, a colon and a value (opentide 1.2.0's grammar scopes `esql` as a plain value)
-      assert.equal(lastScope(esql, "type: esql", "esql"), VALUE);
+      // the type: line: a key, a colon and an enumeration member, as the server's `enumMember` token has it
+      assert.equal(lastScope(esql, "type: esql", "esql"), ENUM_VALUE);
       assert.equal(lastScope(esql, "type: esql", ":"), OPERATOR);
     });
 
@@ -288,7 +297,7 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
           `configurations:\n  elastic:\n    language: ${language}\n    query: process.name: "cmd.exe"\n`,
         );
         assert.equal(embeddedAt(inline, "query: process.name", '"cmd.exe"'), scope, `${language} inline`);
-        assert.equal(lastScope(block, "language:", language), VALUE, language);
+        assert.equal(lastScope(block, "language:", language), ENUM_VALUE, language);
       }
     });
 
@@ -573,8 +582,14 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
     assert.equal(lastScope(lines, "name:", "'x'"), "string.unquoted.plain.out.yaml.tide");
   });
 
-  it("renames scopes once: a second pass over the aligned grammar changes nothing", () => {
-    const aligned = JSON.parse(readFileSync(join(root, "syntaxes", "tide.tmLanguage.json"), "utf8"));
-    assert.deepEqual(renameScopes(structuredClone(aligned)), aligned);
+  it("is the zip's grammar unpatched: none of the scopes opentide 1.2.0 and earlier gave keys and values is left", () => {
+    // Until opentide#1809 the extension renamed these (scripts/tide-align.mjs); opentide's generator writes the YAML scopes itself.
+    const text = readFileSync(join(root, "syntaxes", "tide.tmLanguage.json"), "utf8");
+    for (const old of [
+      "variable.other.property.tide",
+      "string.unquoted.plain.tide",
+      "string.unquoted.block.tide",
+    ])
+      assert.doesNotMatch(text, new RegExp(`"${old.replaceAll(".", "\\.")}["\\s]`), old);
   });
 });
