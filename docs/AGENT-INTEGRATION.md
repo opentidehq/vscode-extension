@@ -73,6 +73,10 @@ from the working directory to the nearest folder with `.opentide/` or `objects/`
 answer `workspace_not_found`. **Decision: keep the user-level entry** (option (b)); a workspace-level file through
 `opentide setup mcp` (option (a)) is the fallback if the check below fails for an editor, and a workspace argument on
 the tools (option (c)) is not planned.
+Writing `<workspace>/.kiro/settings/mcp.json` from the extension is not an option either: the UI never writes
+workspace files itself ([SPEC D3](SPEC.md#d3-the-ui-never-writes-workspace-files-itself)). The user is told instead:
+the notification that offers the entry and the command **Add opentide to This Editor's MCP Settings** both say that
+the entry is the same for every folder and that the server works on the folder the editor starts it in.
 
 | Editor | What is known about the directory the server starts in | Confidence | Source |
 |--------|------|-----------|--------|

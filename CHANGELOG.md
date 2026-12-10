@@ -32,6 +32,10 @@ those of the opentide release it ships, and every release is stable.
   `sentinel: ` in a threat, objective or rule opens the suggestion list, as in a YAML file; before,
   only Ctrl+Space showed it. Object files turn on `editor.quickSuggestions` for strings, as VS
   Code's YAML does ([#164](https://github.com/opentidehq/vscode-extension/issues/164)).
+- **Kiro, Devin Desktop and Windsurf: the offer to add the MCP server says which repository it
+  works on.** The entry is the same for every folder, so the server works on the folder the editor
+  starts it in. The notification and **Add opentide to This Editor's MCP Settings** now say so
+  ([#86](https://github.com/opentidehq/vscode-extension/issues/86)).
 
 ## [1.1.1] - 2026-11-27
 
