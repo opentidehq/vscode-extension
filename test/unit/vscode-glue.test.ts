@@ -83,7 +83,18 @@ describe("language client pieces", () => {
       "kuery",
       "lucene",
       "falco",
+      "cql",
+      "yara",
+      "exabeam",
+      "yaral",
+      "datadog",
     ]);
+    // A standalone query file of each language reaches the server (opentide#1922: `.datadog`).
+    for (const pattern of ["**/*.cql", "**/*.yara", "**/*.exabeam", "**/*.yl2", "**/*.datadog"])
+      assert.ok(
+        DOCUMENT_SELECTOR.some((f) => "pattern" in f && f.pattern === pattern),
+        pattern,
+      );
     assert.ok(
       DOCUMENT_SELECTOR.some((f) => "pattern" in f && f.pattern === "**/.opentide/configurations/**/*.toml"),
     );
