@@ -68,6 +68,18 @@
         "title": "Open TUI in Terminal",
         "category": "opentide",
         "icon": "$(table)"
+      },
+      {
+        "command": "opentide.runner.validateChangedOnTenants",
+        "title": "Validate Changed Queries on Tenants…",
+        "category": "opentide",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "opentide.runner.fixFilenames",
+        "title": "Fix Filenames…",
+        "category": "opentide",
+        "icon": "$(replace-all)"
       }
     ],
     "menus": {
@@ -81,6 +93,14 @@
         { "command": "opentide.runner.shareStatus", "when": "opentide.hasWorkspace" },
         { "command": "opentide.runner.shareTargets", "when": "opentide.hasWorkspace" },
         { "command": "opentide.runner.openTui", "when": "opentide.hasWorkspace" },
+        {
+          "command": "opentide.runner.validateChangedOnTenants",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+        },
+        {
+          "command": "opentide.runner.fixFilenames",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+        },
         { "command": "opentide.runner.explain", "when": "false" }
       ],
       "explorer/context": [

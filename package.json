@@ -1076,6 +1076,18 @@
         "icon": "$(table)"
       },
       {
+        "command": "opentide.runner.validateChangedOnTenants",
+        "title": "Validate Changed Queries on Tenants…",
+        "category": "opentide",
+        "icon": "$(globe)"
+      },
+      {
+        "command": "opentide.runner.fixFilenames",
+        "title": "Fix Filenames…",
+        "category": "opentide",
+        "icon": "$(replace-all)"
+      },
+      {
         "command": "opentide.search.open",
         "title": "Find Detection…",
         "category": "opentide",
@@ -1554,6 +1566,14 @@
         {
           "command": "opentide.runner.openTui",
           "when": "opentide.hasWorkspace"
+        },
+        {
+          "command": "opentide.runner.validateChangedOnTenants",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+        },
+        {
+          "command": "opentide.runner.fixFilenames",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
         },
         {
           "command": "opentide.runner.explain",

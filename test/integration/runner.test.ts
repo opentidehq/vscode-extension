@@ -23,6 +23,8 @@ describe("runner and agents (#6, #7)", () => {
       "opentide.runner.shareTargets",
       "opentide.runner.explain",
       "opentide.runner.openTui",
+      "opentide.runner.validateChangedOnTenants",
+      "opentide.runner.fixFilenames",
       "opentide.runner.showLastResult",
       "opentide.agents.addToEditorMcp",
     ]) {

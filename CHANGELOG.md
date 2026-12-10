@@ -27,6 +27,14 @@ those of the opentide release it ships, and every release is stable.
   `.opentide/states/deployment/` through opentide; `—` means none recorded. Platforms without a
   vendor rule id, such as Sentinel and Splunk, record no state, so they always show `—`. The status
   entry's link previews the rule's deploy ([#38](https://github.com/opentidehq/vscode-extension/issues/38)).
+- **Validate changed queries on tenants from the palette.** "opentide: Validate Changed Queries on
+  Tenants…" checks the queries of the rules changed in the last commit on one platform's tenants
+  (`opentide validate query --changed --live`). Commit your edits first: uncommitted changes are not
+  checked. It asks for a missing credential first
+  ([#40](https://github.com/opentidehq/vscode-extension/issues/40)).
+- **Fix filenames, with the renames shown first.** "opentide: Fix Filenames…" lists each file whose
+  name does not match its object's name, and the name it gets. Uncheck what to leave; opentide
+  renames the rest (`opentide lint --fix`) ([#40](https://github.com/opentidehq/vscode-extension/issues/40)).
 
 ### Changed
 
