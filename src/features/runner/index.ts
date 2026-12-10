@@ -41,7 +41,10 @@ export default defineFeature({
         else void vscode.window.showInformationMessage("No command has run in this window yet.");
       }),
       command("opentide.runner.generate", () => palette.generate()),
-      command("opentide.runner.openDocs", () => palette.openDocs()),
+      // From the editor title, the file's own page; from the palette, the docs' index.
+      command("opentide.runner.openDocs", (file) =>
+        file instanceof vscode.Uri ? palette.openObjectDoc(file) : palette.openDocs(),
+      ),
       command("opentide.runner.showVocabulary", (name) =>
         palette.showVocabulary(typeof name === "string" ? name : undefined),
       ),
