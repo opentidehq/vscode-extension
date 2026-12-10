@@ -670,7 +670,7 @@ A native tree view, "opentide Deploy Plan", in the panel area beside Problems (D
 | `setup` (all subcommands) | Wizard (§8); Platforms view; palette |
 | `new threat \| objective \| rule` | New object flow (§7) |
 | `validate`, `validate --file`, `validate --fix`, `validate --fix --dry-run` | Problems (§6); "Validate file / workspace"; "Fix all safe problems" shows the `--fix --dry-run` diff first, then applies |
-| `validate query` (offline, `--live`, `--changed`) | Query lens "Validate on tenant"; tasks; palette "Validate changed queries on tenants" (`validate query --changed --live --platform <one>`: `--live` checks one platform's tenants) |
+| `validate query` (offline, `--live`, `--changed`) | Query lens "Validate on tenant"; tasks; palette "Validate changed queries on tenants" (`validate query --changed --live --platform <one>`: the rules changed in the last commit, or in CI the pull request or push, never uncommitted edits; `--live` checks one platform's tenants) |
 | `lint`, `lint --fix` | Problems; "Fix filenames" shows the renames first (from `lint`'s `filename_mismatch` findings), then `lint --fix --file` renames the ones kept |
 | `info`, `info coverage`, `info vocab` | Catalogue, Coverage, Platforms; "Show vocabulary…" opens a vocabulary as a read-only document |
 | `query` | Query results panel (§10.4) |

@@ -58,10 +58,13 @@ describe("validate changed queries on tenants (#40)", () => {
         { name: "crowdstrike", enabled: true, can_validate: false },
         { name: "splunk", enabled: false, can_validate: true },
         { name: "elastic", enabled: true },
+        { name: "graylog", enabled: true, can_validate: true, tenants: [] },
+        { name: "datadog", enabled: true, can_validate: true, tenants: [{ name: "prod" }] },
         { enabled: true },
       ],
     };
-    assert.deepEqual(liveValidationPlatforms(info), ["sentinel", "elastic"]);
+    // graylog has no tenant to check on; elastic's opentide lists no tenants, so it is offered.
+    assert.deepEqual(liveValidationPlatforms(info), ["sentinel", "elastic", "datadog"]);
     assert.deepEqual(liveValidationPlatforms({}), []);
     assert.deepEqual(liveValidationPlatforms(null), []);
   });

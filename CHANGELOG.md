@@ -10,8 +10,9 @@ those of the opentide release it ships, and every release is stable.
 ### Added
 
 - **Validate changed queries on tenants from the palette.** "opentide: Validate Changed Queries on
-  Tenants…" checks the queries of the rules you changed on one platform's tenants
-  (`opentide validate query --changed --live`), and asks for a missing credential first
+  Tenants…" checks the queries of the rules changed in the last commit on one platform's tenants
+  (`opentide validate query --changed --live`). Commit your edits first: uncommitted changes are not
+  checked. It asks for a missing credential first
   ([#40](https://github.com/opentidehq/vscode-extension/issues/40)).
 - **Fix filenames, with the renames shown first.** "opentide: Fix Filenames…" lists each file whose
   name does not match its object's name, and the name it gets. Uncheck what to leave; opentide

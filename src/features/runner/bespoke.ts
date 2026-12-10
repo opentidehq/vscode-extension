@@ -234,7 +234,8 @@ export function supportsChangedLive(options: Options): boolean {
 
 /**
  * The platforms "Validate Changed Queries on Tenants" offers, from `info`: the enabled ones whose tenants
- * can check a query (`can_validate`; a platform that does not say is offered, and opentide answers for it).
+ * can check a query (`can_validate`; a platform that does not say is offered, and opentide answers for it)
+ * and that have a tenant (`tenants: []` has none to check on; an opentide that lists no tenants is trusted).
  */
 export function liveValidationPlatforms(info: unknown): string[] {
   const list = (info as { platforms?: unknown } | null)?.platforms;
@@ -242,6 +243,7 @@ export function liveValidationPlatforms(info: unknown): string[] {
   return list
     .filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && !Array.isArray(p))
     .filter((p) => typeof p.name === "string" && p.enabled === true && p.can_validate !== false)
+    .filter((p) => !Array.isArray(p.tenants) || p.tenants.length > 0)
     .map((p) => String(p.name));
 }
 

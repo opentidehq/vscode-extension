@@ -34,6 +34,12 @@ import { summarize } from "./result";
 import type { Runner } from "./run";
 import { reachOf } from "./tenants";
 
+/**
+ * What `validate query --changed` reads: outside CI the last commit (HEAD's first parent to HEAD), in CI the
+ * pull request or the push. Saved but uncommitted edits are not in it.
+ */
+const CHANGED_SCOPE = "changed in the last commit";
+
 export class Palette {
   private lastDocs: unknown;
 
@@ -242,20 +248,19 @@ export class Palette {
   }
 
   /** Unsaved object files of `folder`: opentide reads the files on disk. */
-  private dirtyObjectFiles(folder: string, only?: ReadonlySet<string>): vscode.TextDocument[] {
+  private dirtyObjectFiles(folder: string): vscode.TextDocument[] {
     return vscode.workspace.textDocuments.filter(
       (document) =>
         document.isDirty &&
         document.uri.scheme === "file" &&
         this.ctx.folders.isObjectFile(document.uri) &&
-        this.ctx.folders.folderOf(document.uri)?.path === folder &&
-        (only === undefined || only.has(path.resolve(document.uri.fsPath))),
+        this.ctx.folders.folderOf(document.uri)?.path === folder,
     );
   }
 
   /** Save the unsaved object files a run reads, when the user agrees. */
-  private async saveFirst(folder: string, verb: string, only?: ReadonlySet<string>): Promise<boolean> {
-    const dirty = this.dirtyObjectFiles(folder, only);
+  private async saveFirst(folder: string, verb: string): Promise<boolean> {
+    const dirty = this.dirtyObjectFiles(folder);
     if (dirty.length === 0) return true;
     const names = dirty.map((document) => path.basename(document.uri.fsPath)).join(", ");
     const picked = await vscode.window.showWarningMessage(
@@ -275,7 +280,6 @@ export class Palette {
       this.runner.needs("validate query --changed --live");
       return;
     }
-    if (!(await this.saveFirst(folder, "checks"))) return;
     let info: unknown;
     try {
       info = (await this.ctx.backend.run(folder, ["info"], { credentials: false })).document;
@@ -300,8 +304,8 @@ export class Palette {
                 description: `opentide ${changedLiveArgv(name).join(" ")}`,
               })),
               {
-                title: "Validate changed queries on tenants",
-                placeHolder: "Which platform's tenants? A live check reaches one platform at a time",
+                title: `Validate the queries ${CHANGED_SCOPE} on tenants`,
+                placeHolder: "Which platform's tenants? Uncommitted edits are not checked",
               },
             )
           )?.label;
@@ -313,9 +317,12 @@ export class Palette {
         "Run Anyway",
       );
       if (picked === undefined) return;
-      if (picked !== "Run Anyway") await this.runner.setCredential(folder, name);
+      if (picked !== "Run Anyway" && !(await this.runner.setCredential(folder, name))) return;
     }
-    await this.runner.background(folder, changedLiveArgv(platform), { open: true });
+    await this.runner.background(folder, changedLiveArgv(platform), {
+      open: true,
+      title: `Validating the queries ${CHANGED_SCOPE} on ${platform}'s tenants`,
+    });
   }
 
   /** "Fix Filenames…": the renames `lint --fix` would make first, then `lint --fix --file` for those kept. */
@@ -326,6 +333,8 @@ export class Palette {
       this.runner.needs("lint --fix --file");
       return;
     }
+    // The renames shown are those of the files on disk: save first, so `lint --fix` renames what was shown.
+    if (!(await this.saveFirst(folder, "reads"))) return;
     const preview = await this.runner.background(folder, ["lint"], {
       quietSuccess: true,
       title: "Looking for file names to fix",
@@ -352,8 +361,6 @@ export class Palette {
     );
     if (!picked || picked.length === 0) return;
     const chosen: FilenameRename[] = picked.map((item) => item.rename);
-    const files = new Set(chosen.map((rename) => path.resolve(folder, rename.from)));
-    if (!(await this.saveFirst(folder, "renames", files))) return;
     const ran = await this.runner.background(folder, fixFilenamesArgv(chosen), {
       quietSuccess: true,
       title: "Renaming files",
