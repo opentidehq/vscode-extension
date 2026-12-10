@@ -12,6 +12,9 @@ those of the opentide release it ships, and every release is stable.
 - **Datadog search syntax.** `.datadog` files are the `datadog` language, checked and coloured by
   the language server, and a rule's `configurations.datadog` queries are highlighted as Datadog
   search ([opentide#1922](https://github.com/opentidehq/opentide/issues/1922)).
+- **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
+  and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
+  ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
 
 ### Changed
 

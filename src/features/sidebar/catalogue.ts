@@ -10,7 +10,7 @@ import { branch, filterNodes, messageNode, type TreeNode, type ViewModel } from 
 import { platformName } from "./platformNames";
 import { objectTooltip } from "./relationsModel";
 
-export type GroupBy = "chain" | "type" | "platform" | "status" | "technique";
+export type GroupBy = "chain" | "type" | "platform" | "status" | "technique" | "folder";
 
 export const GROUP_BY_LABELS: Readonly<Record<GroupBy, string>> = {
   chain: "Threat chain",
@@ -18,7 +18,17 @@ export const GROUP_BY_LABELS: Readonly<Record<GroupBy, string>> = {
   platform: "Platform",
   status: "Status",
   technique: "Technique",
+  folder: "Folder",
 };
+
+/** The group of an object file at the workspace root, by folder. */
+export const WORKSPACE_ROOT_GROUP = "Workspace root";
+
+/** The directory of a workspace-relative path (forward slashes); "" at the root. */
+export function folderOf(path: string): string {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? "" : path.slice(0, slash);
+}
 
 export interface ProblemCount {
   readonly errors: number;
@@ -337,6 +347,7 @@ function fromCatalog(doc: CatalogDocument, folder: string, input: ScopedInput, p
       ...failedGroup,
     ];
   }
+  if (input.groupBy === "folder") return [...byFolder(loaded, folder, input, prefix), ...failedGroup];
   const buckets = new Map<string, LoadedObject[]>();
   const none: LoadedObject[] = [];
   for (const rule of rules) {
@@ -388,6 +399,38 @@ function fromCatalog(doc: CatalogDocument, folder: string, input: ScopedInput, p
       : []),
     ...failedGroup,
   ];
+}
+
+/**
+ * Every object (threats, objectives and rules) under the directory its file is in, relative to the
+ * workspace: one group per directory, so the object folders `paths.toml` names stay apart.
+ */
+function byFolder(
+  loaded: readonly LoadedObject[],
+  folder: string,
+  input: ScopedInput,
+  prefix: string,
+): TreeNode[] {
+  const order = new Map(FAMILIES.map(([type], i) => [type, i]));
+  const rank = (o: LoadedObject): number => order.get(o.type) ?? FAMILIES.length;
+  const buckets = new Map<string, LoadedObject[]>();
+  for (const object of loaded) {
+    const dir = folderOf(object.path);
+    buckets.set(dir, [...(buckets.get(dir) ?? []), object]);
+  }
+  return [...buckets.keys()]
+    .sort((a, b) => (a === "" ? -1 : b === "" ? 1 : a.localeCompare(b)))
+    .map((dir) => {
+      const id = `${prefix}folder:${dir}`;
+      const objects = [...(buckets.get(dir) ?? [])].sort((a, b) => rank(a) - rank(b) || byName(a, b));
+      return group(
+        id,
+        dir || WORKSPACE_ROOT_GROUP,
+        "folder",
+        objects.map((o) => objectNode(o, folder, input, `${id}/${o.uuid}`)),
+        dir ? `${dir}/` : "Files at the workspace's root",
+      );
+    });
 }
 
 function chain(
