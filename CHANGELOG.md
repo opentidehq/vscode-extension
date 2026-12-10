@@ -7,6 +7,12 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Open Generated Docs in the editor title of threats, objectives and rules.** It opens that object's
+  own page from `opentide generate docs`. When there is none yet, it offers to generate the docs
+  ([#39](https://github.com/opentidehq/vscode-extension/issues/39)).
+
 ### Fixed
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
