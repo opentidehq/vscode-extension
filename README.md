@@ -153,6 +153,8 @@ The opentide activity bar has six views. In a multi-root window each view groups
   Credentials** runs `opentide doctor`.
 - **Health**: `opentide doctor` checks, failures first. Run a fix that is an opentide command, run the
   network checks, or **Copy Doctor Report**, with paths and stored secrets redacted, for a bug report.
+  When doctor finds templates missing or out of date, a notification offers **Regenerate Templates,
+  Schemas and Snippets**, once per folder per session.
 - **Activity**: every opentide command the extension ran, with its status, its duration and the exact
   command line to copy into a terminal or CI.
 

@@ -50,6 +50,13 @@ import {
   tenantVariableNames,
 } from "./platforms";
 import { RELATIONS_VIEW, RelationsView } from "./relationsView";
+import {
+  OfferedOnce,
+  REGENERATE_ACTION,
+  REGENERATE_COMMAND,
+  staleTemplates,
+  templatesNoticeText,
+} from "./templatesNotice";
 import { NodeTree, openTargetUri, setImagesFolder } from "./tree";
 
 export const VIEWS = {
@@ -115,6 +122,7 @@ class Sidebar implements vscode.Disposable {
   private groupBy: GroupBy;
   private filter: string | undefined;
   private healthOnline = false;
+  private readonly templatesOffered = new OfferedOnce();
   private readonly platformsLoader: Loader<readonly FolderResult<PlatformsValue>[]>;
   private readonly healthLoader: Loader<readonly FolderResult<readonly DoctorCheck[]>[]>;
 
@@ -182,7 +190,29 @@ class Sidebar implements vscode.Disposable {
     );
     const checks = parseChecks(result.document);
     if (checks.length === 0) throw new Error(failureText(result));
+    this.offerRegenerate(folder, checks);
     return checks;
+  }
+
+  /** Doctor says the templates are stale or missing: offer to regenerate them, once per folder (#42). */
+  private offerRegenerate(folder: string, checks: readonly DoctorCheck[]): void {
+    const check = staleTemplates(checks);
+    if (!check || !this.ctx.capabilities.hasCommand("generate")) return;
+    if (!this.templatesOffered.claim(folder)) return;
+    const several = this.ctx.folders.all.length > 1;
+    const name = several ? this.ctx.folders.all.find((f) => f.path === folder)?.folder.name : undefined;
+    void vscode.window
+      .showWarningMessage(templatesNoticeText(check, name), REGENERATE_ACTION)
+      .then(async (choice) => {
+        if (choice !== REGENERATE_ACTION) return;
+        try {
+          await vscode.commands.executeCommand(REGENERATE_COMMAND);
+        } catch (error) {
+          this.ctx.log.warn(`${REGENERATE_COMMAND}: ${errorMessage(error)}`);
+        }
+        // Doctor again, so the Health view shows the check as it is now.
+        this.healthLoader.request({ immediate: true });
+      });
   }
 
   private problems(): (file: string) => ProblemCount | undefined {
