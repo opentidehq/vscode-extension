@@ -6,6 +6,7 @@ import { type RelationIndex, relationIndexOf } from "../../core/catalog/relation
 import { isLoaded, type LoadedObject, loadedObjects } from "../../core/catalog/rows";
 import type { CatalogState } from "../../core/catalog/store";
 import type { CatalogDocument, CatalogObject, CatalogSymbol } from "../../core/catalog/types";
+import { deploymentLine } from "./deploymentState";
 import { branch, filterNodes, messageNode, type TreeNode, type ViewModel } from "./node";
 import { platformName } from "./platformNames";
 import { objectTooltip } from "./relationsModel";
@@ -211,6 +212,12 @@ function buildFolder(folder: CatalogueFolder, input: CatalogueInput, multi: bool
   return { nodes: [], loadErrors: 0 };
 }
 
+/** The tooltip's deployment line of a rule; empty when it has no platform and no deployment. */
+function deploymentText(object: LoadedObject): string {
+  const line = deploymentLine(object);
+  return line ? `Deployed: ${line}` : "";
+}
+
 function objectNode(
   object: LoadedObject,
   folder: string,
@@ -227,6 +234,7 @@ function objectNode(
       : [extra.description ?? "", own.slice(0, 2).join(" ") + (own.length > 2 ? " …" : ""), badge];
   const tooltip = objectTooltip(object, input.index, [
     `UUID ${object.uuid}`,
+    object.type === "rule" ? deploymentText(object) : "",
     techniquesOf(object).length ? `Techniques: ${techniquesOf(object).join(", ")}` : "",
     problems && (problems.errors || problems.warnings)
       ? `${plural(problems.errors, "error")}, ${plural(problems.warnings, "warning")}`
