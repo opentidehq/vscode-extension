@@ -7,6 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Added
+
+- **See where a rule is deployed.** Hover a rule in the Catalogue, or open the `{}` language status
+  of a rule file, for its deployment state: `Sentinel ✓ prod · Splunk —`. It reads
+  `.opentide/states/deployment/` through opentide; `—` means none recorded. The status entry's
+  link previews the rule's deploy ([#38](https://github.com/opentidehq/vscode-extension/issues/38)).
+
 ### Fixed
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after

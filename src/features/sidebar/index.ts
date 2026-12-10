@@ -28,6 +28,7 @@ import {
   type ProblemCount,
 } from "./catalogue";
 import { buildCoverageView } from "./coverage";
+import { DeploymentStatus } from "./deploymentStatus";
 import { type FolderResult, folderViewModel } from "./folderView";
 import {
   type DoctorCheck,
@@ -131,6 +132,7 @@ class Sidebar implements vscode.Disposable {
     });
     this.disposables.push(
       new RelationsView(ctx),
+      new DeploymentStatus(ctx),
       this.catalogue,
       this.coverage,
       this.platforms,
