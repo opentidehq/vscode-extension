@@ -1,6 +1,6 @@
 {
   "name": "opentide opentide-yaml",
-  "opentideHighlightSpec": "0.3.2",
+  "opentideHighlightSpec": "0.3.3",
   "patterns": [
     {
       "begin": "^(configurations)(\\s*)(:)\\s*(?:#.*)?$",
@@ -12,7 +12,7 @@
           "name": "punctuation.separator.key-value.tide"
         }
       },
-      "comment": "configurations: the queries whose path fixes their language are embedded regions (#171); Elastic queries are left to semantic tokens",
+      "comment": "configurations: the queries whose path fixes their language are embedded regions (#171); Elastic's follows its type and language (#1809)",
       "end": "^(?=\\S)",
       "patterns": [
         {
@@ -460,7 +460,6 @@
           ]
         },
         {
-          "comment": "configurations.elastic: the query's language follows `type:` (esql, eql) or `language:` (kuery, lucene) when that line is first",
           "begin": "^(\\s+)(elastic)(\\s*)(:)\\s*(?:#.*)?$",
           "beginCaptures": {
             "2": {
@@ -470,11 +469,11 @@
               "name": "punctuation.separator.key-value.tide"
             }
           },
+          "comment": "configurations.elastic: its query's language follows the block's type and language (#1809)",
           "end": "^(?!\\1\\s+\\S|\\s*$)",
           "patterns": [
             {
-              "comment": "configurations.elastic type: esql: the query is esql (written after it)",
-              "begin": "^(\\s+)(type)(\\s*)(:)(\\s*)(esql)(\\s*)(?:#.*)?$",
+              "begin": "^(\\s+)(type)(\\s*)(:)(\\s+)(['\"]?)(esql)(\\6)\\s*(?:#.*)?$",
               "beginCaptures": {
                 "2": {
                   "name": "entity.name.tag.yaml.tide"
@@ -483,13 +482,19 @@
                   "name": "punctuation.separator.key-value.tide"
                 },
                 "6": {
-                  "name": "variable.other.enummember.tide support.constant.enum.tide"
+                  "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                },
+                "7": {
+                  "name": "string.unquoted.plain.out.yaml.tide"
+                },
+                "8": {
+                  "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
                 }
               },
+              "comment": "configurations.elastic.type: esql: the query is esql (#1809)",
               "end": "^(?!\\1|\\s*$)",
               "patterns": [
                 {
-                  "comment": "elastic type: esql query (block)",
                   "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
                   "beginCaptures": {
                     "2": {
@@ -508,8 +513,6 @@
                   ]
                 },
                 {
-                  "comment": "elastic type: esql query (inline)",
-                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)",
                   "captures": {
                     "2": {
                       "name": "entity.name.tag.yaml.tide"
@@ -539,7 +542,8 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
                 },
                 {
                   "comment": "capture:comment",
@@ -552,8 +556,7 @@
               ]
             },
             {
-              "comment": "configurations.elastic type: eql: the query is eql (written after it)",
-              "begin": "^(\\s+)(type)(\\s*)(:)(\\s*)(eql)(\\s*)(?:#.*)?$",
+              "begin": "^(\\s+)(type)(\\s*)(:)(\\s+)(['\"]?)(eql)(\\6)\\s*(?:#.*)?$",
               "beginCaptures": {
                 "2": {
                   "name": "entity.name.tag.yaml.tide"
@@ -562,13 +565,19 @@
                   "name": "punctuation.separator.key-value.tide"
                 },
                 "6": {
-                  "name": "variable.other.enummember.tide support.constant.enum.tide"
+                  "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                },
+                "7": {
+                  "name": "string.unquoted.plain.out.yaml.tide"
+                },
+                "8": {
+                  "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
                 }
               },
+              "comment": "configurations.elastic.type: eql: the query is eql (#1809)",
               "end": "^(?!\\1|\\s*$)",
               "patterns": [
                 {
-                  "comment": "elastic type: eql query (block)",
                   "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
                   "beginCaptures": {
                     "2": {
@@ -587,8 +596,6 @@
                   ]
                 },
                 {
-                  "comment": "elastic type: eql query (inline)",
-                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)",
                   "captures": {
                     "2": {
                       "name": "entity.name.tag.yaml.tide"
@@ -618,7 +625,8 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
                 },
                 {
                   "comment": "capture:comment",
@@ -631,8 +639,7 @@
               ]
             },
             {
-              "comment": "configurations.elastic language: kuery: the query is kuery (written after it)",
-              "begin": "^(\\s+)(language)(\\s*)(:)(\\s*)(kuery)(\\s*)(?:#.*)?$",
+              "begin": "^(\\s+)(type)(\\s*)(:)(\\s+)(['\"]?)(query|threshold|new_terms|threat_match)(\\6)\\s*(?:#.*)?$",
               "beginCaptures": {
                 "2": {
                   "name": "entity.name.tag.yaml.tide"
@@ -641,13 +648,212 @@
                   "name": "punctuation.separator.key-value.tide"
                 },
                 "6": {
-                  "name": "variable.other.enummember.tide support.constant.enum.tide"
+                  "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                },
+                "7": {
+                  "name": "string.unquoted.plain.out.yaml.tide"
+                },
+                "8": {
+                  "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
                 }
               },
+              "comment": "configurations.elastic.type: query|threshold|new_terms|threat_match: the query is kuery (#1809)",
               "end": "^(?!\\1|\\s*$)",
               "patterns": [
                 {
-                  "comment": "elastic language: kuery query (block)",
+                  "begin": "^(\\s+)(language)(\\s*)(:)(\\s+)(['\"]?)((?!(?:kuery|lucene)['\"]?\\s*(?:#.*)?$)[^\\s'\"#]+)(\\6)\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "6": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "7": {
+                      "name": "string.unquoted.plain.out.yaml.tide"
+                    },
+                    "8": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    }
+                  },
+                  "comment": "configurations.elastic.language: (?!(?:kuery|lucene)['\"]?\\s*(?:#.*)?$)[^\\s'\"#]+: the query is none (#1809)",
+                  "end": "^(?!\\1|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "$self"
+                    }
+                  ]
+                },
+                {
+                  "begin": "^(\\s+)(language)(\\s*)(:)(\\s+)(['\"]?)(kuery)(\\6)\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "6": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "7": {
+                      "name": "string.unquoted.plain.out.yaml.tide"
+                    },
+                    "8": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    }
+                  },
+                  "comment": "configurations.elastic.language: kuery: the query is kuery (#1809)",
+                  "end": "^(?!\\1|\\s*$)",
+                  "patterns": [
+                    {
+                      "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                      "beginCaptures": {
+                        "2": {
+                          "name": "entity.name.tag.yaml.tide"
+                        },
+                        "4": {
+                          "name": "punctuation.separator.key-value.tide"
+                        }
+                      },
+                      "contentName": "meta.embedded.block.kuery",
+                      "end": "^(?!\\1\\s+\\S|\\s*$)",
+                      "patterns": [
+                        {
+                          "include": "source.kuery"
+                        }
+                      ]
+                    },
+                    {
+                      "captures": {
+                        "2": {
+                          "name": "entity.name.tag.yaml.tide"
+                        },
+                        "4": {
+                          "name": "punctuation.separator.key-value.tide"
+                        },
+                        "5": {
+                          "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                        },
+                        "6": {
+                          "name": "meta.embedded.block.kuery",
+                          "patterns": [
+                            {
+                              "include": "source.kuery"
+                            }
+                          ]
+                        },
+                        "7": {
+                          "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                        },
+                        "8": {
+                          "name": "meta.embedded.block.kuery",
+                          "patterns": [
+                            {
+                              "include": "source.kuery"
+                            }
+                          ]
+                        }
+                      },
+                      "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                    },
+                    {
+                      "comment": "capture:comment",
+                      "match": "(?<=[ \\t])#.*$",
+                      "name": "comment.line.opentide"
+                    },
+                    {
+                      "include": "$self"
+                    }
+                  ]
+                },
+                {
+                  "begin": "^(\\s+)(language)(\\s*)(:)(\\s+)(['\"]?)(lucene)(\\6)\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "6": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "7": {
+                      "name": "string.unquoted.plain.out.yaml.tide"
+                    },
+                    "8": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    }
+                  },
+                  "comment": "configurations.elastic.language: lucene: the query is lucene (#1809)",
+                  "end": "^(?!\\1|\\s*$)",
+                  "patterns": [
+                    {
+                      "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                      "beginCaptures": {
+                        "2": {
+                          "name": "entity.name.tag.yaml.tide"
+                        },
+                        "4": {
+                          "name": "punctuation.separator.key-value.tide"
+                        }
+                      },
+                      "contentName": "meta.embedded.block.lucene",
+                      "end": "^(?!\\1\\s+\\S|\\s*$)",
+                      "patterns": [
+                        {
+                          "include": "source.lucene"
+                        }
+                      ]
+                    },
+                    {
+                      "captures": {
+                        "2": {
+                          "name": "entity.name.tag.yaml.tide"
+                        },
+                        "4": {
+                          "name": "punctuation.separator.key-value.tide"
+                        },
+                        "5": {
+                          "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                        },
+                        "6": {
+                          "name": "meta.embedded.block.lucene",
+                          "patterns": [
+                            {
+                              "include": "source.lucene"
+                            }
+                          ]
+                        },
+                        "7": {
+                          "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                        },
+                        "8": {
+                          "name": "meta.embedded.block.lucene",
+                          "patterns": [
+                            {
+                              "include": "source.lucene"
+                            }
+                          ]
+                        }
+                      },
+                      "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                    },
+                    {
+                      "comment": "capture:comment",
+                      "match": "(?<=[ \\t])#.*$",
+                      "name": "comment.line.opentide"
+                    },
+                    {
+                      "include": "$self"
+                    }
+                  ]
+                },
+                {
                   "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
                   "beginCaptures": {
                     "2": {
@@ -666,8 +872,6 @@
                   ]
                 },
                 {
-                  "comment": "elastic language: kuery query (inline)",
-                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)",
                   "captures": {
                     "2": {
                       "name": "entity.name.tag.yaml.tide"
@@ -697,7 +901,8 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
                 },
                 {
                   "comment": "capture:comment",
@@ -710,8 +915,7 @@
               ]
             },
             {
-              "comment": "configurations.elastic language: lucene: the query is lucene (written after it)",
-              "begin": "^(\\s+)(language)(\\s*)(:)(\\s*)(lucene)(\\s*)(?:#.*)?$",
+              "begin": "^(\\s+)(language)(\\s*)(:)(\\s+)(['\"]?)(kuery)(\\6)\\s*(?:#.*)?$",
               "beginCaptures": {
                 "2": {
                   "name": "entity.name.tag.yaml.tide"
@@ -720,13 +924,102 @@
                   "name": "punctuation.separator.key-value.tide"
                 },
                 "6": {
-                  "name": "variable.other.enummember.tide support.constant.enum.tide"
+                  "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                },
+                "7": {
+                  "name": "string.unquoted.plain.out.yaml.tide"
+                },
+                "8": {
+                  "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
                 }
               },
+              "comment": "configurations.elastic.language: kuery: the query is kuery (#1809)",
               "end": "^(?!\\1|\\s*$)",
               "patterns": [
                 {
-                  "comment": "elastic language: lucene query (block)",
+                  "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    }
+                  },
+                  "contentName": "meta.embedded.block.kuery",
+                  "end": "^(?!\\1\\s+\\S|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "source.kuery"
+                    }
+                  ]
+                },
+                {
+                  "captures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "5": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "6": {
+                      "name": "meta.embedded.block.kuery",
+                      "patterns": [
+                        {
+                          "include": "source.kuery"
+                        }
+                      ]
+                    },
+                    "7": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    },
+                    "8": {
+                      "name": "meta.embedded.block.kuery",
+                      "patterns": [
+                        {
+                          "include": "source.kuery"
+                        }
+                      ]
+                    }
+                  },
+                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                },
+                {
+                  "comment": "capture:comment",
+                  "match": "(?<=[ \\t])#.*$",
+                  "name": "comment.line.opentide"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "begin": "^(\\s+)(language)(\\s*)(:)(\\s+)(['\"]?)(lucene)(\\6)\\s*(?:#.*)?$",
+              "beginCaptures": {
+                "2": {
+                  "name": "entity.name.tag.yaml.tide"
+                },
+                "4": {
+                  "name": "punctuation.separator.key-value.tide"
+                },
+                "6": {
+                  "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                },
+                "7": {
+                  "name": "string.unquoted.plain.out.yaml.tide"
+                },
+                "8": {
+                  "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                }
+              },
+              "comment": "configurations.elastic.language: lucene: the query is lucene (#1809)",
+              "end": "^(?!\\1|\\s*$)",
+              "patterns": [
+                {
                   "begin": "^(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
                   "beginCaptures": {
                     "2": {
@@ -745,8 +1038,6 @@
                   ]
                 },
                 {
-                  "comment": "elastic language: lucene query (inline)",
-                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)",
                   "captures": {
                     "2": {
                       "name": "entity.name.tag.yaml.tide"
@@ -776,7 +1067,310 @@
                         }
                       ]
                     }
-                  }
+                  },
+                  "match": "^(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\5)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                },
+                {
+                  "comment": "capture:comment",
+                  "match": "(?<=[ \\t])#.*$",
+                  "name": "comment.line.opentide"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "begin": "^(\\s+)(exabeam)(\\s*)(:)\\s*(?:#.*)?$",
+          "beginCaptures": {
+            "2": {
+              "name": "entity.name.tag.yaml.tide"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.tide"
+            }
+          },
+          "comment": "configurations.{exabeam}.sequences[].query: exabeam queries (#1919)",
+          "end": "^(?!\\1\\s+\\S|\\s*$)",
+          "patterns": [
+            {
+              "begin": "^(\\s+)(sequences)(\\s*)(:)\\s*(?:#.*)?$",
+              "beginCaptures": {
+                "2": {
+                  "name": "entity.name.tag.yaml.tide"
+                },
+                "4": {
+                  "name": "punctuation.separator.key-value.tide"
+                }
+              },
+              "end": "^(?!\\1(?:\\s+\\S|-\\s)|\\s*$)",
+              "patterns": [
+                {
+                  "begin": "^(\\s*)(-)(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    }
+                  },
+                  "contentName": "meta.embedded.block.exabeam",
+                  "end": "^(?!\\1\\s\\s\\s+\\S|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "source.exabeam"
+                    }
+                  ]
+                },
+                {
+                  "begin": "^(\\s*)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    }
+                  },
+                  "contentName": "meta.embedded.block.exabeam",
+                  "end": "^(?!\\1\\s+\\S|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "source.exabeam"
+                    }
+                  ]
+                },
+                {
+                  "captures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "7": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "8": {
+                      "name": "meta.embedded.block.exabeam",
+                      "patterns": [
+                        {
+                          "include": "source.exabeam"
+                        }
+                      ]
+                    },
+                    "9": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    },
+                    "10": {
+                      "name": "meta.embedded.block.exabeam",
+                      "patterns": [
+                        {
+                          "include": "source.exabeam"
+                        }
+                      ]
+                    }
+                  },
+                  "match": "^(\\s*)(-)(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\7)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                },
+                {
+                  "captures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "7": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "8": {
+                      "name": "meta.embedded.block.exabeam",
+                      "patterns": [
+                        {
+                          "include": "source.exabeam"
+                        }
+                      ]
+                    },
+                    "9": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    },
+                    "10": {
+                      "name": "meta.embedded.block.exabeam",
+                      "patterns": [
+                        {
+                          "include": "source.exabeam"
+                        }
+                      ]
+                    }
+                  },
+                  "match": "^(\\s*)()()(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\7)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                },
+                {
+                  "comment": "capture:comment",
+                  "match": "(?<=[ \\t])#.*$",
+                  "name": "comment.line.opentide"
+                },
+                {
+                  "include": "$self"
+                }
+              ]
+            },
+            {
+              "include": "$self"
+            }
+          ]
+        },
+        {
+          "begin": "^(\\s+)(datadog)(\\s*)(:)\\s*(?:#.*)?$",
+          "beginCaptures": {
+            "2": {
+              "name": "entity.name.tag.yaml.tide"
+            },
+            "4": {
+              "name": "punctuation.separator.key-value.tide"
+            }
+          },
+          "comment": "configurations.{datadog}.queries[].query: datadog queries (#1919)",
+          "end": "^(?!\\1\\s+\\S|\\s*$)",
+          "patterns": [
+            {
+              "begin": "^(\\s+)(queries)(\\s*)(:)\\s*(?:#.*)?$",
+              "beginCaptures": {
+                "2": {
+                  "name": "entity.name.tag.yaml.tide"
+                },
+                "4": {
+                  "name": "punctuation.separator.key-value.tide"
+                }
+              },
+              "end": "^(?!\\1(?:\\s+\\S|-\\s)|\\s*$)",
+              "patterns": [
+                {
+                  "begin": "^(\\s*)(-)(\\s+)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    }
+                  },
+                  "contentName": "meta.embedded.block.datadog",
+                  "end": "^(?!\\1\\s\\s\\s+\\S|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "source.datadog"
+                    }
+                  ]
+                },
+                {
+                  "begin": "^(\\s*)(query)(\\s*)(:)\\s*[|>][-+0-9]*\\s*(?:#.*)?$",
+                  "beginCaptures": {
+                    "2": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "4": {
+                      "name": "punctuation.separator.key-value.tide"
+                    }
+                  },
+                  "contentName": "meta.embedded.block.datadog",
+                  "end": "^(?!\\1\\s+\\S|\\s*$)",
+                  "patterns": [
+                    {
+                      "include": "source.datadog"
+                    }
+                  ]
+                },
+                {
+                  "captures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "7": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "8": {
+                      "name": "meta.embedded.block.datadog",
+                      "patterns": [
+                        {
+                          "include": "source.datadog"
+                        }
+                      ]
+                    },
+                    "9": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    },
+                    "10": {
+                      "name": "meta.embedded.block.datadog",
+                      "patterns": [
+                        {
+                          "include": "source.datadog"
+                        }
+                      ]
+                    }
+                  },
+                  "match": "^(\\s*)(-)(\\s+)(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\7)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
+                },
+                {
+                  "captures": {
+                    "2": {
+                      "name": "punctuation.definition.list.begin.tide"
+                    },
+                    "4": {
+                      "name": "entity.name.tag.yaml.tide"
+                    },
+                    "6": {
+                      "name": "punctuation.separator.key-value.tide"
+                    },
+                    "7": {
+                      "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
+                    },
+                    "8": {
+                      "name": "meta.embedded.block.datadog",
+                      "patterns": [
+                        {
+                          "include": "source.datadog"
+                        }
+                      ]
+                    },
+                    "9": {
+                      "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
+                    },
+                    "10": {
+                      "name": "meta.embedded.block.datadog",
+                      "patterns": [
+                        {
+                          "include": "source.datadog"
+                        }
+                      ]
+                    }
+                  },
+                  "match": "^(\\s*)()()(query)(\\s*)(:)\\s+(?![|>])(?:(['\"])(.*)(\\7)|(.+?))(?=[ \\t]+#|[ \\t]*$)"
                 },
                 {
                   "comment": "capture:comment",
@@ -804,7 +1398,7 @@
       "name": "comment.line.opentide"
     },
     {
-      "begin": "^(\\s*)(description|signature|analysis|sighting)(\\s*)(:)(\\s*)[|>][-+0-9]*\\s*(?:#.*)?$",
+      "begin": "^(\\s*)(description|signature|analysis|sighting|message)(\\s*)(:)(\\s*)[|>][-+0-9]*\\s*(?:#.*)?$",
       "beginCaptures": {
         "2": {
           "name": "entity.name.tag.yaml.tide"
@@ -884,7 +1478,7 @@
       "patterns": []
     },
     {
-      "begin": "^(\\s*)(-)(\\s)(description|signature|analysis|sighting)(\\s*)(:)(\\s*)[|>][-+0-9]*\\s*(?:#.*)?$",
+      "begin": "^(\\s*)(-)(\\s)(description|signature|analysis|sighting|message)(\\s*)(:)(\\s*)[|>][-+0-9]*\\s*(?:#.*)?$",
       "beginCaptures": {
         "2": {
           "name": "punctuation.definition.list.begin.tide"
@@ -1113,6 +1707,24 @@
           "name": "variable.other.enummember.tide support.constant.enum.tide"
         }
       },
+      "comment": "tide:enum:keep_alive",
+      "match": "^(\\s*)(?:(-)(\\s+))?(keep_alive)(\\s*)(:)([ \\t]+)(10m|12h|15m|30m|1d|1h|1m|2h|3h|5m|6h|0)(?=[ \\t]*(?:#.*)?$)"
+    },
+    {
+      "captures": {
+        "2": {
+          "name": "punctuation.definition.list.begin.tide"
+        },
+        "4": {
+          "name": "entity.name.tag.yaml.tide"
+        },
+        "6": {
+          "name": "punctuation.separator.key-value.tide"
+        },
+        "8": {
+          "name": "variable.other.enummember.tide support.constant.enum.tide"
+        }
+      },
       "comment": "tide:enum:killchain",
       "match": "^(\\s*)(?:(-)(\\s+))?(killchain)(\\s*)(:)([ \\t]+)(Privilege Escalation|Social Engineering|Command \\& Control|Credential Access|Lateral Movement|Defense Evasion|Reconnaissance|Weaponization|Exfiltration|Exploitation|Persistence|Collection|Objectives|Discovery|Execution|Delivery|Pivoting|Impact)(?=[ \\t]*(?:#.*)?$)"
     },
@@ -1133,6 +1745,42 @@
       },
       "comment": "tide:enum:leverage",
       "match": "^(\\s*)(?:(-)(\\s+))?(leverage)(\\s*)(:)([ \\t]+)(Infrastructure Compromise|Elevation of privilege|Fraudulent transaction|Information Disclosure|Information Gathering|Software installation|Modify configuration|Process Manipulation|Hardware tampering|Denial of Service|Modify privileges|Alter behavior|Log tampering|Safety Bypass|New Accounts|Modify data|Repudiation|Tampering|Dwelling|Spoofing)(?=[ \\t]*(?:#.*)?$)"
+    },
+    {
+      "captures": {
+        "2": {
+          "name": "punctuation.definition.list.begin.tide"
+        },
+        "4": {
+          "name": "entity.name.tag.yaml.tide"
+        },
+        "6": {
+          "name": "punctuation.separator.key-value.tide"
+        },
+        "8": {
+          "name": "variable.other.enummember.tide support.constant.enum.tide"
+        }
+      },
+      "comment": "tide:enum:max_duration",
+      "match": "^(\\s*)(?:(-)(\\s+))?(max_duration)(\\s*)(:)([ \\t]+)(10m|12h|15m|30m|1d|1h|1m|2h|3h|5m|6h|0)(?=[ \\t]*(?:#.*)?$)"
+    },
+    {
+      "captures": {
+        "2": {
+          "name": "punctuation.definition.list.begin.tide"
+        },
+        "4": {
+          "name": "entity.name.tag.yaml.tide"
+        },
+        "6": {
+          "name": "punctuation.separator.key-value.tide"
+        },
+        "8": {
+          "name": "variable.other.enummember.tide support.constant.enum.tide"
+        }
+      },
+      "comment": "tide:enum:method",
+      "match": "^(\\s*)(?:(-)(\\s+))?(method)(\\s*)(:)([ \\t]+)(impossible_travel|new_value|threshold|anomaly)(?=[ \\t]*(?:#.*)?$)"
     },
     {
       "captures": {
@@ -1400,6 +2048,5 @@
       "name": "constant.numeric.opentide"
     }
   ],
-  "scopeName": "source.opentide-yaml",
-  "opentideHandoff": "the language of an Elastic rule's query"
+  "scopeName": "source.opentide-yaml"
 }
