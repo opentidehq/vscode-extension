@@ -35,6 +35,11 @@ those of the opentide release it ships, and every release is stable.
 - **Fix filenames, with the renames shown first.** "opentide: Fix Filenames…" lists each file whose
   name does not match its object's name, and the name it gets. Uncheck what to leave; opentide
   renames the rest (`opentide lint --fix`) ([#40](https://github.com/opentidehq/vscode-extension/issues/40)).
+- **A Search panel.** The new **Search** view in the opentide sidebar keeps a Find Detection query
+  open, with counts by type, platform, status and technique; choose one to narrow the search.
+  Select many results to validate them, show them in the graph or preview their deploy, and save
+  searches per workspace. Open it with **opentide: Show Search Panel** or from Find Detection
+  ([#37](https://github.com/opentidehq/vscode-extension/issues/37)).
 
 ### Changed
 

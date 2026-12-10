@@ -1094,6 +1094,76 @@
         "icon": "$(search)"
       },
       {
+        "command": "opentide.search.showPanel",
+        "title": "Show Search Panel",
+        "category": "opentide",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "opentide.search.editQuery",
+        "title": "Search…",
+        "category": "opentide",
+        "icon": "$(search)"
+      },
+      {
+        "command": "opentide.search.clearQuery",
+        "title": "Clear Search",
+        "category": "opentide",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "opentide.search.refreshPanel",
+        "title": "Refresh Search",
+        "category": "opentide",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "opentide.search.saveSearch",
+        "title": "Save Search…",
+        "category": "opentide",
+        "icon": "$(save)"
+      },
+      {
+        "command": "opentide.search.runSaved",
+        "title": "Run Saved Search",
+        "category": "opentide",
+        "icon": "$(play)"
+      },
+      {
+        "command": "opentide.search.deleteSaved",
+        "title": "Delete Saved Search",
+        "category": "opentide",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "opentide.search.toggleFacet",
+        "title": "Toggle Facet",
+        "category": "opentide"
+      },
+      {
+        "command": "opentide.search.openResult",
+        "title": "Open",
+        "category": "opentide"
+      },
+      {
+        "command": "opentide.search.validate",
+        "title": "Validate",
+        "category": "opentide",
+        "icon": "$(check-all)"
+      },
+      {
+        "command": "opentide.search.showInGraph",
+        "title": "Show in Graph",
+        "category": "opentide",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "opentide.search.previewDeploy",
+        "title": "Preview Deploy",
+        "category": "opentide",
+        "icon": "$(cloud-upload)"
+      },
+      {
         "command": "opentide.setup.open",
         "title": "Set Up Repository…",
         "category": "opentide",
@@ -1584,6 +1654,54 @@
           "when": "opentide.hasWorkspace"
         },
         {
+          "command": "opentide.search.runSaved",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.deleteSaved",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.toggleFacet",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.openResult",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.editQuery",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.clearQuery",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.refreshPanel",
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.showPanel",
+          "when": "opentide.hasWorkspace && !virtualWorkspace"
+        },
+        {
+          "command": "opentide.search.saveSearch",
+          "when": "opentide.search.hasQuery && !virtualWorkspace"
+        },
+        {
+          "command": "opentide.search.validate",
+          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+        },
+        {
+          "command": "opentide.search.showInGraph",
+          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog"
+        },
+        {
+          "command": "opentide.search.previewDeploy",
+          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+        },
+        {
           "command": "opentide.setup.open",
           "when": "isWorkspaceTrusted"
         },
@@ -1785,6 +1903,41 @@
           "when": "view == opentide.deployPlan.view"
         },
         {
+          "command": "opentide.search.editQuery",
+          "when": "view == opentide.search.panel",
+          "group": "navigation@1"
+        },
+        {
+          "command": "opentide.search.saveSearch",
+          "when": "view == opentide.search.panel && opentide.search.hasQuery",
+          "group": "navigation@2"
+        },
+        {
+          "command": "opentide.search.clearQuery",
+          "when": "view == opentide.search.panel && opentide.search.hasQuery",
+          "group": "navigation@3"
+        },
+        {
+          "command": "opentide.search.refreshPanel",
+          "when": "view == opentide.search.panel",
+          "group": "navigation@4"
+        },
+        {
+          "command": "opentide.search.validate",
+          "when": "view == opentide.search.panel && opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli",
+          "group": "1_results@1"
+        },
+        {
+          "command": "opentide.search.showInGraph",
+          "when": "view == opentide.search.panel && opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog",
+          "group": "1_results@2"
+        },
+        {
+          "command": "opentide.search.previewDeploy",
+          "when": "view == opentide.search.panel && opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli",
+          "group": "1_results@3"
+        },
+        {
           "command": "opentide.sidebar.newObject",
           "when": "view == opentide.sidebar.catalogue && isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace",
           "group": "navigation@1"
@@ -1900,6 +2053,36 @@
           "command": "opentide.deployPlan.refresh",
           "group": "9_run@1",
           "when": "view == opentide.deployPlan.view && !opentide.deployPlan.running"
+        },
+        {
+          "command": "opentide.search.validate",
+          "when": "view == opentide.search.panel && viewItem =~ /^(result|group)\\./ && isWorkspaceTrusted && opentide.hasCli",
+          "group": "1_check@1"
+        },
+        {
+          "command": "opentide.search.showInGraph",
+          "when": "view == opentide.search.panel && viewItem =~ /^(result|group)\\./ && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog",
+          "group": "2_show@1"
+        },
+        {
+          "command": "opentide.search.previewDeploy",
+          "when": "view == opentide.search.panel && viewItem =~ /^(result|group)\\.rule$/ && isWorkspaceTrusted && opentide.hasCli",
+          "group": "3_rule@1"
+        },
+        {
+          "command": "opentide.search.validate",
+          "when": "view == opentide.search.panel && viewItem =~ /^result\\./ && isWorkspaceTrusted && opentide.hasCli",
+          "group": "inline@1"
+        },
+        {
+          "command": "opentide.search.deleteSaved",
+          "when": "view == opentide.search.panel && viewItem == saved",
+          "group": "inline@1"
+        },
+        {
+          "command": "opentide.search.deleteSaved",
+          "when": "view == opentide.search.panel && viewItem == saved",
+          "group": "1_saved@1"
         },
         {
           "command": "opentide.relations.openToSide",
@@ -2209,6 +2392,14 @@
         }
       ],
       "opentide": [
+        {
+          "id": "opentide.search.panel",
+          "name": "Search",
+          "contextualTitle": "opentide",
+          "icon": "$(search)",
+          "visibility": "collapsed",
+          "when": "!virtualWorkspace"
+        },
         {
           "id": "opentide.sidebar.catalogue",
           "name": "Catalogue",
@@ -2839,6 +3030,21 @@
       ]
     },
     "viewsWelcome": [
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder with a detection repository to search its catalogue.\n[Open Folder](command:vscode.openFolder)"
+      },
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount > 0 && isWorkspaceTrusted",
+        "contents": "Search the catalogue with the filters of Find Detection, then narrow it down by type, platform, status or technique, and validate, graph or preview the deploy of many results at once.\n[Search…](command:opentide.search.editQuery)"
+      },
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount > 0 && !isWorkspaceTrusted",
+        "contents": "Trust this folder to search its catalogue. In Restricted Mode only the language server runs.\n[Manage Workspace Trust](command:workbench.trust.manage)"
+      },
       {
         "view": "opentide.sidebar.catalogue",
         "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",

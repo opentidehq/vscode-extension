@@ -277,6 +277,13 @@ the graph, and **Show all in the graph** focuses the graph on every result. A si
 `uuid:` or `path:` filter, can also **Filter the Catalogue**. With an opentide that has no `info catalog`
 (0.21.0 and earlier), search matches names, types and paths only.
 
+The **Search** view in the opentide sidebar (**opentide: Show Search Panel**, or **Open in the Search
+panel** in Find Detection) keeps a query open. It counts the results by type, platform, status and
+technique: choose a value to narrow the search to it, and again to take it out. Select results, or a
+whole type, and **Validate** them (the findings go to Problems), **Show in Graph** or **Preview
+Deploy**; with nothing selected these run on every result. **Save Search…** keeps the query in this
+workspace, under **Saved Searches**.
+
 ### ATT&CK coverage
 
 **opentide: Open ATT&CK Matrix** shows your coverage, tactic by tactic. Each technique is shaded by the
