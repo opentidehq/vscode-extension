@@ -11,7 +11,12 @@ import { bundledTerminalLimit } from "../../core/runtime/limits";
 import { cliCommand, hasCli } from "../../core/runtime/types";
 import { explainUnavailable } from "../../core/services/unavailable";
 import {
+<<<<<<< HEAD
   changedLiveArgv,
+=======
+  type DocObject,
+  docObjectAt,
+>>>>>>> origin/main
   docsFolders,
   docsIndex,
   explainEntries,
@@ -22,10 +27,14 @@ import {
   type GenerateChoice,
   generateChoices,
   generateRuns,
+<<<<<<< HEAD
   liveValidationPlatforms,
   renameOutcome,
   supportsChangedLive,
   supportsFixFilenames,
+=======
+  pageUuid,
+>>>>>>> origin/main
   unreviewedRules,
   vocabularies,
   vocabularyMarkdown,
@@ -138,6 +147,74 @@ export class Palette {
       this.lastDocs = ran.result.document;
       await this.openDocs(folder);
     }
+  }
+
+  /** The editor title's Open Generated Docs: the page of the object `file` defines, else docs for it. */
+  async openObjectDoc(file: vscode.Uri, generated = false): Promise<void> {
+    const folder = this.ctx.folders.folderOf(file);
+    if (!folder) {
+      void vscode.window.showInformationMessage("This file is not in an opentide workspace.");
+      return;
+    }
+    const state = this.ctx.catalog.get(folder.path);
+    const catalog =
+      state.catalog ?? (await this.ctx.catalog.refresh(folder.path, { immediate: true })).catalog;
+    const object = docObjectAt(catalog, file.fsPath, process.platform);
+    if (!object) {
+      void vscode.window.showInformationMessage(
+        "This file is not in the catalogue yet. Save it, then try again.",
+      );
+      return;
+    }
+    const page = await this.findObjectPage(folder.path, object);
+    if (page) {
+      await vscode.commands.executeCommand("markdown.showPreview", page);
+      return;
+    }
+    if (generated) {
+      void vscode.window.showWarningMessage(
+        `opentide generate docs wrote no page for "${object.name}". Check the file's problems.`,
+      );
+      return;
+    }
+    const picked = await vscode.window.showInformationMessage(
+      `No generated doc for "${object.name}" yet.`,
+      "Generate Docs",
+    );
+    if (!picked || !(await this.runner.ensureAvailable())) return;
+    await this.ctx.capabilities.ready();
+    if (!this.ctx.capabilities.hasCommand("generate docs")) return this.runner.needs("generate docs");
+    const ran = await this.runner.background(folder.path, ["generate", "docs"], { quietSuccess: true });
+    if (ran?.result.exitCode !== 0) return;
+    this.lastDocs = ran.result.document;
+    await this.openObjectDoc(file, true);
+  }
+
+  /** The page `generate docs` wrote for `object`: the one in its type's folder whose Metadata names its UUID. */
+  private async findObjectPage(folder: string, object: DocObject): Promise<vscode.Uri | undefined> {
+    const uuid = object.uuid.toLowerCase();
+    for (const dir of docsFolders(this.lastDocs)) {
+      const base = vscode.Uri.file(
+        path.join(path.isAbsolute(dir) ? dir : path.join(folder, dir), object.scope),
+      );
+      let entries: [string, vscode.FileType][];
+      try {
+        entries = await vscode.workspace.fs.readDirectory(base);
+      } catch {
+        continue;
+      }
+      for (const [name, kind] of entries) {
+        if (kind !== vscode.FileType.File || !name.toLowerCase().endsWith(".md")) continue;
+        const uri = vscode.Uri.joinPath(base, name);
+        try {
+          const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(uri));
+          if (pageUuid(text)?.toLowerCase() === uuid) return uri;
+        } catch {
+          // An unreadable page is not this object's.
+        }
+      }
+    }
+    return undefined;
   }
 
   async showVocabulary(name?: string): Promise<void> {

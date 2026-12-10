@@ -2,6 +2,7 @@
 // vocabulary…, Show unreviewed rules, Explain a code…, Validate changed queries on tenants…, Fix filenames….
 // vscode-free.
 import type { CommandTree } from "../../core/capabilities/tree";
+import type { CatalogDocument } from "../../core/catalog/types";
 
 // ---------------------------------------------------------------------------------------------- generate
 
@@ -192,6 +193,53 @@ export function docsIndex(files: readonly string[]): string | undefined {
       .filter((file): file is string => file !== undefined)
       .sort((a, b) => shallow(a) - shallow(b))[0] ?? sorted[0]
   );
+}
+
+/** The object a file defines, from the catalogue: its UUID, name and the docs folder of its type. */
+export interface DocObject {
+  readonly uuid: string;
+  readonly name: string;
+  /** The folder `generate docs` writes its page to, under the docs output: `rules`, `objectives`, `threats`. */
+  readonly scope: string;
+}
+
+const DOC_SCOPES: Readonly<Record<string, string>> = {
+  rule: "rules",
+  objective: "objectives",
+  threat: "threats",
+};
+
+/** The object at `file` (absolute) in a catalogue, when it loaded with a UUID and a type with pages. */
+export function docObjectAt(
+  catalog: CatalogDocument | undefined,
+  file: string,
+  platform: NodeJS.Platform,
+): DocObject | undefined {
+  const key = (p: string) => {
+    const normal = p.replaceAll("\\", "/");
+    return platform === "win32" ? normal.toLowerCase() : normal;
+  };
+  const wanted = key(file);
+  for (const object of catalog?.objects ?? []) {
+    if (!object.file_path || key(object.file_path) !== wanted || !object.uuid || !object.type) continue;
+    const scope = DOC_SCOPES[object.type];
+    if (scope) return { uuid: object.uuid, name: object.name, scope };
+  }
+  return undefined;
+}
+
+/**
+ * The UUID of the object a generated page documents, read as opentide does (`is_generated_page`): a
+ * `## Metadata` table with a `| UUID | `…` |` row. Page names depend on the flavor, collisions and
+ * `uuid_permalinks`, so the page is found by this, never by guessing its name.
+ */
+export function pageUuid(text: string): string | undefined {
+  if (!text.replaceAll("\r\n", "\n").includes("## Metadata\n")) return undefined;
+  for (const line of text.split(/\r?\n/)) {
+    const match = /^\| UUID \| `([^`]+)` \|$/.exec(line);
+    if (match) return match[1];
+  }
+  return undefined;
 }
 
 // ---------------------------------------------------------------------------------------------- explain

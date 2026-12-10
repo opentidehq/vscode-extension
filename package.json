@@ -2084,6 +2084,11 @@
           "group": "navigation@20"
         },
         {
+          "command": "opentide.runner.openDocs",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file",
+          "group": "navigation@30"
+        },
+        {
           "command": "opentide.relations.show",
           "when": "resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file && opentide.hasWorkspace",
           "group": "navigation@45"

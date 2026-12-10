@@ -109,6 +109,13 @@
           "when": "isWorkspaceTrusted && opentide.hasCli && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/",
           "group": "opentide@1"
         }
+      ],
+      "editor/title": [
+        {
+          "command": "opentide.runner.openDocs",
+          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file",
+          "group": "navigation@30"
+        }
       ]
     },
     "taskDefinitions": [
