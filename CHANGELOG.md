@@ -9,6 +9,9 @@ those of the opentide release it ships, and every release is stable.
 
 ### Added
 
+- **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
+  and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
+  ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
 - **Validate changed queries on tenants from the palette.** "opentide: Validate Changed Queries on
   Tenants…" checks the queries of the rules changed in the last commit on one platform's tenants
   (`opentide validate query --changed --live`). Commit your edits first: uncommitted changes are not
