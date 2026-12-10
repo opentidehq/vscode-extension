@@ -129,12 +129,12 @@ The workspace's `tide-*` snippets (`opentide generate snippets`) complete in Tid
 The opentide activity bar has six views. In a multi-root window each view groups by folder.
 
 - **Catalogue**: threats → objectives → signals → rules, with objectives without a threat, rules without
-  an objective, and files that failed to load. Group by threat chain, type, platform, status or technique
-  (the group button). Filter by name, UUID, path or technique, or use the tree's find widget. Click an
-  object to open it at its name. Hover an object for its type, path, platforms with their status and its
-  relations both ways (`Implements 1 →`, `← Implemented by 3`). Each object row has **Open to the Side**,
-  **Show Relations** and **Show in Graph** buttons; its menu also validates it, previews sharing, runs a
-  rule's query or previews its deploy, creates a rule for an objective or an objective for a threat, copies
+  an objective, and files that failed to load. Group by threat chain, type, platform, status, technique
+  or folder (the group button). Filter by name, UUID, path or technique, or use the tree's find widget.
+  Click an object to open it at its name. Hover an object for its type, path, platforms with their
+  status and its relations both ways (`Implements 1 →`, `← Implemented by 3`). Each object row has
+  **Open to the Side**, **Show Relations** and **Show in Graph** buttons; its menu also validates it,
+  previews sharing, runs a rule's query or previews its deploy, creates a rule for an objective or an objective for a threat, copies
   its UUID, or reveals the file. Until opentide answers, or when it has no `info catalog`, the tree shows
   names from the language server, with one **Switch Runtime…** line.
 - **Relations**: the object in the active editor, what it points to (→) and what points to it (←). See
