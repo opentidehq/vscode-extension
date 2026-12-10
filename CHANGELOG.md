@@ -7,6 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Stale templates get a Regenerate button.** When the Health view's doctor run finds templates
+  missing or out of date, a notification offers "Regenerate Templates, Schemas and Snippets". It
+  shows once per folder per session
+  ([#42](https://github.com/opentidehq/vscode-extension/issues/42)).
+
 ### Fixed
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
