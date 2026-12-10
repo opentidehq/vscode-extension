@@ -16,6 +16,8 @@ import { cursorMcp, cursorRegistration } from "./cursor";
 import {
   chooseMcpMechanism,
   configProblem,
+  forkAddPrompt,
+  forkConsentPrompt,
   type ForkTarget,
   forkTarget,
   hasOurEntry,
@@ -421,7 +423,7 @@ function maintainForkEntry(ctx: FeatureContext, target: ForkTarget): void {
           asked = true;
           const shown = target.file.replace(os.homedir(), "~");
           const choice = await vscode.window.showInformationMessage(
-            `${target.editor}'s agent reads MCP servers from ${shown}, not from extensions. Add the opentide MCP server to it?`,
+            forkConsentPrompt(target, shown),
             "Add",
             "Not now",
             "Never",
@@ -505,7 +507,7 @@ async function addToForkMcp(ctx: FeatureContext): Promise<void> {
   const entry = await forkEntryOf(ctx, target, decision);
   const shown = target.file.replace(os.homedir(), "~");
   const picked = await vscode.window.showInformationMessage(
-    `Add opentide to ${target.editor}'s MCP settings (${shown})? It runs ${path.basename(entry.command)} with the extension's bridge.`,
+    forkAddPrompt(target, shown, path.basename(entry.command)),
     "Add",
   );
   if (picked !== "Add") return;

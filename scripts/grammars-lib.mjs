@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
-import { alignTide, EMBEDDED } from "./tide-align.mjs";
+import { alignTide } from "./tide-align.mjs";
 
 export class GrammarError extends Error {}
 
@@ -98,13 +98,7 @@ export function transformHighlights(files) {
       path: `./syntaxes/${stem}.tmLanguage.json`,
     };
     const embeddedLanguages = embedded.get(grammar.scopeName);
-    if (stem === "tide") {
-      // The embedded scopes the aligned grammar adds (Elastic's query languages) need their language ids too.
-      const merged = { ...(embeddedLanguages ?? {}), ...EMBEDDED };
-      entry.embeddedLanguages = Object.fromEntries(
-        Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)),
-      );
-    } else if (embeddedLanguages) entry.embeddedLanguages = embeddedLanguages;
+    if (embeddedLanguages) entry.embeddedLanguages = embeddedLanguages;
     grammars.push(entry);
     if (stem === "tide") {
       for (const wrapper of typeGrammars(entry)) {

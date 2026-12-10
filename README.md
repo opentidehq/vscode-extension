@@ -3,7 +3,7 @@
 The opentide workbench for detection engineers, in VS Code and its forks (Cursor, Windsurf, VSCodium
 and others through Open VSX).
 
-- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene and Falco queries.
+- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L and Datadog queries.
 - New objects from templates.
 - A catalogue, a graph and the ATT&CK coverage of how detections connect.
 - Query results and deploy previews.
@@ -85,9 +85,14 @@ extension runs `python -m opentide` with the same interpreter.
 | Kibana KQL | `.kuery` | `kuery` |
 | Lucene | `.lucene` | `lucene` |
 | Falco | `.falco` | `falco` |
+| CrowdStrike Query Language | `.cql` | `cql` |
+| YARA | `.yar`, `.yara` | `yara` |
+| Exabeam Query Language | `.exabeam` | `exabeam` |
+| YARA-L | `.yaral`, `.yl2` | `yaral` |
+| Datadog search syntax | `.datadog` | `datadog` |
 
-The queries of Sentinel, Defender, Splunk, Carbon Black and Sysdig in a rule
-(`configurations.<platform>.query`) are highlighted, commented and bracket-matched in their own
+The queries of Sentinel, Defender, Splunk, Carbon Black, Graylog, Sysdig, CrowdStrike and Google SecOps in a rule
+(`configurations.<platform>.query`), and Exabeam's and Datadog's list-item queries, are highlighted, commented and bracket-matched in their own
 language. An Elastic query's language depends on its `type` and `language` keys: when `type` (`esql`, `eql`)
 or `language` (`kuery`, `lucene`) is written before `query`, the query is highlighted in that language at
 once; otherwise it gets the language server's semantic highlighting only, and comment toggling and bracket
@@ -148,6 +153,8 @@ The opentide activity bar has six views. In a multi-root window each view groups
   Credentials** runs `opentide doctor`.
 - **Health**: `opentide doctor` checks, failures first. Run a fix that is an opentide command, run the
   network checks, or **Copy Doctor Report**, with paths and stored secrets redacted, for a bug report.
+  When doctor finds templates missing or out of date, a notification offers **Regenerate Templates,
+  Schemas and Snippets**, once per folder per session.
 - **Activity**: every opentide command the extension ran, with its status, its duration and the exact
   command line to copy into a terminal or CI.
 
