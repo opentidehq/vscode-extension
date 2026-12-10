@@ -1,6 +1,6 @@
 {
   "name": "opentide opentide-yaml",
-  "opentideHighlightSpec": "0.3.3",
+  "opentideHighlightSpec": "0.3.4",
   "patterns": [
     {
       "begin": "^(configurations)(\\s*)(:)\\s*(?:#.*)?$",
@@ -485,7 +485,7 @@
                   "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                 },
                 "7": {
-                  "name": "string.unquoted.plain.out.yaml.tide"
+                  "name": "variable.other.enummember.tide support.constant.enum.tide"
                 },
                 "8": {
                   "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -568,7 +568,7 @@
                   "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                 },
                 "7": {
-                  "name": "string.unquoted.plain.out.yaml.tide"
+                  "name": "variable.other.enummember.tide support.constant.enum.tide"
                 },
                 "8": {
                   "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -651,7 +651,7 @@
                   "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                 },
                 "7": {
-                  "name": "string.unquoted.plain.out.yaml.tide"
+                  "name": "variable.other.enummember.tide support.constant.enum.tide"
                 },
                 "8": {
                   "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -700,7 +700,7 @@
                       "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                     },
                     "7": {
-                      "name": "string.unquoted.plain.out.yaml.tide"
+                      "name": "variable.other.enummember.tide support.constant.enum.tide"
                     },
                     "8": {
                       "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -783,7 +783,7 @@
                       "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                     },
                     "7": {
-                      "name": "string.unquoted.plain.out.yaml.tide"
+                      "name": "variable.other.enummember.tide support.constant.enum.tide"
                     },
                     "8": {
                       "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -927,7 +927,7 @@
                   "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                 },
                 "7": {
-                  "name": "string.unquoted.plain.out.yaml.tide"
+                  "name": "variable.other.enummember.tide support.constant.enum.tide"
                 },
                 "8": {
                   "name": "string.quoted.yaml punctuation.definition.string.end.yaml"
@@ -1010,7 +1010,7 @@
                   "name": "string.quoted.yaml punctuation.definition.string.begin.yaml"
                 },
                 "7": {
-                  "name": "string.unquoted.plain.out.yaml.tide"
+                  "name": "variable.other.enummember.tide support.constant.enum.tide"
                 },
                 "8": {
                   "name": "string.quoted.yaml punctuation.definition.string.end.yaml"

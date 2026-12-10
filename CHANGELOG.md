@@ -22,6 +22,11 @@ those of the opentide release it ships, and every release is stable.
   opentide 1.2.0, and CI tests against it. The grammars highlight an Elastic query in the language
   its `type` and `language` name, `type: query` as Kibana KQL, and Exabeam's list-item queries.
 
+- **An Elastic rule's `type` and `language` values are coloured as enumeration values**, as the
+  language server colours them, so they no longer change colour when its tokens arrive. The
+  extension now ships opentide's rule grammar as opentide generates it
+  ([opentide#1809](https://github.com/opentidehq/opentide/issues/1809)).
+
 ### Fixed
 
 - **Standalone CQL, YARA, Exabeam and YARA-L files are checked.** `.cql`, `.yar`, `.yara`,

@@ -60,7 +60,7 @@ const contributions = JSON.stringify({
     ],
   },
 });
-/** The rules of the zip's opentide-yaml grammar (opentide 1.0.0-rc.5 on) that scripts/tide-align.mjs works on, in their shape and order. */
+/** A trimmed opentide-yaml grammar of the zip's shape (opentide 1.0.0-rc.5 on), copied as it is. */
 const TIDE_PATTERNS = [
   {
     begin: "^(configurations)(\\s*)(:)\\s*(?:#.*)?$",
