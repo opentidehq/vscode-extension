@@ -57,6 +57,34 @@ export function forkTarget(
   return undefined;
 }
 
+/**
+ * What a user-level entry cannot do, said wherever the user is asked to add it (#86): the file is one for every
+ * folder and has no `OPENTIDE_REPO_ROOT` (none of these editors documents a variable that names the open folder,
+ * `workspaceVariable`), so the server finds the repository from the folder the editor starts it in.
+ */
+export function forkRootNotice(editor: ForkEditor): string {
+  return (
+    `The entry is the same for every folder: the server works on the detection repository in the folder ${editor} ` +
+    "starts it in, and answers workspace_not_found anywhere else"
+  );
+}
+
+/** The notification that offers the entry (`opentide.agents.writeEditorConfig`: ask). */
+export function forkConsentPrompt(target: ForkTarget, shownFile: string): string {
+  return (
+    `${target.editor}'s agent reads MCP servers from ${shownFile}, not from extensions. ` +
+    `Add the opentide MCP server to it? ${forkRootNotice(target.editor)}.`
+  );
+}
+
+/** The confirmation of the command **Add opentide to This Editor's MCP Settings**. */
+export function forkAddPrompt(target: ForkTarget, shownFile: string, commandName: string): string {
+  return (
+    `Add opentide to ${target.editor}'s MCP settings (${shownFile})? It runs ${commandName} with the extension's ` +
+    `bridge. ${forkRootNotice(target.editor)}.`
+  );
+}
+
 /** How the opentide MCP server reaches an editor's agent, decided by the host (SPEC §12). */
 export interface McpMechanism {
   /** Cursor's `cursor.mcp.registerServer`. */

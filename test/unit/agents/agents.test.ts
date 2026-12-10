@@ -7,6 +7,8 @@ import { cursorMcp, cursorRegistration } from "../../../src/features/agents/curs
 import {
   chooseMcpMechanism,
   configProblem,
+  forkAddPrompt,
+  forkConsentPrompt,
   forkTarget,
   hasOurEntry,
   MARKER_ENV,
@@ -444,6 +446,27 @@ describe("agents: editors that take a user-level MCP file (Kiro, Devin Desktop, 
     // The URI scheme names the host too.
     assert.equal(forkTarget("Code - OSS", "/home/me", "linux", undefined, "kiro")?.editor, "Kiro");
     assert.equal(forkTarget("Code - OSS", "/home/me", "linux", undefined, "windsurf")?.editor, "Windsurf");
+  });
+
+  it("says, when asking, that the entry serves the folder the editor starts the server in (#86)", () => {
+    for (const appName of ["Kiro", "Devin Desktop", "Windsurf"]) {
+      const target = forkTarget(appName, "/home/me", "linux");
+      assert.ok(target);
+      // The entry has no repository root: it is one for every folder.
+      assert.equal(target.workspaceVariable, false);
+      const prompts = [
+        forkConsentPrompt(target, "~/settings.json"),
+        forkAddPrompt(target, "~/settings.json", "kiro"),
+      ];
+      for (const prompt of prompts) {
+        assert.match(prompt, /~\/settings\.json/);
+        assert.ok(
+          prompt.includes(`the detection repository in the folder ${target.editor} starts it in`),
+          prompt,
+        );
+        assert.match(prompt, /workspace_not_found anywhere else\.$/);
+      }
+    }
   });
 
   describe("chooseMcpMechanism: by host, not by API presence (#84)", () => {
