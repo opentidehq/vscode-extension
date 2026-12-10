@@ -7,6 +7,12 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Added
+
+- **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
+  and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
+  ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
+
 ### Fixed
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
