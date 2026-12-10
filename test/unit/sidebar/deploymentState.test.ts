@@ -109,6 +109,19 @@ describe("sidebar: deployment state", () => {
       assert.equal(activeRuleState("/x.yaml", [rule], { loading: false }, false).kind, "unknown");
     });
 
+    it("says why the catalogue failed instead of calling it not loaded", () => {
+      assert.deepEqual(
+        activeRuleState("/x.yaml", undefined, { loading: false, error: "exit 2: bad toml" }, false),
+        {
+          kind: "unknown",
+          reason: "exit 2: bad toml",
+        },
+      );
+      assert.deepEqual(activeRuleState("/x.yaml", undefined, { loading: true, error: "old" }, false), {
+        kind: "loading",
+      });
+    });
+
     it("does not take a file that did not load, or a threat, for the rule", () => {
       const broken = object({
         uuid: "r9",

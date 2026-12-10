@@ -133,8 +133,9 @@ The opentide activity bar has six views. In a multi-root window each view groups
   (the group button). Filter by name, UUID, path or technique, or use the tree's find widget. Click an
   object to open it at its name. Hover an object for its type, path, platforms with their status and its
   relations both ways (`Implements 1 →`, `← Implemented by 3`); a rule's also says where opentide's
-  deployment state records it as deployed (`Deployed: Sentinel ✓ prod · Splunk —`), as does the
-  `{}` language status entry of the rule in the active editor. Each object row has **Open to the Side**,
+  deployment state records it as deployed (`Deployed: CrowdStrike ✓ prod · SentinelOne —`), as does
+  the `{}` language status entry of the rule in the active editor. Platforms without a vendor rule id
+  (Sentinel, Defender, Splunk, Elastic, HarfangLab, Carbon Black) record no state, so they show `—`. Each object row has **Open to the Side**,
   **Show Relations** and **Show in Graph** buttons; its menu also validates it, previews sharing, runs a
   rule's query or previews its deploy, creates a rule for an objective or an objective for a threat, copies
   its UUID, or reveals the file. Until opentide answers, or when it has no `info catalog`, the tree shows

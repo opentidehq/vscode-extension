@@ -1,4 +1,4 @@
-// A rule's deployment state (SPEC §11, #38): `Sentinel ✓ prod · Splunk —`, from `info catalog`'s
+// A rule's deployment state (SPEC §11, #38): `CrowdStrike ✓ prod · SentinelOne —`, from `info catalog`'s
 // `platforms[]` and `deployment[]` (opentide reads `.opentide/states/deployment/`). For the Catalogue
 // tooltip and the language status item of the active rule. vscode-free.
 import type { CatalogDeployment, CatalogPlatform } from "../../core/catalog/types";
@@ -41,7 +41,7 @@ export function platformDeployments(subject: DeploymentSubject): PlatformDeploym
   return out;
 }
 
-/** `Sentinel ✓ prod, dev · Splunk —`; empty for a rule with no platform and no deployment. */
+/** `CrowdStrike ✓ prod, dev · SentinelOne —`; empty for a rule with no platform and no deployment. */
 export function deploymentLine(subject: DeploymentSubject): string {
   return platformDeployments(subject)
     .map(({ platform, tenants }) =>
@@ -96,11 +96,12 @@ export type ActiveRuleState =
 export function activeRuleState(
   file: string,
   objects: readonly ActiveRuleObject[] | undefined,
-  status: { loading: boolean; unavailable?: string },
+  status: { loading: boolean; unavailable?: string | undefined; error?: string | undefined },
   caseless: boolean,
 ): ActiveRuleState {
   if (!objects) {
     if (status.unavailable) return { kind: "unknown", reason: status.unavailable };
+    if (status.error && !status.loading) return { kind: "unknown", reason: status.error };
     return status.loading ? { kind: "loading" } : { kind: "unknown", reason: "The catalogue is not loaded." };
   }
   const at = objects.filter((o) => o.file_path !== null && samePath(o.file_path, file, caseless));

@@ -18,6 +18,10 @@ export class DeploymentStatus implements vscode.Disposable {
     this.disposables.push(
       this.item,
       vscode.window.onDidChangeActiveTextEditor(() => this.render()),
+      // The core sets `opentide-rule` after a file opens: VS Code reopens the document in the new language.
+      vscode.workspace.onDidOpenTextDocument((document) => {
+        if (document === vscode.window.activeTextEditor?.document) this.render();
+      }),
       { dispose: ctx.catalog.onDidChange(() => this.render()).dispose },
     );
     this.render();
@@ -28,7 +32,11 @@ export class DeploymentStatus implements vscode.Disposable {
     const document = vscode.window.activeTextEditor?.document;
     // Only rule files match the item's selector; the item keeps its last text for anything else.
     if (document?.languageId !== OBJECT_TYPE_LANGUAGES.rule) return;
-    const folder = document.uri.scheme === "file" ? this.ctx.folders.folderOf(document.uri) : undefined;
+    if (document.uri.scheme !== "file") {
+      this.show("$(cloud-upload) —", "The deployment state needs the rule in a local folder.");
+      return;
+    }
+    const folder = this.ctx.folders.folderOf(document.uri);
     if (!folder) {
       this.show("$(cloud-upload) —", "The rule is in no opentide folder.");
       return;
@@ -44,6 +52,7 @@ export class DeploymentStatus implements vscode.Disposable {
         unavailable: full
           ? catalog.unavailable?.message
           : (catalog.unavailable?.message ?? "Needs opentide."),
+        error: catalog.status === "error" ? (catalog.error ?? "The catalogue failed to load.") : undefined,
       },
       process.platform === "win32",
     );
