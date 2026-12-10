@@ -9,11 +9,14 @@ those of the opentide release it ships, and every release is stable.
 
 ### Added
 
+- **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
+  and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
+  ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
 - **See where a rule is deployed.** Hover a rule in the Catalogue, or open the `{}` language status
   of a rule file, for its deployment state: `CrowdStrike ✓ prod · SentinelOne —`. It reads
   `.opentide/states/deployment/` through opentide; `—` means none recorded. Platforms without a
-  vendor rule id, such as Sentinel and Splunk, record no state, so they always show `—`. The status entry's
-  link previews the rule's deploy ([#38](https://github.com/opentidehq/vscode-extension/issues/38)).
+  vendor rule id, such as Sentinel and Splunk, record no state, so they always show `—`. The status
+  entry's link previews the rule's deploy ([#38](https://github.com/opentidehq/vscode-extension/issues/38)).
 
 ### Fixed
 
