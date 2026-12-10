@@ -8,6 +8,7 @@ import type { FeatureContext } from "../../core/context";
 import { openItem, problemCounts, problemsOf } from "./glue";
 import { type ItemProblems, type SearchOutcome, search } from "./match";
 import {
+  actionNodes,
   deployTarget,
   type FacetKey,
   FACETS,
@@ -18,7 +19,10 @@ import {
   type PanelNode,
   panelNodes,
   resultSummary,
+  Stale,
   toggleFacet,
+  type ValidatePlan,
+  validatePlan,
   validateTargets,
 } from "./panel";
 import { asksPlaceholders } from "./placeholders";
@@ -57,9 +61,9 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   private readonly view: vscode.TreeView<PanelNode>;
   private readonly disposables: vscode.Disposable[] = [];
   private text: string;
-  private roots: PanelNode[] = [];
   private outcome: SearchOutcome | undefined;
-  private problems = problemCounts();
+  private readonly problems = new Stale(problemCounts);
+  private box: vscode.InputBox | undefined;
   private readonly settledWindow: SettledWindow;
   private diagnosticsTimer: NodeJS.Timeout | undefined;
 
@@ -83,13 +87,13 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       this.view.onDidChangeVisibility(({ visible }) => {
         if (visible) this.refresh();
       }),
+      // Always mark the counts stale (an empty query now is a `has:errors` one later); redraw only
+      // when there is a query to redraw.
       vscode.languages.onDidChangeDiagnostics(() => {
+        this.problems.invalidate();
         if (!this.text.trim()) return;
         if (this.diagnosticsTimer) clearTimeout(this.diagnosticsTimer);
-        this.diagnosticsTimer = setTimeout(() => {
-          this.problems = problemCounts();
-          this.refresh();
-        }, 300);
+        this.diagnosticsTimer = setTimeout(() => this.refresh(), 300);
       }),
     );
     void this.setContext();
@@ -99,6 +103,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   dispose(): void {
     if (this.diagnosticsTimer) clearTimeout(this.diagnosticsTimer);
     this.settledWindow.dispose();
+    this.box?.dispose();
     for (const disposable of this.disposables) disposable.dispose();
   }
 
@@ -116,7 +121,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     const index = this.indexCache.build(this.folders().map((folder) => this.ctx.catalog.get(folder)));
     const query = parseQuery(this.text);
     const placeholders = asksPlaceholders(query.filters);
-    const counts = this.problems;
+    const counts = this.problems.get();
     const problems = (item: SearchItem): ItemProblems | undefined => problemsOf(counts, item, placeholders);
     const unreviewed =
       query.unreviewed && this.settledWindow.ready(query.unreviewed)
@@ -141,8 +146,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
 
   getChildren(node?: PanelNode): PanelNode[] {
     if (!node) {
-      this.roots = this.compute();
-      return this.roots;
+      return this.compute();
     }
     switch (node.kind) {
       case "facets":
@@ -150,7 +154,18 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       case "savedSearches":
         return [...node.children];
       case "facet":
-        return [...node.children];
+        return node.more > 0
+          ? [
+              ...node.children,
+              {
+                kind: "notice",
+                id: `more:facet:${node.key}`,
+                icon: "ellipsis",
+                label: `${node.more.toLocaleString("en-US")} more`,
+                detail: "Only the most frequent values are listed; narrow the search to see the others.",
+              },
+            ]
+          : [...node.children];
       default:
         return [];
     }
@@ -186,6 +201,8 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
           .slice(0, 3)
           .map((value) => `${value.value} ${value.count}`)
           .join(" · ");
+        if (node.more > 0)
+          item.tooltip = `The ${node.children.length} most frequent values; ${node.more} more not listed.`;
         item.contextValue = "facet";
         return item;
       }
@@ -278,35 +295,46 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     this.text = text;
     void this.ctx.extension.workspaceState.update(PANEL_QUERY_KEY, text.trim() ? text : undefined);
     void this.setContext();
-    // On an opentide without a catalogue yet, ask again once the language server runs.
+    if (this.box && this.box.value !== text) this.box.value = text;
+    this.refresh();
+  }
+
+  /** On an opentide without a catalogue yet, ask again once the language server runs (once per opening). */
+  private askCatalogue(): void {
     for (const folder of this.folders()) {
       const state = this.ctx.catalog.get(folder);
       if (state.status === "unavailable" && !state.symbols && this.ctx.client.current)
         void this.ctx.catalog.refresh(folder, { immediate: true });
     }
-    this.refresh();
   }
 
   private async setContext(): Promise<void> {
     await vscode.commands.executeCommand("setContext", "opentide.search.hasQuery", this.text.trim() !== "");
   }
 
-  /** Type the query, the results following as you type; Escape puts the previous one back. */
+  /**
+   * Type the query, the results following as you type. The query typed stays when the box closes, however
+   * it closes (VS Code does not say whether Escape or a click elsewhere closed it); Clear Search empties it.
+   * A second call shows the open box again.
+   */
   private editQuery(): void {
+    this.askCatalogue();
+    if (this.box) {
+      this.box.show();
+      return;
+    }
     const box = vscode.window.createInputBox();
-    const before = this.text;
-    let accepted = false;
+    this.box = box;
     box.title = "Search Panel";
     box.prompt = "Name, or filters: t:T1003 p:sentinel s:production tactic:credential-access has:errors";
     box.placeholder = "Search the catalogue";
     box.value = this.text;
-    box.onDidChangeValue((value) => this.setQuery(value));
-    box.onDidAccept(() => {
-      accepted = true;
-      box.hide();
+    box.onDidChangeValue((value) => {
+      if (value !== this.text) this.setQuery(value);
     });
+    box.onDidAccept(() => box.hide());
     box.onDidHide(() => {
-      if (!accepted && this.text !== before) this.setQuery(before);
+      if (this.box === box) this.box = undefined;
       box.dispose();
     });
     box.show();
@@ -321,6 +349,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     command("opentide.search.showPanel", async (arg) => {
       const query = typeof arg === "string" ? arg : (arg as { query?: unknown } | undefined)?.query;
       if (typeof query === "string") this.setQuery(query);
+      this.askCatalogue();
       await vscode.commands.executeCommand(`${PANEL_VIEW}.focus`);
       if (typeof query !== "string" && !this.text.trim()) this.editQuery();
       // The query shown (integration tests read it).
@@ -330,7 +359,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     command("opentide.search.clearQuery", () => this.setQuery(""));
     command("opentide.search.refreshPanel", () => {
       this.unreviewed.clear();
-      this.problems = problemCounts();
+      this.problems.invalidate();
       for (const folder of this.folders()) void this.ctx.catalog.refresh(folder, { immediate: true });
       this.refresh();
     });
@@ -358,15 +387,12 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     command("opentide.search.previewDeploy", (arg, args) => this.previewDeploy(this.targets(arg, args)));
   }
 
-  /** What an action runs on: the nodes it was given, else the selection, else every result. */
+  /**
+   * What an action runs on: from a context menu, the nodes it was given; from the view title or the
+   * palette, every result of the query, searched now (the tree may be collapsed and never drawn).
+   */
   private targets(arg: unknown, args: unknown): SearchItem[] {
-    if (Array.isArray(args) && args.every(isNode) && args.length > 0) return itemsOf(args);
-    if (isNode(arg)) return itemsOf([arg]);
-    if (this.view.selection.length > 0) {
-      const selected = itemsOf(this.view.selection);
-      if (selected.length > 0) return selected;
-    }
-    return itemsOf(this.roots);
+    return itemsOf(actionNodes(arg, args) ?? this.compute());
   }
 
   private async saveSearch(): Promise<void> {
@@ -411,38 +437,83 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       );
       if (choice !== "Validate") return;
     }
+    const skip = await this.unsaved(batches.flatMap((batch) => batch.files));
+    if (!skip) return;
+    const tree = await this.ctx.capabilities.ready();
+    const perFile = tree?.hasOption("validate", "--file") ?? false;
     // The diagnostics feature puts the findings in Problems; without it, run validate here.
-    if ((await vscode.commands.getCommands(true)).includes(VALIDATE_FILE)) {
-      const done = await vscode.window.withProgress(
-        { location: vscode.ProgressLocation.Notification, title: "opentide validate", cancellable: true },
-        async (progress, token) => {
-          let count = 0;
-          for (const file of batches.flatMap((batch) => batch.files)) {
-            if (token.isCancellationRequested) break;
-            progress.report({ message: `${count + 1} of ${total}`, increment: 100 / total });
-            await vscode.commands.executeCommand(VALIDATE_FILE, vscode.Uri.file(file));
-            count += 1;
-          }
-          return count;
-        },
-      );
-      const choice = await vscode.window.showInformationMessage(
-        `Validated ${plural(done, "file")}${done < total ? ` of ${total}` : ""}. The findings are in Problems.`,
-        "Show Problems",
-      );
-      if (choice === "Show Problems") await vscode.commands.executeCommand("workbench.actions.view.problems");
+    if (!(await vscode.commands.getCommands(true)).includes(VALIDATE_FILE)) {
+      await this.validateHere(validatePlan(batches, { perFile: false, skip }), perFile);
       return;
     }
-    await this.validateHere(batches, total);
+    const plan = validatePlan(batches, { perFile, skip });
+    const skipped = plan.skipped.length > 0 ? ` Skipped ${plural(plan.skipped.length, "unsaved file")}.` : "";
+    if (plan.runs.length === 0) {
+      void vscode.window.showInformationMessage(`Nothing validated.${skipped}`);
+      return;
+    }
+    const done = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "opentide validate", cancellable: true },
+      async (progress, token) => {
+        let count = 0;
+        for (const run of plan.runs) {
+          if (token.isCancellationRequested) break;
+          progress.report({
+            message: `${count + 1} of ${plan.files}`,
+            increment: (100 * run.files.length) / plan.files,
+          });
+          // Without `--file`, validating one of the folder's files validates the whole folder.
+          const [file] = run.files;
+          if (file) await vscode.commands.executeCommand(VALIDATE_FILE, vscode.Uri.file(file));
+          count += run.files.length;
+        }
+        return count;
+      },
+    );
+    const choice = await vscode.window.showInformationMessage(
+      `Validated ${plural(done, "file")}${done < plan.files ? ` of ${plan.files}` : ""}.${skipped} The findings are in Problems.`,
+      "Show Problems",
+    );
+    if (choice === "Show Problems") await vscode.commands.executeCommand("workbench.actions.view.problems");
   }
 
-  /** `opentide validate --file …` per folder, when the diagnostics feature is not there to do it. */
-  private async validateHere(batches: { folder: string; files: string[] }[], total: number): Promise<void> {
+  /**
+   * opentide validates the saved files: with unsaved edits among `files`, ask to save them or skip them.
+   * The files to skip (none when saved), or undefined to stop.
+   */
+  private async unsaved(files: readonly string[]): Promise<ReadonlySet<string> | undefined> {
+    const wanted = new Set(files.map((file) => vscode.Uri.file(file).fsPath));
+    const dirty = vscode.workspace.textDocuments.filter(
+      (document) => document.isDirty && document.uri.scheme === "file" && wanted.has(document.uri.fsPath),
+    );
+    if (dirty.length === 0) return new Set();
+    const save = "Save and Validate";
+    const skip = "Skip Unsaved";
+    const answer = await vscode.window.showWarningMessage(
+      `${plural(dirty.length, "file")} to validate ${dirty.length === 1 ? "has" : "have"} unsaved edits; opentide validates the saved file.`,
+      save,
+      skip,
+    );
+    if (answer === skip) {
+      const paths = new Set(dirty.map((document) => document.uri.fsPath));
+      return new Set(files.filter((file) => paths.has(vscode.Uri.file(file).fsPath)));
+    }
+    if (answer !== save) return undefined;
+    for (const document of dirty) if (!(await document.save())) return undefined;
+    return new Set();
+  }
+
+  /**
+   * One `opentide validate` per folder (`--file …` when this opentide has it, else the whole folder), when
+   * the diagnostics feature is not there to do it.
+   */
+  private async validateHere(plan: ValidatePlan, perFile: boolean): Promise<void> {
     const tree = await this.ctx.capabilities.ready();
-    if (!tree?.hasCommand("validate") || !tree.hasOption("validate", "--file")) {
-      void vscode.window.showWarningMessage("This opentide cannot validate single files (validate --file).");
+    if (!tree?.hasCommand("validate")) {
+      void vscode.window.showWarningMessage("This opentide has no validate command.");
       return;
     }
+    const total = plan.files;
     let errors = 0;
     let warnings = 0;
     await vscode.window.withProgress(
@@ -452,9 +523,9 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
         cancellable: true,
       },
       async (_progress, token) => {
-        for (const batch of batches) {
+        for (const batch of plan.runs) {
           if (token.isCancellationRequested) return;
-          const argv = ["validate", ...batch.files.flatMap((file) => ["--file", file])];
+          const argv = ["validate", ...(perFile ? batch.files.flatMap((file) => ["--file", file]) : [])];
           try {
             const result = await this.ctx.backend.run(batch.folder, argv, { cancellation: token });
             const summary = (result.document.summary ?? {}) as { errors?: unknown; warnings?: unknown };

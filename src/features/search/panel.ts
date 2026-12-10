@@ -336,3 +336,61 @@ export function resultSummary(outcome: SearchOutcome | undefined): string {
   const count = outcome.results.length;
   return `${count.toLocaleString("en-US")} ${count === 1 ? "result" : "results"}`;
 }
+
+/**
+ * What an action runs on: from a context menu, the clicked node and the selection VS Code passes;
+ * from the view title or the palette (no node), every result of the current query (`undefined`).
+ */
+export function actionNodes(arg: unknown, args: unknown): PanelNode[] | undefined {
+  const isNode = (value: unknown): value is PanelNode =>
+    typeof value === "object" && value !== null && typeof (value as { kind?: unknown }).kind === "string";
+  if (Array.isArray(args) && args.length > 0 && args.every(isNode)) return args;
+  if (isNode(arg)) return [arg];
+  return undefined;
+}
+
+export interface ValidatePlan {
+  /**
+   * One validate each. With `validate --file`, one per file; without it, one per folder (a run then
+   * validates the whole folder, so one per result would validate it again for every result).
+   */
+  readonly runs: readonly { readonly folder: string; readonly files: readonly string[] }[];
+  /** The files the runs cover. */
+  readonly files: number;
+  /** Files left out because they have unsaved edits (opentide reads the saved file). */
+  readonly skipped: readonly string[];
+}
+
+export function validatePlan(
+  batches: readonly { readonly folder: string; readonly files: readonly string[] }[],
+  options: { readonly perFile: boolean; readonly skip?: ReadonlySet<string> },
+): ValidatePlan {
+  const runs: { folder: string; files: string[] }[] = [];
+  const skipped: string[] = [];
+  let files = 0;
+  for (const batch of batches) {
+    const kept = batch.files.filter((file) => {
+      if (!options.skip?.has(file)) return true;
+      skipped.push(file);
+      return false;
+    });
+    if (kept.length === 0) continue;
+    files += kept.length;
+    if (options.perFile) for (const file of kept) runs.push({ folder: batch.folder, files: [file] });
+    else runs.push({ folder: batch.folder, files: kept });
+  }
+  return { runs, files, skipped };
+}
+
+/** A value read again on the first `get()` after `invalidate()` (the Problems counts). */
+export class Stale<T> {
+  private value: { readonly current: T } | undefined;
+  constructor(private readonly read: () => T) {}
+  get(): T {
+    this.value ??= { current: this.read() };
+    return this.value.current;
+  }
+  invalidate(): void {
+    this.value = undefined;
+  }
+}

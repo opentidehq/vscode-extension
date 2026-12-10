@@ -2,6 +2,7 @@ import * as assert from "node:assert/strict";
 
 import { search } from "../../../src/features/search/match";
 import {
+  actionNodes,
   deployTarget,
   facetNodes,
   facetToken,
@@ -12,7 +13,9 @@ import {
   type PanelNode,
   panelNodes,
   resultSummary,
+  Stale,
   toggleFacet,
+  validatePlan,
   validateTargets,
 } from "../../../src/features/search/panel";
 import { parseQuery } from "../../../src/features/search/query";
@@ -208,5 +211,59 @@ describe("search panel: actions on many results", () => {
     assert.equal(target?.skipped, 3);
     assert.equal(target && leftOut(target, "rules"), "Left out: 3 not rules.");
     assert.equal(deployTarget(all.filter((i) => i.type !== "rule")), undefined);
+  });
+});
+
+describe("search panel: review fixes", () => {
+  const batches = [
+    { folder: "/a", files: ["/a/1.yaml", "/a/2.yaml"] },
+    { folder: "/b", files: ["/b/3.yaml"] },
+  ];
+
+  it("validates once per file with validate --file, once per folder without it", () => {
+    const perFile = validatePlan(batches, { perFile: true });
+    assert.deepEqual(
+      perFile.runs.map((run) => run.files),
+      [["/a/1.yaml"], ["/a/2.yaml"], ["/b/3.yaml"]],
+    );
+    const perFolder = validatePlan(batches, { perFile: false });
+    assert.deepEqual(
+      perFolder.runs.map((run) => [run.folder, run.files.length]),
+      [
+        ["/a", 2],
+        ["/b", 1],
+      ],
+    );
+    assert.equal(perFolder.files, 3);
+  });
+
+  it("skips unsaved files and does not count them as validated", () => {
+    const plan = validatePlan(batches, { perFile: false, skip: new Set(["/a/2.yaml", "/b/3.yaml"]) });
+    assert.deepEqual(plan.runs, [{ folder: "/a", files: ["/a/1.yaml"] }]);
+    assert.equal(plan.files, 1);
+    assert.deepEqual(plan.skipped, ["/a/2.yaml", "/b/3.yaml"]);
+  });
+
+  it("acts on the nodes a context menu passes, and on every result from the view title", () => {
+    const list = nodes("lsass");
+    const rules = groupOf(list, "rule");
+    const first = rules?.children[0];
+    assert.deepEqual(actionNodes(first, [first, rules]), [first, rules]);
+    assert.deepEqual(actionNodes(first, undefined), [first]);
+    // The view title and the palette pass nothing: every result, not the tree's selection.
+    assert.equal(actionNodes(undefined, undefined), undefined);
+    assert.equal(actionNodes("x", []), undefined);
+  });
+
+  it("reads the Problems counts again after they changed, also while the query was empty", () => {
+    let reads = 0;
+    const counts = new Stale(() => {
+      reads += 1;
+      return reads;
+    });
+    assert.equal(counts.get(), 1);
+    assert.equal(counts.get(), 1);
+    counts.invalidate(); // diagnostics changed while nothing was searched
+    assert.equal(counts.get(), 2);
   });
 });
