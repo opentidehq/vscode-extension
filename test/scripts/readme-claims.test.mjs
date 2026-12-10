@@ -12,7 +12,7 @@ describe("README claims", () => {
     const embedded = Object.values(
       pkg.contributes.grammars.find((g) => g.language === "opentide-yaml")?.embeddedLanguages ?? {},
     );
-    // Elastic's queries are embedded once `type:` or `language:` has named their language (scripts/tide-align.mjs).
+    // Elastic's queries are embedded once `type:` or `language:` has named their language (the zip's grammar, opentide#1809).
     for (const language of ["esql", "eql", "kuery", "lucene"])
       assert.ok(embedded.includes(language), language);
     assert.match(readme, /An Elastic query's language depends on its `type` and `language` keys/);
