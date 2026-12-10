@@ -11,12 +11,9 @@ import { bundledTerminalLimit } from "../../core/runtime/limits";
 import { cliCommand, hasCli } from "../../core/runtime/types";
 import { explainUnavailable } from "../../core/services/unavailable";
 import {
-<<<<<<< HEAD
   changedLiveArgv,
-=======
   type DocObject,
   docObjectAt,
->>>>>>> origin/main
   docsFolders,
   docsIndex,
   explainEntries,
@@ -27,14 +24,11 @@ import {
   type GenerateChoice,
   generateChoices,
   generateRuns,
-<<<<<<< HEAD
   liveValidationPlatforms,
   renameOutcome,
   supportsChangedLive,
   supportsFixFilenames,
-=======
   pageUuid,
->>>>>>> origin/main
   unreviewedRules,
   vocabularies,
   vocabularyMarkdown,
