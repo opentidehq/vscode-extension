@@ -19,6 +19,9 @@ those of the opentide release it ships, and every release is stable.
   missing or out of date, a notification offers "Regenerate Templates, Schemas and Snippets". It
   shows once per folder per session
   ([#42](https://github.com/opentidehq/vscode-extension/issues/42)).
+- **Open Generated Docs in the editor title of threats, objectives and rules.** It opens that object's
+  own page from `opentide generate docs`. When there is none yet, it offers to generate the docs
+  ([#39](https://github.com/opentidehq/vscode-extension/issues/39)).
 - **A Search panel.** The new **Search** view in the opentide sidebar keeps a Find Detection query
   open, with counts by type, platform, status and technique; choose one to narrow the search.
   Select many results to validate them, show them in the graph or preview their deploy, and save
