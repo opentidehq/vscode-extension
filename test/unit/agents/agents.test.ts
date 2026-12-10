@@ -464,7 +464,7 @@ describe("agents: editors that take a user-level MCP file (Kiro, Devin Desktop, 
           prompt.includes(`the detection repository in the folder ${target.editor} starts it in`),
           prompt,
         );
-        assert.match(prompt, /workspace_not_found anywhere else\.$/);
+        assert.match(prompt, /finds none when started anywhere else\.$/);
       }
     }
   });

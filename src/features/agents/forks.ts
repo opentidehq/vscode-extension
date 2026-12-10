@@ -65,7 +65,7 @@ export function forkTarget(
 export function forkRootNotice(editor: ForkEditor): string {
   return (
     `The entry is the same for every folder: the server works on the detection repository in the folder ${editor} ` +
-    "starts it in, and answers workspace_not_found anywhere else"
+    "starts it in, and finds none when started anywhere else"
   );
 }
 
