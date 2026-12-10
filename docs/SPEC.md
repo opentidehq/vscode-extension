@@ -670,8 +670,8 @@ A native tree view, "opentide Deploy Plan", in the panel area beside Problems (D
 | `setup` (all subcommands) | Wizard (§8); Platforms view; palette |
 | `new threat \| objective \| rule` | New object flow (§7) |
 | `validate`, `validate --file`, `validate --fix`, `validate --fix --dry-run` | Problems (§6); "Validate file / workspace"; "Fix all safe problems" shows the `--fix --dry-run` diff first, then applies |
-| `validate query` (offline, `--live`, `--changed`) | Query lens "Validate on tenant"; tasks; palette "Validate changed queries on tenants" (not in 0.1, [#40](https://github.com/opentidehq/vscode-extension/issues/40)) |
-| `lint`, `lint --fix` | Problems; "Fix filenames" shows the renames first (not in 0.1, [#40](https://github.com/opentidehq/vscode-extension/issues/40)) |
+| `validate query` (offline, `--live`, `--changed`) | Query lens "Validate on tenant"; tasks; palette "Validate changed queries on tenants" (`validate query --changed --live --platform <one>`: the rules changed in the last commit, or in CI the pull request or push, never uncommitted edits; `--live` checks one platform's tenants) |
+| `lint`, `lint --fix` | Problems; "Fix filenames" shows the renames first (from `lint`'s `filename_mismatch` findings), then `lint --fix --file` renames the ones kept |
 | `info`, `info coverage`, `info vocab` | Catalogue, Coverage, Platforms; "Show vocabulary…" opens a vocabulary as a read-only document |
 | `query` | Query results panel (§10.4) |
 | `deploy --dry-run` | Deploy Plan view (§10.5) |
@@ -871,7 +871,7 @@ language-server 0.10.0, the engine in opentide 0.22.0, ships L1 (its highlights 
 | **M3 Visual** | Graph; ATT&CK matrix; search (quick and panel) | #19, #20, #21, #37 |
 | **M4 After 1.0** | Testing view (one test per object; validate as run, `--live` as a second profile); web mode; the live catalogue from the server (L4); hunting notebooks (query cells with result tables) if users ask; real deploys to development tenants if [§17](#17-open-questions) says yes | #10; language-server#197, #198 |
 
-**Not in 0.1:** the first release ships M0–M3 without these, each an issue of its own and still part of the 1.0 bar: "Validate changed queries on tenants" and "Fix filenames" ([#40](https://github.com/opentidehq/vscode-extension/issues/40)).
+**Not in 0.1:** the first release shipped M0–M3 without some features of this spec; each had an issue of its own, and all of them have since shipped.
 
 ### Changes to existing issues
 

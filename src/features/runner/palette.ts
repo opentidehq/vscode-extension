@@ -1,6 +1,7 @@
 // The palette commands SPEC §11 gives a home of their own, for verbs without a panel: Generate…, Open
 // Generated Docs, Show Vocabulary…, Show Unreviewed Rules, share preview/status/targets, Explain a Code…,
-// Open the TUI in a terminal. Each runs a real opentide command (P3) and says what it ran.
+// Open the TUI in a terminal, Validate Changed Queries on Tenants…, Fix Filenames…. Each runs a real
+// opentide command (P3) and says what it ran.
 import * as path from "node:path";
 
 import * as vscode from "vscode";
@@ -10,15 +11,23 @@ import { bundledTerminalLimit } from "../../core/runtime/limits";
 import { cliCommand, hasCli } from "../../core/runtime/types";
 import { explainUnavailable } from "../../core/services/unavailable";
 import {
+  changedLiveArgv,
   type DocObject,
   docObjectAt,
   docsFolders,
   docsIndex,
   explainEntries,
   explainMarkdown,
+  type FilenameRename,
+  fixFilenamesArgv,
+  filenameRenames,
   type GenerateChoice,
   generateChoices,
   generateRuns,
+  liveValidationPlatforms,
+  renameOutcome,
+  supportsChangedLive,
+  supportsFixFilenames,
   pageUuid,
   unreviewedRules,
   vocabularies,
@@ -26,6 +35,13 @@ import {
 } from "./bespoke";
 import { summarize } from "./result";
 import type { Runner } from "./run";
+import { reachOf } from "./tenants";
+
+/**
+ * What `validate query --changed` reads: outside CI the last commit (HEAD's first parent to HEAD), in CI the
+ * pull request or the push. Saved but uncommitted edits are not in it.
+ */
+const CHANGED_SCOPE = "changed in the last commit";
 
 export class Palette {
   private lastDocs: unknown;
@@ -300,6 +316,137 @@ export class Palette {
     const ran = await this.runner.background(folder, ["explain", picked], { quietSuccess: true });
     if (ran?.result.exitCode !== 0) return;
     await this.runner.openMarkdown(`explain-${picked}`, explainMarkdown(ran.result.document));
+  }
+
+  /** Unsaved object files of `folder`: opentide reads the files on disk. */
+  private dirtyObjectFiles(folder: string): vscode.TextDocument[] {
+    return vscode.workspace.textDocuments.filter(
+      (document) =>
+        document.isDirty &&
+        document.uri.scheme === "file" &&
+        this.ctx.folders.isObjectFile(document.uri) &&
+        this.ctx.folders.folderOf(document.uri)?.path === folder,
+    );
+  }
+
+  /** Save the unsaved object files a run reads, when the user agrees. */
+  private async saveFirst(folder: string, verb: string): Promise<boolean> {
+    const dirty = this.dirtyObjectFiles(folder);
+    if (dirty.length === 0) return true;
+    const names = dirty.map((document) => path.basename(document.uri.fsPath)).join(", ");
+    const picked = await vscode.window.showWarningMessage(
+      `${names} ${dirty.length === 1 ? "has" : "have"} unsaved changes: opentide ${verb} the files on disk.`,
+      "Save and Continue",
+    );
+    if (picked !== "Save and Continue") return false;
+    for (const document of dirty) if (!(await document.save())) return false;
+    return true;
+  }
+
+  /** "Validate Changed Queries on Tenants…": `validate query --changed --live --platform <one>`. */
+  async validateChangedOnTenants(): Promise<void> {
+    const folder = await this.prepare("validate query", "Validate the changed queries of which folder?");
+    if (!folder) return;
+    if (!supportsChangedLive(this.ctx.capabilities)) {
+      this.runner.needs("validate query --changed --live");
+      return;
+    }
+    let info: unknown;
+    try {
+      info = (await this.ctx.backend.run(folder, ["info"], { credentials: false })).document;
+    } catch (error) {
+      this.runner.showError(error, "opentide info");
+      return;
+    }
+    const platforms = liveValidationPlatforms(info);
+    if (platforms.length === 0) {
+      void vscode.window.showInformationMessage(
+        "No enabled platform of this folder can check queries on its tenants.",
+      );
+      return;
+    }
+    const platform =
+      platforms.length === 1
+        ? platforms[0]
+        : (
+            await vscode.window.showQuickPick(
+              platforms.map((name) => ({
+                label: name,
+                description: `opentide ${changedLiveArgv(name).join(" ")}`,
+              })),
+              {
+                title: `Validate the queries ${CHANGED_SCOPE} on tenants`,
+                placeHolder: "Which platform's tenants? Uncommitted edits are not checked",
+              },
+            )
+          )?.label;
+    if (!platform) return;
+    for (const name of await this.runner.missingCredentials(folder, reachOf(info, [platform]))) {
+      const picked = await vscode.window.showWarningMessage(
+        `A ${platform} tenant needs ${name}, and nothing sets it.`,
+        `Set ${name}…`,
+        "Run Anyway",
+      );
+      if (picked === undefined) return;
+      if (picked !== "Run Anyway" && !(await this.runner.setCredential(folder, name))) return;
+    }
+    await this.runner.background(folder, changedLiveArgv(platform), {
+      open: true,
+      title: `Validating the queries ${CHANGED_SCOPE} on ${platform}'s tenants`,
+    });
+  }
+
+  /** "Fix Filenames…": the renames `lint --fix` would make first, then `lint --fix --file` for those kept. */
+  async fixFilenames(): Promise<void> {
+    const folder = await this.prepare("lint", "Fix the file names of which folder?");
+    if (!folder) return;
+    if (!supportsFixFilenames(this.ctx.capabilities)) {
+      this.runner.needs("lint --fix --file");
+      return;
+    }
+    // The renames shown are those of the files on disk: save first, so `lint --fix` renames what was shown.
+    if (!(await this.saveFirst(folder, "reads"))) return;
+    const preview = await this.runner.background(folder, ["lint"], {
+      quietSuccess: true,
+      title: "Looking for file names to fix",
+    });
+    if (!preview || preview.result.cancelled || preview.result.exitCode !== 0) return;
+    const renames = filenameRenames(preview.result.document);
+    if (renames.length === 0) {
+      void vscode.window.showInformationMessage(`No file names to fix in ${path.basename(folder)}.`);
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(
+      renames.map((rename) => ({
+        label: `${path.posix.basename(rename.from)} → ${path.posix.basename(rename.to)}`,
+        description: path.posix.dirname(rename.from),
+        picked: true,
+        rename,
+      })),
+      {
+        title: `opentide lint --fix: ${renames.length} ${renames.length === 1 ? "file" : "files"} to rename`,
+        placeHolder: "Uncheck what to leave; opentide renames the rest to match their names",
+        canPickMany: true,
+        matchOnDescription: true,
+      },
+    );
+    if (!picked || picked.length === 0) return;
+    const chosen: FilenameRename[] = picked.map((item) => item.rename);
+    const ran = await this.runner.background(folder, fixFilenamesArgv(chosen), {
+      quietSuccess: true,
+      title: "Renaming files",
+    });
+    if (!ran || ran.result.cancelled || ran.result.exitCode !== 0) return;
+    const { renamed, skipped } = renameOutcome(ran.result.document);
+    const done = `opentide renamed ${renamed.length} ${renamed.length === 1 ? "file" : "files"}.`;
+    if (skipped.length === 0) {
+      void vscode.window.showInformationMessage(done);
+      return;
+    }
+    const first = skipped[0];
+    const left = `${skipped.length} left as ${skipped.length === 1 ? "it was" : "they were"}${first ? `: ${first.message}` : ""}`;
+    const show = await vscode.window.showWarningMessage(`${done} ${left}`, "Show Result");
+    if (show) await this.runner.open(ran.uri);
   }
 
   async openTui(): Promise<void> {

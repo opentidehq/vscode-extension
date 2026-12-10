@@ -60,6 +60,8 @@ export default defineFeature({
           : palette.explain(code),
       ),
       command("opentide.runner.openTui", () => palette.openTui()),
+      command("opentide.runner.validateChangedOnTenants", () => palette.validateChangedOnTenants()),
+      command("opentide.runner.fixFilenames", () => palette.fixFilenames()),
       vscode.tasks.registerTaskProvider(TASK_TYPE, new OpentideTaskProvider(ctx)),
       new TerminalIntegration(ctx),
       ctx.status.addMenuItem({ label: "$(play) Run command…", command: "opentide.runner.run", order: 90 }),
