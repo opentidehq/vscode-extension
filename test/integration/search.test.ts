@@ -33,3 +33,27 @@ describe("search (#21)", () => {
     assert.equal(typed?.value, "lsass", "a keybinding's string argument is the query too");
   });
 });
+
+describe("search panel (#37)", () => {
+  it("shows a query in the Search panel and toggles a facet", async () => {
+    await activated();
+    const shown = await vscode.commands.executeCommand<{ query: string } | undefined>(
+      "opentide.search.showPanel",
+      { query: "lsass" },
+    );
+    assert.equal(shown?.query, "lsass");
+    const added = await vscode.commands.executeCommand<{ query: string } | undefined>(
+      "opentide.search.toggleFacet",
+      "platform",
+      "sentinel",
+    );
+    assert.equal(added?.query, "lsass p:sentinel");
+    const removed = await vscode.commands.executeCommand<{ query: string } | undefined>(
+      "opentide.search.toggleFacet",
+      "platform",
+      "sentinel",
+    );
+    assert.equal(removed?.query, "lsass");
+    await vscode.commands.executeCommand("opentide.search.clearQuery");
+  });
+});

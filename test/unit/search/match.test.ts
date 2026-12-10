@@ -142,6 +142,7 @@ describe("search matching", () => {
     assert.equal(counts.platform.get("sentinel"), 2);
     assert.equal(counts.status.get("PRODUCTION"), 3);
     assert.equal(counts.tlp.get("amber"), 3);
+    assert.equal(counts.technique.get("T1003.001"), 2);
   });
 
   it("answers a keystroke within 50 ms at 5,000 objects (issue #21)", () => {

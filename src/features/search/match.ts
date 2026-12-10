@@ -236,6 +236,7 @@ export interface Facets {
   readonly type: ReadonlyMap<string, number>;
   readonly platform: ReadonlyMap<string, number>;
   readonly status: ReadonlyMap<string, number>;
+  readonly technique: ReadonlyMap<string, number>;
   readonly tactic: ReadonlyMap<string, number>;
   readonly tlp: ReadonlyMap<string, number>;
 }
@@ -248,6 +249,7 @@ export function facets(results: readonly SearchResult[]): Facets {
   const type = new Map<string, number>();
   const platform = new Map<string, number>();
   const status = new Map<string, number>();
+  const technique = new Map<string, number>();
   const tactic = new Map<string, number>();
   const tlp = new Map<string, number>();
   for (const { item } of results) {
@@ -257,8 +259,9 @@ export function facets(results: readonly SearchResult[]): Facets {
       item.platforms.map((p) => p.id),
     );
     count(status, item.platforms.map((p) => p.status).filter(Boolean));
+    count(technique, item.techniques);
     count(tactic, item.tactics);
     if (item.tlp) count(tlp, [item.tlp]);
   }
-  return { type, platform, status, tactic, tlp };
+  return { type, platform, status, technique, tactic, tlp };
 }

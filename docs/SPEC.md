@@ -597,9 +597,9 @@ Three levels, from fastest to richest:
 
 1. **Go to detection** (`Ctrl+T`, workspace symbols) comes free from the server: names, UUIDs and families.
 2. **Quick search** ("opentide: Find Detection…", `Ctrl+Shift+Alt+F`, `Cmd+Shift+Alt+F` on macOS; `Ctrl+Alt+D` was taken by macOS's Dock and Xfce's Show Desktop): a quick pick over the catalogue data. Query syntax: free text, plus `type:rule`, `platform:sentinel`, `status:release`, `technique:T1003`, `tactic:credential-access`, `actor:APT29`, `tlp:amber`, `author:me`, `has:errors`, `has:placeholders`, `unreviewed:>90d`.
-3. **Search panel** (not in 0.1, [#37](https://github.com/opentidehq/vscode-extension/issues/37)): the same query with facets and counts in a side list, results grouped by type, each with its techniques, platforms, status and problems.
-   - Select many results, then act on them: validate them, show them in the graph, preview their deploy.
-   - Saved searches are kept per workspace.
+3. **Search panel** ([#37](https://github.com/opentidehq/vscode-extension/issues/37)): the **Search** view in the opentide sidebar (a native tree, `opentide.search.panel`; **opentide: Show Search Panel**, or **Open in the Search panel** in Find Detection). The same query, typed in an input box with the results following as you type, with facets and counts (type, platform, status, technique: choosing a value adds its filter, choosing it again takes it out), and the results grouped by type, each with its techniques, platforms, status and problems (at most 500 per type are listed).
+   - Select many results (or a type's group, or nothing: all of them), then act on them: **Validate** (each file through the diagnostics feature, so the findings land in Problems; more than 50 files asks first), **Show in Graph** (`opentide.graph.open` with their UUIDs) and **Preview Deploy** (the rules, `opentide.deployPlan.open` with their UUIDs). The graph and the deploy plan show one folder: the one most of the results are in; what was left out is said.
+   - Saved searches are kept per workspace (`workspaceState`, at most 50), under **Saved Searches** in the view; the view also keeps its last query.
 
 The search runs client-side on the cached catalogue (an in-memory index), so results appear as you type. `rules unreviewed` feeds `unreviewed:`, run once the window has stopped changing for 400 ms (typing `>180d` runs no `1d` or `18d`).
 
