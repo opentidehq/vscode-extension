@@ -9,6 +9,9 @@ those of the opentide release it ships, and every release is stable.
 
 ### Added
 
+- **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
+  and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
+  ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
 - **A Search panel.** The new **Search** view in the opentide sidebar keeps a Find Detection query
   open, with counts by type, platform, status and technique; choose one to narrow the search.
   Select many results to validate them, show them in the graph or preview their deploy, and save
