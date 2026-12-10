@@ -142,12 +142,9 @@ describe("grammar build", () => {
     const { outputs, grammars } = transformHighlights(files);
     assert.equal(JSON.parse(outputs.get("esql.tmLanguage.json")).scopeName, "source.opentide.esql");
     const tide = grammars.find((g) => g.language === "opentide-yaml");
-    // the zip's own embedded scopes, and the ones the aligned grammar adds for Elastic's queries
+    // the zip's own embedded scopes, as the zip has them: since opentide 1.2.0 it embeds Elastic's queries itself
     assert.deepEqual(tide.embeddedLanguages, {
-      "meta.embedded.block.eql": "eql",
-      "meta.embedded.block.esql": "esql",
       "meta.embedded.block.kql": "kql",
-      "meta.embedded.block.kuery": "kuery",
     });
     assert.equal(tide.path, "./syntaxes/tide.tmLanguage.json");
   });

@@ -125,7 +125,7 @@ describe("highlighting contrast: VS Code's default themes on opentide's grammars
     assert.ok(
       failures.some((f) =>
         f.startsWith(
-          "GitHub Dark Default | opentide-yaml | property: #E6EDF3 is the default foreground for 559 token(s), a YAML file's is #7EE787",
+          "GitHub Dark Default | opentide-yaml | property: #E6EDF3 is the default foreground for 558 token(s), a YAML file's is #7EE787",
         ),
       ),
       failures.join("\n"),

@@ -46,6 +46,11 @@ export const LANGUAGES: readonly { id: string; patterns: readonly string[] }[] =
   { id: "kuery", patterns: ["**/*.kuery"] },
   { id: "lucene", patterns: ["**/*.lucene"] },
   { id: "falco", patterns: ["**/*.falco"] },
+  { id: "cql", patterns: ["**/*.cql"] },
+  { id: "yara", patterns: ["**/*.yar", "**/*.yara"] },
+  { id: "exabeam", patterns: ["**/*.exabeam"] },
+  { id: "yaral", patterns: ["**/*.yaral", "**/*.yl2"] },
+  { id: "datadog", patterns: ["**/*.datadog"] },
 ];
 
 /**

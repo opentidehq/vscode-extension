@@ -9,21 +9,42 @@ those of the opentide release it ships, and every release is stable.
 
 ### Added
 
+- **Datadog search syntax.** `.datadog` files are the `datadog` language, checked and coloured by
+  the language server, and a rule's `configurations.datadog` queries are highlighted as Datadog
+  search ([opentide#1922](https://github.com/opentidehq/opentide/issues/1922)).
 - **Group the Catalogue by folder.** The group button now offers **Folder**: every threat, objective
   and rule under the folder its file is in, so the object folders `paths.toml` names stay apart
   ([#41](https://github.com/opentidehq/vscode-extension/issues/41)).
+- **Stale templates get a Regenerate button.** When the Health view's doctor run finds templates
+  missing or out of date, a notification offers "Regenerate Templates, Schemas and Snippets". It
+  shows once per folder per session
+  ([#42](https://github.com/opentidehq/vscode-extension/issues/42)).
 - **A Search panel.** The new **Search** view in the opentide sidebar keeps a Find Detection query
   open, with counts by type, platform, status and technique; choose one to narrow the search.
   Select many results to validate them, show them in the graph or preview their deploy, and save
   searches per workspace. Open it with **opentide: Show Search Panel** or from Find Detection
   ([#37](https://github.com/opentidehq/vscode-extension/issues/37)).
 
+### Changed
+
+- **The extension carries opentide 1.2.0.** The WASI module, the engine and the grammars come from
+  opentide 1.2.0, and CI tests against it. The grammars highlight an Elastic query in the language
+  its `type` and `language` name, `type: query` as Kibana KQL, and Exabeam's list-item queries.
+
 ### Fixed
+
+- **Standalone CQL, YARA, Exabeam and YARA-L files are checked.** `.cql`, `.yar`, `.yara`,
+  `.exabeam`, `.yaral` and `.yl2` files now open in their language and reach the language server;
+  before, only the queries inside a rule did.
 
 - **Snippets appear as you type a value in object files.** Typing `tide-sentinel` after
   `sentinel: ` in a threat, objective or rule opens the suggestion list, as in a YAML file; before,
   only Ctrl+Space showed it. Object files turn on `editor.quickSuggestions` for strings, as VS
   Code's YAML does ([#164](https://github.com/opentidehq/vscode-extension/issues/164)).
+- **Kiro, Devin Desktop and Windsurf: the offer to add the MCP server says which repository it
+  works on.** The entry is the same for every folder, so the server works on the folder the editor
+  starts it in. The notification and **Add opentide to This Editor's MCP Settings** now say so
+  ([#86](https://github.com/opentidehq/vscode-extension/issues/86)).
 
 ## [1.1.1] - 2026-11-27
 

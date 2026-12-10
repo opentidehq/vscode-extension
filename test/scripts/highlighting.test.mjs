@@ -11,16 +11,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import {
-  alignTide,
-  KEY,
-  OPERATOR,
-  OPERATOR_LIST,
-  PROPERTY,
-  renameScopes,
-  VALUE,
-  VALUE_BLOCK,
-} from "../../scripts/tide-align.mjs";
+import { KEY, OPERATOR, OPERATOR_LIST, renameScopes, VALUE, VALUE_BLOCK } from "../../scripts/tide-align.mjs";
 
 const require = createRequire(import.meta.url);
 const vsctm = require("vscode-textmate");
@@ -272,8 +263,8 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
         `FROM: ${from.scopes}`,
       );
       assert.ok(underType(from.scopes.at(-1), "keyword"), from.scopes.at(-1));
-      // the type: line is the server's too: a key, a colon, an enumeration member
-      assert.ok(underType(lastScope(esql, "type: esql", "esql"), "enumMember"));
+      // the type: line: a key, a colon and a value (opentide 1.2.0's grammar scopes `esql` as a plain value)
+      assert.equal(lastScope(esql, "type: esql", "esql"), VALUE);
       assert.equal(lastScope(esql, "type: esql", ":"), OPERATOR);
     });
 
@@ -297,7 +288,7 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
           `configurations:\n  elastic:\n    language: ${language}\n    query: process.name: "cmd.exe"\n`,
         );
         assert.equal(embeddedAt(inline, "query: process.name", '"cmd.exe"'), scope, `${language} inline`);
-        assert.ok(underType(lastScope(block, "language:", language), "enumMember"), language);
+        assert.equal(lastScope(block, "language:", language), VALUE, language);
       }
     });
 
@@ -364,9 +355,15 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
         assert.equal(lastScope(lines, row, comment), "comment.line.opentide", `${row} ${comment}`);
     });
 
-    it("falls back to the server when the language is written after the query, or not at all", async () => {
-      for (const text of [
+    it("embeds Kuery for `type: query` with no language before the query, Elastic's default", async () => {
+      const lines = await tokenize(
         "configurations:\n  elastic:\n    type: query\n    query: |\n      process.name: x\n    language: kuery\n",
+      );
+      assert.equal(embeddedAt(lines, "process.name", "process.name"), "meta.embedded.block.kuery");
+    });
+
+    it("falls back to the server when the language is not written before the query", async () => {
+      for (const text of [
         "configurations:\n  elastic:\n    status: STAGING\n    query: |\n      process.name: x\n",
         "configurations:\n  elastic:\n    query: process.name: x\n",
       ]) {
@@ -579,12 +576,5 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
   it("renames scopes once: a second pass over the aligned grammar changes nothing", () => {
     const aligned = JSON.parse(readFileSync(join(root, "syntaxes", "tide.tmLanguage.json"), "utf8"));
     assert.deepEqual(renameScopes(structuredClone(aligned)), aligned);
-  });
-
-  it("refuses a grammar that already has the Elastic rules, instead of applying them twice", () => {
-    // The aligned grammar with the zip's key scope back, so that only the Elastic rules tell it from the zip's.
-    const text = readFileSync(join(root, "syntaxes", "tide.tmLanguage.json"), "utf8");
-    const aligned = JSON.parse(text.replaceAll(KEY, PROPERTY));
-    assert.throws(() => alignTide(aligned, Error), /the zip has Elastic rules of its own/);
   });
 });
