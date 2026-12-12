@@ -18,7 +18,7 @@ Do not author field names, targets or enum values from memory, and do not treat 
 | Question | Where the answer lives |
 |---|---|
 | Keys of the block, required or optional | `opentide://schemas/rule` (MCP), `.opentide/schemas/`, or `opentide generate schemas` — as in `opentide-rule` |
-| Which fields a target has, their relations, value kinds, enum values, sensors and pairing rules | The **criteria catalogue**: `catalogs/bitdefender/criteria.toml` in opentidehq/language-server, bundled verbatim in the opentide package at `opentide/data/bitdefender/criteria.toml` (`opentide.platforms.bitdefender.criteria.catalogue_path()` prints the installed copy) |
+| Which fields a target has, their relations, value kinds, enum values, sensors and pairing rules | The **criteria catalogue**: `data/catalogs/bitdefender/criteria.toml` in opentidehq/opentide (read it at your release's tag), compiled into the engine; the installed package ships no separate copy, so read it there or through the editor |
 | The same, while typing | `opentide lsp start` (or the VS Code extension): completion and hover inside `configurations.bitdefender` come from that catalogue, including which relations a field takes and which actions the kind allows |
 | What the platform can do on this install | `opentide --json info --platform bitdefender` or `opentide://platforms`: `can_deploy` true, `can_validate` false, `can_query` false |
 | What a finding means | `opentide explain <code>` (for example `opentide explain bitdefender_criteria_combination`) |
@@ -164,7 +164,7 @@ Every update sends every action type the kind allows, enabled or not, so removin
 | Live validation | **none** | `--live` and MCP `live: true` return `supported: false` |
 | Telemetry query | **none** | `opentide query --platform bitdefender` exits `2` |
 
-GravityZone has no dry run for custom rules. A `supported: false` answer means **not validated** — never report it as a pass, and never fake a check by calling the API some other way. Block constraints are evaluated only once the block has a `status`; a block without one reports the missing field alone.
+GravityZone has no dry run for custom rules. A `supported: false` answer means **not validated** — never report it as a pass, and never fake a check by calling the API some other way. Block constraints are evaluated only once the block has a `status`; a block without one reports the missing field alone. A block `validate` refuses (an unknown key, a severity other than `Low`, `Medium` or `High`, `tags` that is not a list) also fails the rule in `deploy` and `deploy --dry-run`, with `compile_failed` naming the key.
 
 What no offline check can tell you: whether the rule fires on real telemetry, how noisy it is, and whether the sensor that evaluates it (EDR or XDR) is licensed and deployed on the scoped endpoints. Stage it (`status` mapped to a preview strategy, narrow `targets`), observe, then promote.
 
@@ -178,7 +178,7 @@ What no offline check can tell you: whether the rule fires on real telemetry, ho
 - **Disable and delete.** A disabling status deploys `status: 0`. Deletion removes the rule and its record; a rule already gone on the tenant is forgotten.
 - **Drift.** A recorded rule missing on update is created again (`bitdefender_rule_recreated`), or under disablement just forgotten (`bitdefender_rule_missing`).
 - **Kind changes.** `updateCustomRule` takes no `subtype`; turning a Basic rule into YARA or back is refused (`bitdefender_kind_changed`). Deploy the rule with its deletion status first, then deploy the new kind.
-- **Pacing and failures.** Creates and deletes are paced at five per rolling minute per API key; rate limits are waited out. A create with no answer is retried once and, if still unconfirmed, reported (`bitdefender_create_unconfirmed`) for a human to resolve in the console. A failed rule does not stop the run; a refused key stops that tenant.
+- **Pacing and failures.** Creates and deletes are paced at five per rolling minute per API key; rate limits are waited out. A create with no answer is retried once and, if still unconfirmed, reported (`bitdefender_create_unconfirmed`) for a human to resolve in the console; a create answered without a rule id fails the rule. A failed rule does not stop the run; a refused key stops that tenant.
 - **50 YARA rules per company.** GravityZone holds at most 50 YARA rules per company. A deploy that would leave a tenant more than 50 (those deployment state records there plus those it creates) refuses each YARA create on that tenant before anything is sent (`bitdefender_yara_rule_limit`, with the counts); updates, deletions and Basic rules go on. Retire rules in one run to make room for creates in the next.
 - **Exclusion rules** (`type: 2`) are never sent, read or removed. Tuning by exclusion stays a console decision outside opentide; document expected false positives in the rule's description.
 

@@ -328,26 +328,55 @@ Apply the same header structure used in KQL (Hunt, Source, MITRE, Platform). Wit
 
 When SPL is wired into `configurations.splunk` in an opentide MDR object, coordinate with `opentide-rule` for schema fields:
 
-| MDR field | SPL / ES alignment |
+Paths are under `configurations.splunk`; the resolved schema is authoritative.
+
+| Block field | SPL / ES alignment |
 |---|---|
 | `query` | SPL block scalar — follow this skill |
-| `threshold` | Integer match count before alert |
-| `throttling.fields` / `throttling.duration` | Entity dedup — mirror ES throttling |
-| `scheduling.cron` / `frequency` / `lookback` | Align to ingestion lag and `_index_earliest` where needed |
-| `notable.event.title` / `.description` | Splunk notable field substitution: a field name wrapped in dollar signs. Syntax example only — not an environment variable, and this skill does not read one. |
-| `notable.drilldown.name` / `.search` | Secondary investigation search |
-| `risk.risk_objects[]` | `field`, `type`, `score` — document score rationale (AP-S10) |
-| `risk.threat_objects[]` | `field`, `type` (e.g. `ip`, `file_hash`) |
+| `trigger.condition` / `comparator` / `threshold` | Splunk `counttype`, `relation`, `quantity`: match count before alert |
+| `trigger.throttling.fields` / `.duration` | Entity dedup — mirror ES throttling |
+| `scheduling.schedule.cron` / `.frequency`, `scheduling.timerange.lookback` | Align to ingestion lag and `_index_earliest` where needed. A lookback is a whole number and `m`, `h` or `d` (`90m`, `1d`): `opentide validate` refuses `1w`, `hourly` and a signed `-5m` |
+| `actions.notable.event.title` / `.description` | Splunk notable field substitution: a field name wrapped in dollar signs. Syntax example only — not an environment variable, and this skill does not read one. |
+| `actions.notable.drilldown.name` / `.search` | Secondary investigation search |
+| `actions.risk.risk_objects[]` | `field`, `type`, `score` — document score rationale (AP-S10) |
+| `actions.risk.threat_objects[]` | `field`, `type` (e.g. `ip_address`, `domain`) |
+| `actions.allowed` | Which of the tenant's `actions_enabled` this rule may trigger; unset is every one, `[]` none |
+| `advanced."<key>"` | A `savedsearches.conf` key no other field sets (a custom alert action's `action.<name>.param.*`), sent as written |
 
 Description, tuning narrative, severity, and response procedure → MDR `description` and `response.*`. Hunt-to-rule conversion: `detection-engineering`.
 
 ### What `opentide deploy` writes to Splunk
 
 - **The search is the `query` as written.** opentide appends nothing: no `eval`, no mapping macro, no environment-specific pipe. Releases before 1.0 appended an `MDR_UUID`/`MDR_status` eval and a site-specific mapping macro; current releases do not, so never add them to a query, and remove them from an older rule's SPL if they were copied in.
-- **The description gets a last line, `opentide rule <uuid>`.** opentide writes it; do not put it in the MDR `description` yourself, and do not edit it in Splunk. It is how a deploy finds and deletes the saved search a renamed rule left behind. A saved search written by an older release has no such line until it is deployed again.
+- **The description gets a last line, `opentide rule <uuid>`.** opentide writes it; do not put it in the MDR `description` yourself, and do not edit it in Splunk. It is how a deploy finds and deletes the saved search a renamed rule left behind. A saved search written by an older release has no such line until it is deployed again. A copy the deploy cannot list or delete fails the rule with `splunk_renamed_search_not_deleted`; the next deploy finds it again.
 - **`alert.managedBy` is written empty.** opentide no longer fills it; a redeploy clears an older value.
 - **Unchanged saved searches are not rewritten.** A deploy compares each setting it would send with the saved search on the tenant and reports a match as `unchanged`. A setting removed from the `configurations.splunk` block keeps its value in Splunk: clear it there.
 - Check a rule before deploying with `opentide validate` (offline SPL engine) and `opentide validate query --live` against a tenant when one is configured.
+
+### Per-tenant settings: `[[modifiers]]`
+
+A different severity, schedule or action set for one status, flag or tenant goes in `.opentide/configurations/platforms/splunk.toml`, not in copies of the rule. A modifier edits the block's own fields, as on every platform: `set`, `fill` (only where the block has no value), `prefix`, `suffix` (free text) and `unset` (`field = true`), each keyed by the field paths above. A `savedsearches.conf` key goes under `advanced."<key>"`, quoted.
+
+```toml
+# .opentide/configurations/platforms/splunk.toml
+[[modifiers]]
+name = "Development"
+[modifiers.conditions]
+status = ["DEVELOPMENT"]
+[modifiers.set]
+actions.allowed = []
+trigger.severity = 1
+
+[[modifiers]]
+name = "Defaults"
+[modifiers.conditions]
+default = true
+[modifiers.fill]
+scheduling.expires = "2h"
+advanced."request.ui_dispatch_app" = "SplunkEnterpriseSecuritySuite"
+```
+
+A modifier applies when every condition it sets holds. `opentide validate` checks each path and value against the block (`modifier_invalid`) and each rule as each tenant receives it (`modifier_invalid_block`); `deploy --dry-run` shows each tenant's body under `bodies`. An older file's `[modifiers.modifications]` table, with raw `savedsearches.conf` keys, `default = true` filling unset keys and `allowed_actions`, is no longer read: `validate` reports it as `modifier_legacy_syntax`, naming the rewrite, and `opentide deploy` refuses to run until it is rewritten.
 
 ---
 

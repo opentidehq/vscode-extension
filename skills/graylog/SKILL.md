@@ -258,9 +258,12 @@ a collapsed priority earns `graylog_priority_collapsed`. Servers below 6.3.12,
 7.0.16 or 7.1.12 earn `graylog_version_vulnerable` (GHSA-j769-9gv9-65gr, access
 tokens not reliably revoked) — deploy carries on, but tell the owner.
 
-On 7.2+, tags are the block `tags`, `opentide`, `opentide.<uuid>` and the tenant
-`tags`, lower-cased and normalised to `[a-z0-9_.-]`. The `opentide.<uuid>` tag is
-for analysts; deploy never finds a definition by it.
+On 7.2+, tags are `opentide` and `opentide.<uuid>` first, then the block `tags`
+and the tenant `tags`, lower-cased, normalised to `[a-z0-9_.-]`, without repeats,
+and cut at Graylog's 64: the two identity tags always fit, and a block tag never
+takes their place. The `opentide.<uuid>` tag is for analysts (and for finding a
+definition after `graylog_create_unconfirmed`); deploy never finds a definition
+by it.
 
 ---
 
@@ -271,9 +274,9 @@ for analysts; deploy never finds a definition by it.
 | `opentide validate` | block constraints (`graylog_*` codes at fixed field paths), condition grammar, advisories (`graylog_overlapping_window`, `graylog_all_streams`, `graylog_title_duplicate`), and the query in the Graylog dialect (errors only) |
 | `opentide lint --check queries` | the query's warnings (`graylog_analyzed_field`, `graylog_regex_operator`, `graylog_regex_quote`, `graylog_double_backslash`). opentide 0.28.0 and earlier drop them from `lint`: see them in the editor (`opentide lsp start`) or `opentide tui` |
 | `opentide validate query --platform graylog` | the query offline; `.lucene` files too |
-| `… --live` | `POST /api/search/validate` per tenant, with the block's streams and a relative range of `window`: no search runs |
+| `… --live` | `POST /api/search/validate` per tenant, with the block's streams and a relative range of `window`: no search runs. A `5xx`, or a `408` or `429` still there after three resends, leaves the check unverified (`query_unverified`, exit 2), not rejected: rerun it |
 | `opentide deploy --dry-run` | the requests, built for 7.2 without asking a server |
-| `opentide deploy` | version read; query validated; create, update, unschedule or delete |
+| `opentide deploy` | block shape checked (a missing field, an unknown key or a wrong type fails the rule with `compile_failed`; most `graylog_*` value findings, such as an `event_limit` past 1,000, are sent as written, so run `validate` first); version read; query validated; create, update, unschedule or delete |
 
 Before **every create and every update except a disable**, deploy sends the query
 to `/api/search/validate`. `ERROR` fails the rule with `graylog_query_invalid` and

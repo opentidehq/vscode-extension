@@ -317,7 +317,7 @@ Adversaries obfuscate command lines. Build durable queries:
 ### Prevalence-based filtering
 
 ```kql
-// MDE: FileProfile for global prevalence
+// MDE only: FileProfile (like DeviceFromIP, SeenBy, AssignedIPAddresses) exists in Defender advanced hunting, not in a Sentinel workspace (kql_function_unavailable)
 | invoke FileProfile(SHA1, 1000)
 | where GlobalPrevalence < 200 or isempty(GlobalPrevalence)  // include enrichment gaps
 

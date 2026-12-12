@@ -81,6 +81,7 @@ event.category : "process" and event.type : "start"
 - A value with no field searches every field — slow and noisy [`kuery_free_text`].
 - No Lucene syntax: no `/regex/`, no `[a TO b]` ranges, no `_exists_`, `&&`/`||`, fuzzy `~` or boost `^` [`kuery_lucene_syntax`, `kuery_looks_like_lucene`]. Upper-case `AND`/`OR`/`NOT` are valid KQL operators (in Lucene, by contrast, lower case is a search term).
 - Special characters need escaping [`kuery_escape`]; range types must match the field [`kuery_range_type`].
+- Before Kibana 9.6 an unquoted value ends at a `not` followed by white space, so `message: cannot run` (or a query ending in `and not `) is rejected [`kuery_parse_error`]. Write the `n` as `\u006E` (`message: can\u006Eot run`, the editor's quick fix): Kibana reads the same unquoted value, where quoting it would make the search a phrase. 9.6 and Serverless read the `not` as text; the check follows the tenants' `version` (§3.4) and reports it when none is declared.
 - `opentide query` can only run KQL through a rule preview (§13).
 
 ### 3.2 Lucene (`language: lucene`)
@@ -126,7 +127,7 @@ FROM logs-system.security-*, logs-windows.forwarded-*
 - **Aggregating queries** (`STATS ... BY`) raise one alert per row, and the alert holds **only the `BY` fields and computed values** — not the source event. Put every entity the analyst needs in `BY`.
 - **Non-aggregating queries** raise one alert per event and deduplicate on `_id`. Before stack 9.4 add `METADATA _id` to `FROM` [`esql_metadata_id`]; a `KEEP` or `DROP` that removes `_id` breaks deduplication.
 - `suppression.group_by` must name a column the query returns [`esql_group_by_column`]; the pre-flight checks it against the real columns.
-- Commands and functions are gated by stack version [`esql_unavailable`]. Declare `version` (`MAJOR.MINOR` such as `9.5`, or `serverless`) in each tenant's `[tenants.setup]`; the engine checks a rule against the **lowest** version of the tenants it targets. Without it, the query is checked against the whole supported range.
+- Commands and functions are gated by stack version [`esql_unavailable`]. Declare `version` (`MAJOR.MINOR` such as `9.5`, or `serverless`) in each tenant's `[tenants.setup]`; the engine checks a rule's ES|QL, and its Kibana KQL (§3.1), against the **lowest** version of the tenants it targets. Without it, the query is checked against the whole supported range.
 - `LIKE` / `RLIKE` escaping differs from how it reads [`esql_pattern`]. `LIMIT` caps results per run along with `scheduling.max_alerts` (the lower wins).
 
 ---
@@ -225,8 +226,8 @@ The compiled `threat` array is derived, never authored: opentide takes the rule'
 - **Status.** The status maps to a strategy: active strategies create or update (`enabled` true, or false for `DISABLEMENT`), `DELETION` deletes (a 404 counts as done), inert statuses are skipped.
 - **Upsert.** GET by `rule_id`; 404 creates, 200 updates. A type change deletes then recreates with preserved fields. **Prebuilt (immutable or external) rules are never modified**: duplicate them under your own UUID instead (`opentide generate extract elastic --include-prebuilt` converts them).
 - **Failure scope.** HTTP 401/403 fails the tenant, and its remaining rules are not attempted; any other error fails only that rule and the run continues. The run lists every failure and exits 1 (see `opentide-rule`). A `GET`, `PUT` or `DELETE` is retried after 408, 429, 502, 503 or 504; a `POST` is sent once, so a create is never sent twice.
-- **Pre-flight.** The Elasticsearch checks in §12 run before every deploy; a rule that fails them is not sent.
-- **Inspect before sending.** `opentide deploy --dry-run --json` (and the SDKs' `deploy_plan`) show each rule's `api_request` as `{payload, block}`: `payload` is the Kibana rule, compiled for the first Elastic tenant the run reaches (named in the entry's `tenant`, with that tenant's modifiers, `tags`, `index` and `suppression`), and `block` is the rule's `elastic` block, which the Elasticsearch checks read. A script that read the Kibana rule from `api_request` must read `api_request.payload`. `references/Compile-Mapping.md` maps block settings to Kibana fields.
+- **Pre-flight.** A block whose shape `validate` refuses (an unknown key, a wrong type, a missing `status`) fails the rule with `compile_failed` at that key, before any request. The Elasticsearch checks in §12 run before every deploy; a rule that fails them is not sent.
+- **Inspect before sending.** `opentide deploy --dry-run --json` (and the SDKs' `deploy_plan`) show each rule's `api_request` as `{payload, block}`: `payload` is the Kibana rule, compiled for the first Elastic tenant the run reaches (named in the entry's `tenant`, with that tenant's modifiers, `tags`, `index` and `suppression`), and `block` is the rule's `elastic` block, which the Elasticsearch checks read. When the run reaches more than one tenant, the entry's `bodies` holds each tenant's `{payload, block}`, keyed by tenant name. A script that read the Kibana rule from `api_request` must read `api_request.payload`. `references/Compile-Mapping.md` maps block settings to Kibana fields.
 - **Import.** `opentide generate extract elastic --space <space>` writes a Kibana space's custom rules to `Imported/` as Tide rules (rule_id becomes `metadata.uuid`; disabled rules import as `DISABLED`).
 
 ---

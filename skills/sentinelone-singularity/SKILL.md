@@ -369,6 +369,7 @@ When SentinelOne content lives in `configurations.sentinel_one`:
 - **MITRE mapping** populated in both rule metadata and MDR `description`.
 - **Sensor / SKU coverage** declared (endpoint vs CWS vs Identity).
 - **Expected exclusion patterns** documented to support SOC engineer maintenance.
+- **What opentide checks.** The block is a STAR rule (`condition.type` `Single Event` or `Correlation`, S1QL queries). `opentide validate` checks its shape, and refuses a `condition.correlation.time_window` or `condition.cool_off` that is not a positive number of minutes (`30m`) or hours (`2h`); `opentide deploy` refuses both, a wrong shape as `compile_failed` naming the field, so run `validate` first. S1QL has no offline parser: check the queries on a tenant with `opentide validate query --platform sentinel_one --live` (without `--live` it exits 2 and names it).
 - Coordinate with `opentide-rule` for placement and `detection-engineering` for lifecycle.
 
 ---
