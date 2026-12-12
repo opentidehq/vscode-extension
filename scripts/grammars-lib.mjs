@@ -2,8 +2,6 @@
 import { createHash } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
 
-import { alignTide } from "./tide-align.mjs";
-
 export class GrammarError extends Error {}
 
 export function sha256(buffer) {
@@ -69,8 +67,8 @@ export function languageFor(stem) {
 
 /**
  * Turn the highlights zip into the grammar files to write and the `contributes.grammars` fragment.
- * Fails when the ES|QL grammar still refers to `source.esql` after the scope rename. The opentide-yaml grammar is aligned
- * with the server's semantic tokens by scripts/tide-align.mjs.
+ * Fails when the ES|QL grammar still refers to `source.esql` after the scope rename. The opentide-yaml grammar is copied
+ * as the zip has it: opentide's generator gives it the scopes of the server's semantic tokens (opentide#1809).
  */
 export function transformHighlights(files) {
   const contributionsRaw = files.get("generated/package-contributions.json");
@@ -89,7 +87,6 @@ export function transformHighlights(files) {
     const stem = match[1];
     const grammar = JSON.parse(raw.toString("utf8"));
     if (stem === "esql" && grammar.scopeName === ESQL_FROM) grammar.scopeName = ESQL_TO;
-    if (stem === "tide") alignTide(grammar, GrammarError);
     const text = `${JSON.stringify(grammar, null, 2)}\n`;
     outputs.set(`${stem}.tmLanguage.json`, text);
     const entry = {

@@ -580,6 +580,13 @@ describe("the MCP bridge (dist/mcp-wasi.js)", function () {
             });
             return;
           }
+          // opentide 1.3 reads a rule before it writes it: answer the read as Elastic does for a rule it
+          // does not hold, so the deploy creates it.
+          if (request.method === "GET") {
+            response.writeHead(404, { "content-type": "application/json" });
+            response.end(JSON.stringify({ status_code: 404, message: 'rule_id: "r1" not found' }));
+            return;
+          }
           response.writeHead(200, { "content-type": "application/json" });
           response.end(JSON.stringify({ id: "r1", rule_id: "r1" }));
         });
@@ -630,7 +637,7 @@ describe("the MCP bridge (dist/mcp-wasi.js)", function () {
           const answered = await talking.next();
           assert.equal(answered.id, 2);
           const text = answered.result.content.map((part) => part.text).join("\n");
-          assert.match(text, /Deployed 1 rule to 1 tenant/, text);
+          assert.match(text, /Applied 1 rule to 1 tenant · 1 created/, text);
           assert.ok(
             seen.requests.some((line) => line.startsWith("POST /s/soc/api/detection_engine/rules")),
             seen.requests.join("\n"),
