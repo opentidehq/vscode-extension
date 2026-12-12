@@ -81,6 +81,9 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   deploy: (a) => (a.has("--dry-run") ? READ_SPAWN : DEPLOYS),
   "deploy migrate-state": always(DEPLOYS),
   "deploy replay-state": always(DEPLOYS),
+  // Reads a tenant with GET requests only and writes its snapshot under .opentide/catalogs/; --check writes nothing.
+  sync: (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
+  "sync sysdig": (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
   share: always(SHARES),
   "share push": always(SHARES),
   "share retract": always(SHARES),

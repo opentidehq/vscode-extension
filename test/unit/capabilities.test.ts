@@ -62,6 +62,13 @@ describe("command classification", () => {
     assert.equal(classify(["deploy", "replay-state", "HEAD"]).class, "deploys");
     assert.equal(classify(["share", "push"]).class, "shares");
     assert.equal(classify(["doctor", "--offline"]).contactsTenant, false);
+    // opentide 1.3.0: reads a Sysdig tenant and writes its snapshot; --check writes nothing
+    assert.deepEqual(
+      { ...classify(["sync", "sysdig", "--tenant", "prod"]) },
+      { class: "contacts-tenant", writes: true, contactsTenant: true, spawn: true },
+    );
+    assert.equal(classify(["sync", "sysdig", "--check"]).writes, false);
+    assert.equal(classify(["sync", "sysdig", "--check"]).contactsTenant, true);
     assert.equal(
       classify(["query", "--rule", "u"]).spawn,
       true,
