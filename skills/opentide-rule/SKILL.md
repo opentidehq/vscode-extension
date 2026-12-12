@@ -5,7 +5,7 @@ description: Authors opentide Detection Rule objects — structured descriptions
 
 # opentide Detection Rule (MDR)
 
-> opentide's package also ships `opentide-detection-rule`, a short, offline contract for the rule's shape and check commands; `opentide setup skills` installs it it is in the default set (the default set is `opentide-detection-rule` and `detection-engineering`). This skill is the authoring practice; when they disagree on structure, the installed engine is right.
+> opentide's package also ships `opentide-detection-rule`, a short, offline contract for the rule's shape and check commands; `opentide setup skills` installs it; it is in the default set (the default set is `opentide-detection-rule` and `detection-engineering`). This skill is the authoring practice; when they disagree on structure, the installed engine is right.
 
 An MDR is the **deployable artefact** — the detection rule that runs on a specific platform. It implements a DOM signal and carries the response metadata that guides analysts when the rule fires.
 
@@ -130,6 +130,10 @@ What this skill asserts is the part the schema does not:
 - **Validate queries with the engine, not by eye.** Use `opentide validate` or
   the `validate_query` and `validate_rule` MCP tools on a platform that
   supports it. A query never executed against its platform is a draft.
+  `validate_query` checks a query as a search by default; pass
+  `position: "rule"` while drafting a rule's query, so it gets the checks the
+  block's query gets (`opentide validate query --platform <key> --position rule
+  --file <query file>` on the command line).
 
 ### Validating and deploying
 
@@ -141,6 +145,10 @@ What this skill asserts is the part the schema does not:
   an older release runs `--strict` alone: re-run `opentide setup hooks`, after
   everyone who commits has upgraded, as an older `opentide` refuses
   `--allow-empty` with exit 2.
+- **Run `opentide validate` before `opentide deploy`.** Deploy reads each
+  block with the model `validate`'s schema check uses, and fails a rule whose
+  block it refuses (a missing field, an unknown key, a wrong type) with
+  `compile_failed`, naming the field.
 - **`opentide deploy` deploys everything it can, then reports every failure.**
   A rule the tenant refuses fails on its own; the run goes on to the next rule,
   tenant and platform. A tenant that cannot be used (unset or refused
@@ -156,6 +164,23 @@ What this skill asserts is the part the schema does not:
   `create`, `update` or `unchanged` (Sentinel reads the workspace before it
   writes; it no longer reports `upsert`). `unchanged` means nothing was written;
   Splunk and Elastic report it too, and `summary` counts it under `unchanged`.
+- **More than 50 changed rules on one tenant stop the deploy.** A migration,
+  bulk rename or reformat exits 2 with `deploy_bulk_refused` before anything is
+  sent; check the diff, then pass `--allow-bulk` (or `OPENTIDE_ALLOW_BULK=1`),
+  or set `max_changed_rules` under `[deployment]` in `deployment.toml` (`0`
+  turns the guard off). `deploy --all` is exempt, except for `--prune`
+  retirements, and `--dry-run` only warns.
+- **Per-tenant differences are `[[modifiers]]`, not copies of a rule.** A
+  platform file's modifiers edit the rule's block for the tenants a deploy sends
+  it to, guarded by `conditions` (`status`, `tenants`, `flags`, all of which
+  must hold, or `default = true` alone), through `set`, `fill`, `prefix`,
+  `suffix` and `unset` tables keyed by block field paths. `status`, `enabled`,
+  `flags`, `tenants` and `schema` cannot be edited. `opentide validate` checks
+  every path and value (`modifier_invalid`) and each rule as each tenant
+  receives it (`modifier_invalid_block`), and `deploy --dry-run` shows each
+  tenant's body under `bodies`. The older `modifications` table, with
+  `prefix::`, `suffix::` and `NONE` values, is refused as
+  `modifier_legacy_syntax`, and deploy will not run until it is rewritten.
 - **A rule no tenant takes is `skipped`**, with a `reason` and no tenant, and a
   dry run lists it under `unrouted`, not in `changes`. A platform that sent
   nothing is not in `deployed`.
@@ -202,7 +227,10 @@ What this skill asserts is the part the schema does not:
   fails with `file_not_found`, one that selects nothing with `scope_no_match`.
   `validate query --live --json` lists refused queries under `rejected`;
   `failure.code` is `query_rejected`, `credential_unset`, `tenant_unreachable`
-  or `authentication_failed`.
+  or `authentication_failed`. A tenant's server error or rate limit says
+  nothing about the query: that check is listed under `unverified`, and a run
+  whose only failures are such checks exits 2 with `query_unverified`; run it
+  again later rather than changing the query.
 - **`lint.toml` tunes severity per code**: `[<check>.codes]`, for example
   `[queries.codes] kql_join_summarize_before_project = "info"` (`off` drops a
   code). It cannot change an engine error, which `validate` reports.
@@ -222,7 +250,7 @@ What this skill asserts is the part the schema does not:
   template `opentide new` starts from, as `application/yaml`; read it as YAML,
   not as a JSON string.
 - **The SDKs deploy to every platform.** The Python and Node SDKs and the Rust
-  `opentide` crate deploy to all thirteen built-in platforms
+  `opentide` crate deploy to all fourteen built-in platforms
   (`Connection.deploy`). A failed deploy always raises (or rejects) with
   `scope` (`rule`: the tenant's other rules can deploy; `tenant`: it can take
   none), `status` (the HTTP status, when there is one), `fields` (`platform`,
@@ -315,6 +343,7 @@ exclusions:
 | Graylog | `graylog` |
 | Exabeam New-Scale SIEM | `exabeam-siem` |
 | Google Security Operations | `google-secops` |
+| Datadog Cloud SIEM | `datadog-cloud-siem` |
 
 Every `configurations.<key>` the engine accepts has a skill; `coverage.json` at the root of the skills repository is the map.
 

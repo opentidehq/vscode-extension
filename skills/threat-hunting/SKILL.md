@@ -240,6 +240,8 @@ Before executing:
 4. **Time bounds** — every query has an explicit lookback filter appropriate to the query language (or NRT semantics, intentionally).
 5. **Data gaps** — hypotheses with `HYPOTHESIS_BLOCKED` flagged, not executed.
 
+Where opentide has an offline engine for the platform, check each query before it runs: `opentide validate query --platform <key> --file <query file>` checks it as a search (SentinelOne has none: opentide checks S1QL only on a tenant, for rules), and `opentide validate` checks the hunts a rule carries in `response.procedure.searches` under their `system`.
+
 For language-level discipline (filter ordering, operator selection, comments, FP engineering), apply `kusto-query-language` (or the relevant query-language skill).
 
 ---

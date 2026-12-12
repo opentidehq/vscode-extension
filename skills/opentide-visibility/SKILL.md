@@ -24,6 +24,8 @@ External detectors are injected the same way, which is what lets an objective re
 
 So the ordering is: **declare the estate, regenerate, then author objectives against it.** Reaching for an objective first and discovering the enum does not contain your source is the common way round, and it wastes a cycle.
 
+The query checks read it too. A log source's name on `sentinel` or `microsoft_defender` is a KQL table or saved workspace function, on `splunk` a sourcetype, on `elastic` an index pattern or data stream; `opentide validate`, `lint` and the editor then know that dataset (and the columns a source lists), so a custom table is not reported unknown. Declare the exact name the platform holds, in its case: KQL names are case-sensitive, and a workspace function named like a built-in table or function in another case is known only once declared. The same honesty rule applies: declare a dataset because it exists, not to silence a finding.
+
 ---
 
 ## Resolve the schema before authoring

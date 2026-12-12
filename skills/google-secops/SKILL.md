@@ -303,14 +303,16 @@ permissions each command needs.
 
 | Check | Command | Catches |
 |---|---|---|
-| Block constraints | `opentide validate` | `google_secops_*` constraint codes, `yaral_section_*`, `yaral_match_shape`, `yaral_match_window`, `yaral_option`, duplicate names |
+| Block constraints | `opentide validate` | `google_secops_*` constraint codes, `yaral_section_*`, `yaral_match_shape`, `yaral_match_window`, `yaral_option`, duplicate names. A block whose shape this check refuses (a non-boolean `alerting`, a `run_frequency` such as `HOURLY`, an unknown key) also fails `deploy` and its dry run with `compile_failed` |
 | Offline engine | `opentide validate` and `validate query --platform google_secops` (no `--live`) for errors; `lint --check queries` and the editor for warnings | Parse errors, UDM fields and enum values, functions and arity, scope across sections, windows, outcome aggregation, condition shape, RE2 regexes, reference-list limits. The `yaral_*` warnings (`yaral_unfiltered_event`, `yaral_leading_wildcard_regex`, `yaral_reference_list_deprecated`, `yaral_string_escape`) appear in `lint`, except in opentide 0.28.0 and earlier, which show them only in the editor (`opentide lsp start`, `opentide tui`); `validate` and `lint` report the `google_secops_*` advisories |
 | Live compile | `opentide validate query --platform google_secops --live` | Google's compiler through `verifyRuleText` (creates nothing): unjoined event variables, entity-only rules, tumbling-window `or`, the tenant's reference lists and data tables, allowed run frequencies. Diagnostics are mapped back to the section key and line |
 
 The offline engine is an **approximation** (Google publishes no grammar or
 compiler): never report an offline pass as a compile. Run `--live` before
 `RELEASE` where credentials exist. `.yaral` / `.yl2` files: `opentide validate
-query --file`; MCP `validate_query` takes `google_secops`.
+query --file`, checked as a search unless the text declares a rule; add
+`--platform google_secops --position rule` to check it as the rule a block
+assembles. MCP `validate_query` takes `google_secops` and `position: "rule"`.
 
 ---
 

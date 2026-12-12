@@ -7,6 +7,10 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-12
+
+A Search panel, Datadog search syntax, and opentide 1.3.1 with its skills.
+
 ### Added
 
 - **Datadog search syntax.** `.datadog` files are the `datadog` language, checked and coloured by
@@ -43,9 +47,15 @@ those of the opentide release it ships, and every release is stable.
 
 ### Changed
 
-- **The extension carries opentide 1.2.0.** The WASI module, the engine and the grammars come from
-  opentide 1.2.0, and CI tests against it. The grammars highlight an Elastic query in the language
-  its `type` and `language` name, `type: query` as Kibana KQL, and Exabeam's list-item queries.
+- **The extension carries opentide 1.3.1.** The WASI module, the engine and the grammars come from
+  opentide 1.3.1, and CI tests against it. The grammars highlight an Elastic query in the language
+  its `type` and `language` name, `type: query` as Kibana KQL, and Exabeam's list-item queries. When
+  no opentide is installed, the bundled one follows opentide's upgrade steps for 1.2.0 to 1.3.1,
+  among them Sysdig's Falco macros and lists in `platforms/sysdig.toml`
+  ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
+- **The opentide skills cover opentide 1.3.1 and Datadog Cloud SIEM.** Every platform skill is
+  reviewed against 1.3.1, and `datadog-cloud-siem` is new
+  ([opentidehq/skills#58](https://github.com/opentidehq/skills/pull/58)).
 
 - **An Elastic rule's `type` and `language` values are coloured as enumeration values**, as the
   language server colours them, so they no longer change colour when its tokens arrive. The
@@ -54,6 +64,9 @@ those of the opentide release it ships, and every release is stable.
 
 ### Fixed
 
+- **`opentide sync` and `opentide sync sysdig` are known commands that contact a tenant.** `sync`
+  writes the tenant's snapshot under `.opentide/catalogs/`; with `--check` it writes nothing. Before,
+  the extension treated both as unknown commands.
 - **Standalone CQL, YARA, Exabeam and YARA-L files are checked.** `.cql`, `.yar`, `.yara`,
   `.exabeam`, `.yaral` and `.yl2` files now open in their language and reach the language server;
   before, only the queries inside a rule did.

@@ -93,6 +93,20 @@ Single-value operators support `!`. Multi-value operators do **not**.
         and FileName !in~ ("svchost.exe", "services.exe"))
 ```
 
+### 1.7 Names are case-sensitive
+
+Only string comparisons have case-insensitive forms. Operators, functions, aggregations, plugins, typed literals, type names, tables, columns and operator options are matched case-sensitively, and Kusto rejects a query that writes them in another case:
+
+| Rejected | Write |
+|---|---|
+| `\| WHERE`, `\| Project-Away` | `\| where`, `\| project-away` |
+| `ToLower(x)`, `summarize TAKE_ANY(x)`, `DateTime(2024-01-01)`, `evaluate BAG_UNPACK(d)` | `tolower(x)`, `take_any(x)`, `datetime(2024-01-01)`, `evaluate bag_unpack(d)` |
+| `securityevent`, `_im_networksession` | `SecurityEvent`, `_Im_NetworkSession` |
+| `join kind=Inner`, `$LEFT.Col` | `join kind=inner`, `$left.Col` |
+| `typeof(STRING)` | `typeof(string)` |
+
+`hint.*` values and booleans are the exception: `hint.strategy=SHUFFLE` and `isfuzzy=TRUE` are accepted. `opentide validate` reports each rejected name as an error with the spelling to use: `kql_unknown_operator`, `kql_unknown_function` (also aggregations, typed literals and plugins), `kql_table_misspelt`, and `kql_parse_error` for an option or a type name. A name the query binds with `let`, or that `visibility.toml` declares exactly as a log source, is not reported. Columns are checked the same way: a column a `project` dropped, or an unbound name in `print`, is `kql_unknown_column`.
+
 ---
 
 ## 2. Time, joins, aggregations
@@ -357,10 +371,12 @@ When KQL is embedded in a record that carries a `rationale` field (hunt query ob
 - [ ] Header block (Hunt, Purpose, Source, MITRE, Platform, Precision/Recall) populated.
 - [ ] No multi-value `!has_any` / `!has_all` / `!contains_any` (use `not(...)`).
 - [ ] `and`/`or` mixes parenthesised explicitly.
+- [ ] Operators, functions, tables, `join kind`, `$left`/`$right` and type names written in the reference's case (§1.7).
 - [ ] No `has` with terms ≤ 3 chars.
 - [ ] Calculated-column filters replaced with raw-column filters where possible.
 - [ ] Multi-table joins time-windowed via `between`.
 - [ ] Enrichment functions (`FileProfile`, etc.) handle `isempty()`/null cases.
+- [ ] `FileProfile`, `DeviceFromIP`, `SeenBy` and `AssignedIPAddresses` appear only in Defender advanced hunting queries, never in a Sentinel query (`kql_function_unavailable`).
 - [ ] `let` thresholds carry tuning comments.
 - [ ] FP scenarios documented with **actionable triage steps**, not vague phrases.
 

@@ -7,7 +7,7 @@ description: Detection engineering lifecycle across the opentide threat → obje
 
 This skill governs **how** detection content moves through its lifecycle. It pairs opentide's object lineage (Threat Vector → Detection Objective → Detection Rule) with the practical mechanics of converting validated hunting queries into production-grade detection rules on the platforms opentide deploys to.
 
-> Always pair with: language skills (`kusto-query-language`, `splunk-spl-processing`), platform skills (`microsoft-sentinel`, `microsoft-defender`, `crowdstrike-falcon`, `carbon-black-cloud`, `sentinelone-singularity`, `harfanglab`, `elastic-security`, `sysdig-secure`, `bitdefender-gravityzone`, `graylog`, `exabeam-siem`, `google-secops`), and the opentide object skills (`opentide-threat`, `opentide-objective`, `opentide-rule`).
+> Always pair with: language skills (`kusto-query-language`, `splunk-spl-processing`), platform skills (`microsoft-sentinel`, `microsoft-defender`, `crowdstrike-falcon`, `carbon-black-cloud`, `sentinelone-singularity`, `harfanglab`, `elastic-security`, `sysdig-secure`, `bitdefender-gravityzone`, `graylog`, `exabeam-siem`, `google-secops`, `datadog-cloud-siem`), and the opentide object skills (`opentide-threat`, `opentide-objective`, `opentide-rule`).
 
 ---
 
@@ -18,6 +18,8 @@ This skill governs **how** detection content moves through its lifecycle. It pai
 3. **Deployable artefacts** — `opentide-rule` (MDR YAML, plus platform-specific `configurations.*` blocks).
 
 **Default rule**: one object type per change request unless explicitly running an end-to-end vertical slice (drill, pilot deployment, framework-bootstrap).
+
+To choose what to work on next, the MCP `graph` tool lists where the catalogue is blind: threats without an objective, threats without a rule, threats without a rule in production, and objectives without a rule. Follow an item with `get_chaining` for its lineage, or `coverage` for its techniques.
 
 opentide's configuration keys, one per platform it deploys to:
 
@@ -36,6 +38,7 @@ opentide's configuration keys, one per platform it deploys to:
 | `graylog` | Graylog | `graylog` |
 | `exabeam` | Exabeam New-Scale SIEM | `exabeam-siem` |
 | `google_secops` | Google Security Operations | `google-secops` |
+| `datadog` | Datadog Cloud SIEM | `datadog-cloud-siem` |
 
 Always confirm the keys, and what each platform can do (deploy, `--live` validation, `opentide query`), with `opentide --json info` or the `opentide://platforms` MCP resource — keys and capabilities evolve with the engine.
 
@@ -93,6 +96,7 @@ A hunt may become a detection only after:
 | Graylog | Graylog search (Lucene dialect) | `graylog` |
 | Exabeam New-Scale SIEM | Exabeam Query Language (not Elastic EQL) | `exabeam-siem` |
 | Google Security Operations | YARA-L 2.0 over UDM | `google-secops` |
+| Datadog Cloud SIEM | Datadog log search syntax | `datadog-cloud-siem` |
 
 **Never invent vendor syntax.** If the relevant platform skill does not assert a fact, route to vendor documentation rather than fabricating syntax.
 
@@ -160,6 +164,8 @@ FILTER OUT (account IN ["svc_monitoring", "svc_backup"])
 > For platform-specific filter syntax (`where not(...)` in KQL, `NOT` in SPL, exclusion predicates in FQL/DVQL), see the relevant language/platform skill.
 
 ### Step 4 — Test with the frequency lookback
+
+First check the converted query as a rule's, not a hunt's: a platform's rule can refuse what its search allows (CrowdStrike `correlate()` with another aggregate, Exabeam pipes, Sentinel `search *`). `opentide validate query --platform <key> --position rule --file <query file>`, or MCP `validate_query` with `position: "rule"`, applies the checks the rule block's query gets.
 
 Run the candidate query for the production lookback window. Verify:
 - Result count within the platform's alert-per-run limit (commonly ≤ 150).
@@ -302,6 +308,7 @@ Different platforms expose different rule types, response mechanisms, and constr
 | Graylog | Event definition (Filter & Aggregation) | `graylog` |
 | Exabeam New-Scale SIEM | Correlation rule | `exabeam-siem` |
 | Google Security Operations | YARA-L 2.0 rule (single- or multi-event) | `google-secops` |
+| Datadog Cloud SIEM | Real-time log detection rule (threshold, new value, anomaly, impossible travel) | `datadog-cloud-siem` |
 
 ---
 
@@ -316,6 +323,7 @@ When an MDR object targets multiple `configurations.*` keys (e.g., both `sentine
 - [ ] Platform-specific FP exclusions are documented separately — filter syntax differs, and environment-specific exclusions may vary.
 - [ ] Entity mapping uses each platform's native field conventions.
 - [ ] Alert severity and response actions are calibrated per platform (a "Medium" in one SIEM may not map to "Medium" in another).
+- [ ] Differences between tenants of one platform (a lower severity in staging, no actions for a noisy rule) are the platform file's `[[modifiers]]`, not copies of the rule; `opentide validate` checks each rule as each tenant receives it, and `deploy --dry-run` shows each tenant's body (`opentide-rule`).
 - [ ] NRT / real-time variants are only created where the platform supports them for the target data source.
 - [ ] After `opentide deploy`, every entry of the run's `failures` is read: the run deploys what it can and exits 1 on any failure, so one platform's success does not mean the others deployed (`opentide-rule`).
 

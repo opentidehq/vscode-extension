@@ -191,14 +191,13 @@ The editor (`opentide lsp`) completes and hovers them. Two limits of the offline
 - An unknown field is only a **warning** (`exabeam_unknown_field`, with a near-miss suggestion),
   because a tenant's parsers may define fields. `c_` (custom) and `m_` (metadata) fields are accepted.
   Treat the warning as a typo until proven otherwise.
-- **`activity_type`, `subject` and `outcome` values are checked only by newer releases.** opentide
-  0.28.0 (engine 0.16.0) does not check them: a misspelt value passes silently. A release whose
-  engine has the CIM value check reports it as the warning `exabeam_unknown_value` in `opentide lint`
-  and the editor, with a near-miss suggestion.
-  `activity_type:"network-connection"` is not a CIM activity type (the CIM has `network-traffic`,
-  `network-session`, and others). Confirm each value through the editor's completion or hover, or
-  against events in Search, before relying on it. `activity_type` is `<subject>-<activity>`: `process-create`,
-  `app-login`, `registry-modify`, `dns-request`.
+- **An `activity_type`, `subject` or `outcome` value the CIM lacks is only a warning**
+  (`exabeam_unknown_value`, in `opentide lint`, `validate query` and the editor, with a near-miss
+  suggestion; `opentide validate` does not fail on it); wildcards and `WLD`/`RGX` calls are not
+  checked at all. `activity_type:"network-connection"` is not a CIM activity type (the CIM has
+  `network-traffic`, `network-session`, and others). Confirm each value through the editor's
+  completion or hover, or against events in Search, before relying on it. `activity_type` is
+  `<subject>-<activity>`: `process-create`, `app-login`, `registry-modify`, `dns-request`.
 - Field names in `group_by`, `threshold.field`, `suppression.group_by` and `correlation.group_by`
   are not catalogue-checked either. Check them as carefully as the query.
 
@@ -210,8 +209,8 @@ The engine checks the `exabeam` language under one of two profiles:
 
 | Profile | Applies to | Accepts |
 |---|---|---|
-| `rule` | `configurations.exabeam.sequences[].query` | The filter only |
-| `search` | `response.procedure.searches[]` with `system: exabeam`; `.exabeam` files | The filter plus the advanced operators: `SELECT`, `FROM`, `WHERE`, `AS`, `GROUP-BY`, `ORDER-BY`, `LIMIT`, pipes, `FOREACH`, aggregations, `RGX_EXTRACT` |
+| `rule` | `configurations.exabeam.sequences[].query`; `validate query --platform exabeam --position rule --file x.exabeam`; MCP `validate_query` with `position: rule` | The filter only |
+| `search` | `response.procedure.searches[]` with `system: exabeam`; `.exabeam` files (with or without `--platform exabeam`) | The filter plus the advanced operators: `SELECT`, `FROM`, `WHERE`, `AS`, `GROUP-BY`, `ORDER-BY`, `LIMIT`, pipes, `FOREACH`, aggregations, `RGX_EXTRACT` |
 
 A `SELECT … GROUP-BY` in a sequence is `exabeam_advanced_in_rule`: aggregation in a rule belongs in the
 sequence's `threshold` and `group_by`, not in the query. Hunts are where the advanced form fits:
@@ -236,7 +235,8 @@ word; at most five pipes and three `RGX_EXTRACT`; an `AS` name is not a reserved
 Deploy derives part of the rule; know what you do not control:
 
 - **Name**: the block's `name`, else the rule's `name`. Two enabled blocks resolving to the same name
-  (case-insensitive) fail `validate` with `exabeam_name_duplicate`.
+  under Unicode case folding (`File Access` and `file access`, `ﬁle` and `file`, `Straße` and
+  `STRASSE`) fail `validate` with `exabeam_name_duplicate`.
 - **Description**: the rule's `description` with **all whitespace collapsed to single spaces**, then an
   `ATT&CK:` line from the rule's techniques and an `opentide: <uuid>` marker. Markdown headings and lists
   in the opentide description arrive in Exabeam as one paragraph; write the first sentence so it stands
@@ -247,7 +247,7 @@ The lifecycle, through the Correlation Rules API (`/correlation-rules/v2/rules`)
 
 | Situation | What deploy does |
 |---|---|
-| No binding in `.opentide/states/deployment/` | Checks the name is free (`nameContains`, then an exact case-insensitive compare). A rule of that name **fails** the create (`exabeam_name_conflict`): deploy **never adopts** a console rule, by name or by the `opentide:` marker. Rename the block or remove the other rule |
+| No binding in `.opentide/states/deployment/` | Checks the name is free (`nameContains`, then an exact compare under Unicode case folding, as `validate` compares). A rule of that name **fails** the create (`exabeam_name_conflict`): deploy **never adopts** a console rule, by name or by the `opentide:` marker. Rename the block or remove the other rule |
 | Create succeeds | Stores the returned rule id, **lower-cased canonical UUID**, in the deployment-state shard. Any other spelling in a shard is `deployment_state_shape` |
 | Create gets no answer or a `5xx` | **Never resent** (`exabeam_create_unconfirmed`): the rule may exist. Find it in the console; delete it, or record its id in the shard deliberately |
 | Update | `PUT` with the **whole** rule every time: edits made in the console are overwritten |
@@ -260,6 +260,11 @@ All Exabeam requests in a run share one pacer, **100 a minute across every Exabe
 limit is per source IP), and a `429` is waited out. A large first deploy is slow by design. A `401`
 or `403` stops the tenant (`exabeam_tenant_unauthorized`), a `409` means the subscription lacks the
 feature (`exabeam_feature_unavailable`).
+
+A block whose shape `validate` refuses (an unknown key, a non-boolean `test_mode`, a `severity` or
+`outcome` outside its values) fails the rule with `compile_failed` before any request; a value only an
+`exabeam_*` check refuses (a `delay` past 180 minutes, four `group_by` fields) is sent as written, so
+fix what `validate` reports first.
 
 Tenants live in `.opentide/configurations/platforms/exabeam.toml` (`opentide setup platforms
 --exabeam`): a `region` (required; calls go to `https://api.<region>.exabeam.cloud`), an optional
