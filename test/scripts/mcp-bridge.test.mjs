@@ -584,7 +584,7 @@ describe("the MCP bridge (dist/mcp-wasi.js)", function () {
           // does not hold, so the deploy creates it.
           if (request.method === "GET") {
             response.writeHead(404, { "content-type": "application/json" });
-            response.end(JSON.stringify({ status_code: 404, message: "rule_id: \"r1\" not found" }));
+            response.end(JSON.stringify({ status_code: 404, message: 'rule_id: "r1" not found' }));
             return;
           }
           response.writeHead(200, { "content-type": "application/json" });
