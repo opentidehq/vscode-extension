@@ -3540,7 +3540,7 @@
     "@types/mocha": "10.0.10",
     "@types/node": "22.20.8",
     "@types/vscode": "1.91.0",
-    "@vscode/test-cli": "0.0.16",
+    "@vscode/test-cli": "0.0.15",
     "@vscode/test-electron": "3.1.0",
     "@vscode/test-web": "0.0.81",
     "@vscode/vsce": "4.1.1",
