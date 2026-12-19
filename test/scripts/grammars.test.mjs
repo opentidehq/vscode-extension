@@ -149,6 +149,22 @@ describe("grammar build", () => {
     assert.equal(tide.path, "./syntaxes/tide.tmLanguage.json");
   });
 
+  it("copies a grammar whose language id has a digit (s1ql), which the file pattern once skipped", () => {
+    const files = readZip(
+      zip({
+        "generated/package-contributions.json": contributions,
+        "generated/esql.tmLanguage.json": grammar("source.esql"),
+        "generated/s1ql.tmLanguage.json": grammar("source.s1ql"),
+      }),
+    );
+    const { outputs, grammars } = transformHighlights(files);
+    assert.equal(JSON.parse(outputs.get("s1ql.tmLanguage.json")).scopeName, "source.s1ql");
+    assert.deepEqual(
+      grammars.find((g) => g.language === "s1ql"),
+      { language: "s1ql", scopeName: "source.s1ql", path: "./syntaxes/s1ql.tmLanguage.json" },
+    );
+  });
+
   it("fails when source.esql remains anywhere after the rename", () => {
     const files = readZip(
       zip({

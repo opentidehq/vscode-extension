@@ -448,7 +448,7 @@ describe("highlighting: the grammar's colours are the server's, for the YAML str
     it("tells VS Code the language of every embedded scope the grammar uses", () => {
       const grammar = pkg.contributes.grammars.find((g) => g.language === "opentide-yaml");
       const text = readFileSync(join(root, "syntaxes", "tide.tmLanguage.json"), "utf8");
-      const used = new Set(text.match(/meta\.embedded\.block\.[a-z]+/g));
+      const used = new Set(text.match(/meta\.embedded\.block\.[a-z0-9]+/g));
       assert.ok(used.size >= 8, [...used].join());
       for (const scope of used) assert.ok(grammar.embeddedLanguages[scope], `${scope} has no language id`);
       assert.equal(grammar.embeddedLanguages["meta.embedded.block.esql"], "esql");

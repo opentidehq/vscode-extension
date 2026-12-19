@@ -58,7 +58,7 @@ export const ESQL_TO = "source.opentide.esql";
 export const TOML_FROM = "source.toml";
 export const TOML_TO = "source.opentide.toml";
 
-const GRAMMAR_FILE = /^generated\/([a-z-]+)\.tmLanguage\.json$/;
+const GRAMMAR_FILE = /^generated\/([a-z][a-z0-9-]*)\.tmLanguage\.json$/;
 
 /** The language id each zip grammar serves: the file stem, except `tide`. */
 export function languageFor(stem) {
