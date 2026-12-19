@@ -7,6 +7,23 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-19
+
+Opentide 1.4.1 inside the extension: its engine, grammars and WASI command line.
+
+### Upgrade
+
+1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.3.1 to 1.4.1
+   ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
+   Run `opentide validate` and follow the steps that apply to you.
+
+### Changed
+
+- **The extension carries opentide 1.4.1.** The WASI module, the engine and the grammars come from
+  opentide 1.4.1, and CI tests against it. The editor therefore knows `objective::1.1` signal reuse,
+  Splunk search macros and `backtest.toml`, and checks UUID references exactly as `opentide validate`
+  does ([opentide 1.4.1](https://github.com/opentidehq/opentide/releases/tag/v1.4.1)).
+
 ## [1.3.1] - 2026-12-12
 
 A Search panel, Datadog search syntax, and opentide 1.3.1 with its skills.

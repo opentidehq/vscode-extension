@@ -53,6 +53,12 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   validate: (a) => (a.has("--fix") && !a.has("--dry-run") ? WRITE : READ),
   "validate query": (a) => (a.has("--live") ? TENANT_SPAWN : READ),
   query: always(TENANT_SPAWN),
+  // Reads each tenant and compares; nothing is written to a tenant or the workspace.
+  drift: always(TENANT_SPAWN),
+  // Without --yes it prints the plan and writes nothing; with it, it deploys to a tenant or edits the repository.
+  "drift fix": (a) => (a.has("--yes") ? DEPLOYS : TENANT_SPAWN),
+  // Replays rules on tenants and writes nothing to them; --plan needs no tenant.
+  backtest: (a) => (a.has("--plan") ? READ_SPAWN : TENANT_SPAWN),
   lint: (a) => (a.has("--fix") ? WRITE : READ),
   info: always(READ),
   new: always(WRITE),
@@ -84,6 +90,7 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   // Reads a tenant with GET requests only and writes its snapshot under .opentide/catalogs/; --check writes nothing.
   sync: (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
   "sync sysdig": (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
+  "sync splunk": (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
   share: always(SHARES),
   "share push": always(SHARES),
   "share retract": always(SHARES),
@@ -105,6 +112,7 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   migrate: always(READ_SPAWN),
   "migrate objects": (a) => (a.has("--apply") ? WRITE_SPAWN : READ_SPAWN),
   "migrate vocab-scope": (a) => (a.has("--apply") ? WRITE_SPAWN : READ_SPAWN),
+  "migrate carbon-black-report": (a) => (a.has("--apply") ? WRITE_SPAWN : READ_SPAWN),
   tui: always(READ_SPAWN),
   explain: always(READ),
   commands: always(READ),
