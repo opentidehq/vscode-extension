@@ -2,7 +2,7 @@
   "name": "opentide",
   "displayName": "opentide",
   "description": "The opentide workbench for detection engineering: live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene and Falco queries, templates, catalogue, ATT&CK coverage, query results and deploy previews.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "publisher": "opentidehq",
   "license": "EUPL-1.2",
   "icon": "images/icon.png",
@@ -3554,7 +3554,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.5",
-    "@opentide/wasi-host": "1.4.0",
+    "@opentide/wasi-host": "1.4.1",
     "@vscode/codicons": "0.0.45",
     "@vscode/wasm-wasi": "1.0.1",
     "cytoscape": "3.35.0",
