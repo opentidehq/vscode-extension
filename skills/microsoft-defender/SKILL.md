@@ -535,3 +535,11 @@ Tenants live in `.opentide/configurations/platforms/microsoft_defender.toml`, wi
 - The MDR `description` and `response.*` carry the narrative and severity; `alert.*` overrides them only for the Defender alert.
 - Inline KQL still carries the header block, comment discipline and FP engineering above — except NRT, which takes no comments.
 - Coordinate with `opentide-rule` for structural placement and `detection-engineering` for hunt-to-rule conversion discipline.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.microsoft_defender` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **replayed** through Graph `runHuntingQuery`, and **estimated** when the read span is longer than Defender's 30 days of retention (a 24H rule's 30-day lookback is estimated, with the note `retention_limit`). One alert per result, or one per run for `single_alert`; the per-run cap and entity deduplication are unverified and left off. Rows are capped at 100,000 and a per-tenant query-time quota is metered so that the tenant's own hunting is not blocked (`quota_exhausted` is a lower bound).
+
+Fidelity is `replayed` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform microsoft_defender` (`backtest.state`, `backtest.fidelity`).

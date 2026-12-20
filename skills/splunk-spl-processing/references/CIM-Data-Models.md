@@ -40,4 +40,4 @@ The Common Information Model (CIM) normalises data across sources. `tstats` agai
 | Epoch → readable time | `` `security_content_ctime(field)` `` | Tenant-defined macro, or `convert ctime(field)` inline |
 | FP exclusions (Layer 3) | `` `<detection_name>_filter` `` | Tenant filter macro per rule |
 
-Non-ESCU tenants: replace ESCU macros with tenant Layer 1/2/3 macros; never assume `security_content_*` exists. opentide ships no macros: a macro a rule calls must be defined on the tenant.
+Non-ESCU tenants: replace ESCU macros with tenant Layer 1/2/3 macros; never assume `security_content_*` exists. opentide ships no macros: define the ones a rule calls as `[[macros]]` in `splunk.toml` (SKILL.md section 13) or on the tenant.

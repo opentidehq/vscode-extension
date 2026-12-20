@@ -166,6 +166,7 @@ The `composition` block models how signals relate to each other:
 ### Downstream: DOM -> MDR
 
 - Signal UUIDs (`objective.signals[].uuid`) are referenced by MDR objects.
+- **Reuse a signal instead of copying it (`objective::1.1`).** An entry of `objective.signals` is either a definition or a binding: `reuse: <uuid>` naming a signal another objective defines. A binding carries nothing else (`signal_entry_mixed`); it needs `metadata.schema` `objective::1.1` (`binding_requires_1_1`) and the UUID of a signal that exists in the workspace (`invalid_ref`; `self_signal` and `duplicate_signal` for the objective's own or a repeated one). `opentide new objective` writes 1.1; 1.0 objectives stay valid. A rule that implements the signal also covers the objectives that reuse it, in part: `opentide info coverage --json` lists them under `rule_coverage[].indirect`. References match a UUID's exact text, ignoring ASCII case; blanks around one are `invalid_ref`.
 - The signal `description` serves as the **specification** that MDR detection rules implement.
 - `detectors[]` and `examples[]` blocks bridge to existing vendor/community detections — populate these to accelerate MDR authoring.
 

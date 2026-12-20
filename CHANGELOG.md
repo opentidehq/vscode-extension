@@ -7,6 +7,21 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-20
+
+The agent skills the extension carries now cover opentide 1.4.1.
+
+### Changed
+
+- **The opentide skills cover opentide 1.4.1.** The bundled skills move from 2.4.5 to 2.5.4: Splunk
+  search macros, Carbon Black Cloud's one report per rule, the Sysdig and Google SecOps removal
+  rules, objective signal reuse (`objective::1.1`), deploy verification, the deploy failure codes
+  and `opentide drift`
+  ([opentidehq/skills#61](https://github.com/opentidehq/skills/pull/61),
+  [#62](https://github.com/opentidehq/skills/pull/62),
+  [#63](https://github.com/opentidehq/skills/pull/63),
+  [#64](https://github.com/opentidehq/skills/pull/64)).
+
 ## [1.4.1] - 2026-12-19
 
 Opentide 1.4.1 inside the extension: its engine, grammars and WASI command line.

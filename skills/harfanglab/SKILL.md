@@ -456,3 +456,9 @@ When HarfangLab content lives in `configurations.harfanglab`:
 - [ ] Whitelists carry audit metadata (ticket, owner, expiry).
 - [ ] SIEM ingestion method documented (Syslog CEF / API).
 - [ ] No `type` under the HarfangLab tenant's `[tenants.setup]`; one tenant per manager.
+
+---
+
+## Backtest
+
+`opentide backtest` has **no backtest** for `configurations.harfanglab`: its rules are `unsupported` (level `info`), never a count and never "within budget". Sigma and YARA rules run on the agent; there is no queryable history of what they match. Do not estimate or promise an alert rate for these rules; say the rule was not measured. Read the `backtest` skill for how an `unsupported` result differs from `unreachable`. Check the installed engine with `opentide --json info --platform harfanglab` (`backtest.state`).

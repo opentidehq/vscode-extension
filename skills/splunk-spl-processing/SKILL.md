@@ -2,7 +2,7 @@
 name: splunk-spl-processing
 description: >-
   Splunk Enterprise and Enterprise Security SPL authoring for detection engineering —
-  index/sourcetype/time discipline, tstats/CIM acceleration, ESCU macro layers, ES
+  index/sourcetype/time discipline, tstats/CIM acceleration, ESCU macro layers, managed `[[macros]]`, ES
   correlation searches, notables, and RBA. Use when authoring or reviewing SPL,
   configurations.splunk blocks of detection rules, ES correlation searches, or translating KQL
   hypotheses to Splunk. Pair with detection-engineering and opentide-rule.
@@ -122,7 +122,7 @@ Prefer `lookup` / `inputlookup` over subsearches for IOC correlation (AP-S4).
 
 ### Three-layer macro architecture
 
-Production frameworks such as ESCU use three layers for portability. opentide defines no macros of its own: it deploys the rule's SPL as written, so every macro a query calls must exist on the tenant.
+Production frameworks such as ESCU use three layers for portability. opentide ships no macros of its own, but it can manage yours: declare them as `[[macros]]` in `splunk.toml` (section 13, "Search macros") and `opentide deploy` writes them to the tenant before the saved searches that call them. A macro a rule calls must exist in that file, on the tenant, or in the engine catalogue.
 
 | Layer | Suffix | Purpose |
 |---|---|---|
@@ -132,7 +132,7 @@ Production frameworks such as ESCU use three layers for portability. opentide de
 
 **Principle**: detections are write-once, deploy-anywhere. Customers tune macros, not core SPL.
 
-Tenant content repos may ship `references/macros.conf` — treat as authoritative override for Layer 1/2/3 definitions when present.
+Tenant content repos may ship `references/macros.conf` — treat as authoritative override for Layer 1/2/3 definitions when present. A repository that manages its macros with opentide keeps them in `splunk.toml` instead, and that file is the source of truth.
 
 ---
 
@@ -347,11 +347,52 @@ Description, tuning narrative, severity, and response procedure → MDR `descrip
 
 ### What `opentide deploy` writes to Splunk
 
-- **The search is the `query` as written.** opentide appends nothing: no `eval`, no mapping macro, no environment-specific pipe. Releases before 1.0 appended an `MDR_UUID`/`MDR_status` eval and a site-specific mapping macro; current releases do not, so never add them to a query, and remove them from an older rule's SPL if they were copied in.
+- **The search is the `query` as written.** opentide appends nothing: no `eval`, no mapping macro, no environment-specific pipe. Macro calls stay calls on the tenant; validation expands them only to read the SPL. Releases before 1.0 appended an `MDR_UUID`/`MDR_status` eval and a site-specific mapping macro; current releases do not, so never add them to a query, and remove them from an older rule's SPL if they were copied in.
 - **The description gets a last line, `opentide rule <uuid>`.** opentide writes it; do not put it in the MDR `description` yourself, and do not edit it in Splunk. It is how a deploy finds and deletes the saved search a renamed rule left behind. A saved search written by an older release has no such line until it is deployed again. A copy the deploy cannot list or delete fails the rule with `splunk_renamed_search_not_deleted`; the next deploy finds it again.
 - **`alert.managedBy` is written empty.** opentide no longer fills it; a redeploy clears an older value.
 - **Unchanged saved searches are not rewritten.** A deploy compares each setting it would send with the saved search on the tenant and reports a match as `unchanged`. A setting removed from the `configurations.splunk` block keeps its value in Splunk: clear it there.
 - Check a rule before deploying with `opentide validate` (offline SPL engine) and `opentide validate query --live` against a tenant when one is configured.
+
+### Search macros: `[[macros]]`
+
+Macros are top-level `[[macros]]` entries of `.opentide/configurations/platforms/splunk.toml` (spec `splunk.macros::1.0`). A configuration layer that sets `macros` replaces the whole array. Do not copy a macro's definition into a rule's SPL; call it.
+
+| Key | Required | Rule |
+|---|---|---|
+| `name` | yes | `^[A-Za-z0-9_-]+$`; no `(n)` arity suffix |
+| `args` | no | argument names (same pattern, distinct); the arity is `len(args)`; `$arg$` substitutes in `definition` |
+| `definition` | yes | non-blank SPL |
+| `iseval` | no | default `false` |
+| `validation`, `errormsg` | no | an eval expression; `errormsg` only with a non-blank `validation` |
+| `description` | no | sent to Splunk |
+| `app` | no | default the tenant's `setup.app` |
+| `sharing` | no | `"app"` (default) or `"global"`; `user` and private are refused |
+| `tenants` | yes | non-empty list of Splunk tenants of `splunk.toml` |
+| `enabled` | no | default `true` |
+
+```toml
+[[macros]]
+name = "win_security_logs"
+definition = 'index=wineventlog sourcetype="WinEventLog:Security"'
+sharing = "global"
+tenants = ["prod"]
+
+[[macros]]
+name = "process_match"
+args = ["name"]
+definition = 'process_name="$name$" OR original_file_name="$name$"'
+tenants = ["prod"]
+```
+
+- **Identity** on a tenant is (`app`, `name`, arity); the stanza is `name` for arity 0, else `name(<arity>)`. `process_match(1)` and `process_match(2)` are different macros. Two global entries of one name and arity on a tenant are a duplicate (`splunk_macro_duplicate`).
+- **`opentide validate`** checks the entries (`splunk_macro_config`, `_tenant`, `_name`, `_args`, `_duplicate`, `_cycle`, `_definition`) and expands each macro call in a rule's SPL before the offline engine reads it. A call resolves against the file (enabled entries for that tenant, visible in the rule's app), then the tenant snapshot, then the engine catalogue (only when there is no snapshot). Call-site codes: `splunk_macro_unknown` (an error with a snapshot, a warning without), `splunk_macro_arity`, `splunk_macro_not_deployed`, `splunk_macro_not_visible`, `splunk_macro_call`, `splunk_macro_depth` (expansion deeper than 16), `splunk_macro_expansion`. An `iseval` macro expands to a placeholder, not its result.
+- **`opentide sync splunk`** writes the tenant snapshot, `.opentide/catalogs/splunk/<tenant>/meta.json` and `macros.json`. Commit it: it makes unknown and arity checks errors rather than warnings. `opentide sync splunk --check` fails with `splunk_snapshot_drift` when the snapshot is stale.
+- **`opentide deploy`** writes macros before saved searches, so a rule never goes live calling a macro that is not there. The report item kind is `splunk_macro`; the state is `.opentide/states/splunk-macros/<tenant>.json`, which opentide writes: do not edit it. A macro a tenant already has under that name that opentide did not write fails with `splunk_macro_name_taken`; a change made in Splunk since the last deploy is reported (`splunk_macro_changed`, `splunk_macro_overwritten`, `splunk_macro_recreated`).
+- **Removing a macro from the file does not delete it from Splunk.** The deploy reports `splunk_macro_retirable`. `opentide deploy --retire-definitions` deletes it, only when no saved search or other macro on the tenant still uses it (`splunk_macro_in_use`), and never an app-shipped, non-removable stanza (`splunk_macro_managed`). A partial run skips the retirement (`splunk_macro_retire_skipped`).
+- **The API token needs the capability `admin_all_objects`** to write macros (`conf-macros` and their ACL). Without it the macro fails with `splunk_macro_failed` and the rules that call it are not deployed.
+- **`opentide drift`** reports kind `splunk_search_macro` (key `{app, name, arity}`, both directions: in the file but not on the tenant, and the reverse; filter with `--kind splunk_search_macro`). `drift fix` works toward the tenant or toward the repository, as for any kind; read the plan before applying it, since toward the repository it writes `[[macros]]` entries.
+
+Check a macro change with `opentide validate`, then `opentide deploy --dry-run`, which shows macro items before the saved searches.
 
 ### Per-tenant settings: `[[modifiers]]`
 
@@ -384,9 +425,17 @@ A modifier applies when every condition it sets holds. `opentide validate` check
 
 | Need | File |
 |---|---|
-| CIM model fields, TA prerequisites, macro mapping | `references/CIM-Data-Models.md` |
+| CIM model fields, TA prerequisites, macro mapping (managed macros: section 13) | `references/CIM-Data-Models.md` |
 | TTP / Anomaly / Hunting / RBA / Baseline shapes | `references/Detection-Type-Patterns.md` |
 | Beaconing, impossible travel, rare-process | `references/SPL-Idioms.md` |
 | `eval` / `stats` function lookup | `references/Eval-and-Stats-Functions.md` |
 | TERM/PREFIX, subsearch limits, summary indexing, mstats, scheduling | `references/Best-Practices.md` |
 | Rejection checklist AP-S1–S12 | `references/Anti-Patterns.md` |
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.splunk` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **replayed**: search jobs with `earliest_time`, `latest_time` and `now` set per run, so a relative time modifier is reproduced exactly, or folded. `Real Time` rules are **estimated**. A budget counts notable events, one per run (`trigger.type = once`) or per result, with throttling applied per group; throttled results are reported beside the count. Risk-based (finding-based) detections are `unsupported`, as is a search that cannot be read as either kind (`splunk_risk_unresolved`). A Splunk cron is read in UTC, which Splunk does not state (unverified; `--plan` says so).
+
+Fidelity is `replayed` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform splunk` (`backtest.state`, `backtest.fidelity`).

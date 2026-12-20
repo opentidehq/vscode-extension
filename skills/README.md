@@ -39,6 +39,7 @@ The `name` must match the parent directory name (lowercase, hyphens, max 64 char
 | Skill | Purpose |
 |---|---|
 | `detection-engineering` | Hunt-to-rule lifecycle, platform pairing |
+| `backtest` | Alert budgets — `opentide backtest`, reading a result, `backtest.toml` budgets and exceptions, tuning a noisy rule |
 | `threat-hunting` | ABLE hypothesis framework, hunt conversion |
 | `mitre-attack` | ATT&CK mapping discipline (v19 baseline) |
 
