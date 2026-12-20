@@ -2,7 +2,7 @@
   "name": "opentide",
   "displayName": "opentide",
   "description": "The opentide workbench for detection engineering: live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene and Falco queries, templates, catalogue, ATT&CK coverage, query results and deploy previews.",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "publisher": "opentidehq",
   "license": "EUPL-1.2",
   "icon": "images/icon.png",
@@ -3373,6 +3373,10 @@
       },
       {
         "path": "./skills/amazon-web-services/SKILL.md",
+        "when": "!opentide.skillsFromPlugin"
+      },
+      {
+        "path": "./skills/backtest/SKILL.md",
         "when": "!opentide.skillsFromPlugin"
       },
       {

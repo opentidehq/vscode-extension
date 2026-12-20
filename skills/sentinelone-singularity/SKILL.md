@@ -396,3 +396,11 @@ When SentinelOne content lives in `configurations.sentinel_one`:
 ## 12. Reference catalogues
 
 - `references/DVQL-Field-Reference.md` — DVQL event types, field names by category (process, endpoint, network, DNS, file, registry, module), operator syntax, PowerQuery differences, and cross-platform entity alignment.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.sentinel_one` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **estimated**: a STAR rule has no runs to replay, so opentide runs one Deep Visibility PowerQuery over the window and applies the correlation (per entity, within its window, in order) and the cool-off client-side. Deep Visibility keeps 14 days by default (up to 365). A correlation whose sub-queries need different match counts is `unsupported`, because the model holds one count.
+
+Fidelity is `estimated` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform sentinel_one` (`backtest.state`, `backtest.fidelity`).

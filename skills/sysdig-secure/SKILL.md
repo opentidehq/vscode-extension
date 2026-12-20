@@ -156,8 +156,11 @@ is unfinished it also holds `replaces` and `replaces_name`, the old rule's id an
   disabled: it is deleted and its id forgotten.
 - **Delete / prune** — leave **every** policy that holds the rule (Sysdig refuses to delete a
   held rule), then delete it, then forget the id. A tuning leaves no policy: the policies that
-  hold its name hold the tuned rule. The binding's `tuning` says so, so pruning an orphan
-  needs no read.
+  hold its name hold the tuned rule. The binding's `tuning` says so; the rule is read first
+  only to tell it held from gone. A `404` is gone only when the rule-name lookup lists no rule
+  of its id: then nothing is written (no policy left, no `DELETE`) and the row is `skipped`,
+  `already gone from the tenant`. A read or lookup that fails fails the rule, nothing written, and so does a `404` read while the
+  lookup still lists the id (the read's path answered, not the rule): the id is kept.
 - **Rule gone on Sysdig (404)** — recreated with a warning (`sysdig_rule_recreated`; the row
   reads `create`, `reason: recreated: missing on tenant`), or, under disablement, the stale id
   is forgotten.
@@ -573,3 +576,9 @@ Correlate at the SIEM/SOAR layer; inside a container the PID is per namespace
 - [ ] Snapshot committed and current (`opentide sync sysdig --check`): with it, unknown tenant macros, lists and tuned rules are errors.
 - [ ] `opentide validate` and `opentide lint` clean; `opentide deploy --dry-run` body read.
 - [ ] Nobody claims live validation or a query run for Sysdig.
+
+---
+
+## Backtest
+
+`opentide backtest` has **no backtest** for `configurations.sysdig`: its rules are `unsupported` (level `info`), never a count and never "within budget". Falco runs on system calls that are not stored. Do not estimate or promise an alert rate for these rules; say the rule was not measured. Read the `backtest` skill for how an `unsupported` result differs from `unreachable`. Check the installed engine with `opentide --json info --platform sysdig` (`backtest.state`).

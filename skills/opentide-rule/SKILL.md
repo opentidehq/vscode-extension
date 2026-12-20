@@ -160,6 +160,9 @@ What this skill asserts is the part the schema does not:
   anything failed. A platform whose every tenant failed is not in `deployed`.
   On GitHub Actions, GitLab and Azure Pipelines the job summary has a table of
   the failures, and a platform with a failed rule shows as `partly deployed`.
+- **`opentide deploy` verifies what it wrote.** After the last write it reads each created, updated, disabled or deleted rule back and compares it as `opentide drift` does; every written rule's `--json` row has `verified` and `verification` (`verified`, `unverified`, `unreadable`, `unsupported`). A rule the tenant does not hold as sent ends as a `deploy_unverified` warning naming the fields (never rewritten); a failed read is `verify_unreadable`. `--strict` turns both into exit 1; `--no-verify` skips the read-back. A dry run never verifies.
+- **Failure codes name the cause.** When no rule failed, `failure.code` is `authentication_failed` if every failing tenant refused its credential and `tenant_unreachable` if every one could not be reached (`tenant` names the first); a mixed run is `command_failed`, a failed rule `issues_found`.
+- **`opentide drift` finds what changed on the tenant.** It reads each deployed rule back and reports `in_sync`, `drifted`, `missing`, `lingering`, `not_deployed` or `unsupported` with the fields that differ (exit 1 `drift_found`). `opentide drift fix` resolves findings by the direction `.opentide/configurations/drift.toml` gives each (`tenant`, `repository` or `report`), or by `--to`; without `--yes` it is a dry run. `opentide setup ci --drift` adds a nightly run. Never describe a platform as in sync when drift reports it `unsupported`.
 - **`--json` rows carry an `action`.** A deployed Elastic or Sentinel rule reads
   `create`, `update` or `unchanged` (Sentinel reads the workspace before it
   writes; it no longer reports `upsert`). `unchanged` means nothing was written;

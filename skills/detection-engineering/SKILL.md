@@ -325,6 +325,7 @@ When an MDR object targets multiple `configurations.*` keys (e.g., both `sentine
 - [ ] Alert severity and response actions are calibrated per platform (a "Medium" in one SIEM may not map to "Medium" in another).
 - [ ] Differences between tenants of one platform (a lower severity in staging, no actions for a noisy rule) are the platform file's `[[modifiers]]`, not copies of the rule; `opentide validate` checks each rule as each tenant receives it, and `deploy --dry-run` shows each tenant's body (`opentide-rule`).
 - [ ] NRT / real-time variants are only created where the platform supports them for the target data source.
+- [ ] A new or changed rule's alert rate is measured before merge where its platform ships a backtest (`opentide backtest --changed`; `unsupported` is not "within budget"), and a rule over budget is tuned or given a reviewed exception (`backtest`).
 - [ ] After `opentide deploy`, every entry of the run's `failures` is read: the run deploys what it can and exits 1 on any failure, so one platform's success does not mean the others deployed (`opentide-rule`).
 
 ### Acceptable divergence
@@ -415,4 +416,5 @@ Map detections to attack simulation frameworks for continuous validation:
 - `splunk-spl-processing/SKILL.md`
 - `crowdstrike-falcon/SKILL.md`, `carbon-black-cloud/SKILL.md`, `sentinelone-singularity/SKILL.md`, `harfanglab/SKILL.md`
 - `opentide-threat/SKILL.md`, `opentide-objective/SKILL.md`, `opentide-rule/SKILL.md`
+- `backtest/SKILL.md` — alert budgets: measure a rule's alert rate with `opentide backtest` before merging
 - `threat-hunting/SKILL.md` — hypothesis discipline (ABLE) and hunt quality scoring

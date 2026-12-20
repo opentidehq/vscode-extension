@@ -319,3 +319,11 @@ Key sequences and suppression on the stable identifiers (`host.id`, `process.ent
 - **`detection-engineering`** and **`threat-hunting`** for turning an `opentide query` hunt into a rule.
 - **`mitre-attack`** for technique precision.
 - Telemetry skills (`windows-event-logs`, `linux-internals`, `amazon-web-services`, `entra-id`, ...) for what the ECS fields hold.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.elastic` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **native**: opentide asks Elastic's own rule preview to replay the rule and reads the alerts back, so the alert model (per-run cap, thresholds, new terms, sequences, suppression, document deduplication) is Elastic's. Preview calls last at most 60 s, so a long window is chunked and the note `state_reset` marks a boundary where suppression state was lost (the count may be a little high). `building_block` rules are reported beside the count, not counted. A rule whose data view defines runtime fields, and `machine_learning` rules, are `unsupported`. A read-only credential cannot run the preview and falls back to a replay, which the result's fidelity says.
+
+Fidelity is `native` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform elastic` (`backtest.state`, `backtest.fidelity`).

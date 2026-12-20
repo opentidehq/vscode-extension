@@ -335,3 +335,9 @@ Matching semantics differ too: GravityZone has whole-value wildcards and AND-onl
 - **`windows-internals`**, **`windows-event-logs`** — process, registry and persistence semantics behind the criteria.
 - **`detection-engineering`** — staging, promotion and tuning lifecycle.
 - **`mitre-attack`** — technique ids for the rule's `techniques`, which deploy turns into tags.
+
+---
+
+## Backtest
+
+`opentide backtest` has **no backtest** for `configurations.bitdefender`: its rules are `unsupported` (level `info`), never a count and never "within budget". Raw events need a paid retention add-on, and YARA rules scan files. Do not estimate or promise an alert rate for these rules; say the rule was not measured. Read the `backtest` skill for how an `unsupported` result differs from `unreachable`. Check the installed engine with `opentide --json info --platform bitdefender` (`backtest.state`).

@@ -352,3 +352,11 @@ When Falcon content lives in `configurations.crowdstrike` blocks:
 ## 14. Reference catalogues
 
 - `references/FQL-Field-Reference.md` — FQL event types, field names by category (process, network, DNS, file, registry, auth), CQL differences, and Custom IOA field mapping.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.crowdstrike` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **replayed** through Next-Gen SIEM (CQL) query jobs, Detections and incidents are counted. The documented limits are a 168-hour lookback bound (not yet recorded from a tenant) and 30 concurrent searches shared with production.
+
+Fidelity is `replayed` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform crowdstrike` (`backtest.state`, `backtest.fidelity`).
