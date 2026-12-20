@@ -3,7 +3,7 @@
 The opentide workbench for detection engineers, in VS Code and its forks (Cursor, Windsurf, VSCodium
 and others through Open VSX).
 
-- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L and Datadog queries.
+- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L, Datadog and Sigma queries.
 - New objects from templates.
 - A catalogue, a graph and the ATT&CK coverage of how detections connect.
 - Query results and deploy previews.
@@ -90,6 +90,7 @@ extension runs `python -m opentide` with the same interpreter.
 | Exabeam Query Language | `.exabeam` | `exabeam` |
 | YARA-L | `.yaral`, `.yl2` | `yaral` |
 | Datadog search syntax | `.datadog` | `datadog` |
+| Sigma | `.sigma` | `sigma` |
 
 The queries of Sentinel, Defender, Splunk, Carbon Black, Graylog, Sysdig, CrowdStrike and Google SecOps in a rule
 (`configurations.<platform>.query`), and Exabeam's and Datadog's list-item queries, are highlighted, commented and bracket-matched in their own
@@ -97,6 +98,11 @@ language. An Elastic query's language depends on its `type` and `language` keys:
 or `language` (`kuery`, `lucene`) is written before `query`, the query is highlighted in that language at
 once; otherwise it gets the language server's semantic highlighting only, and comment toggling and bracket
 pairs there are YAML's.
+
+A `.sigma` file is a Sigma rule, checked as you type under opentide's standard dialect (the SigmaHQ taxonomy,
+which advises and never fails a rule). A HarfangLab rule's `sigma` block is checked against HarfangLab's own
+fields and modifiers, in the rule. `.yml` and `.yaml` files stay YAML: name a Sigma rule `.sigma`, or run
+`opentide validate query --platform harfanglab --file rule.yml`.
 
 ### Problems: live, validate and lint
 

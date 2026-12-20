@@ -98,6 +98,7 @@
     "onLanguage:exabeam",
     "onLanguage:yaral",
     "onLanguage:datadog",
+    "onLanguage:sigma",
     "onMcpCollection:opentide",
     "onWebviewPanel:opentide.graph",
     "onStartupFinished",
@@ -321,6 +322,17 @@
           ".datadog"
         ],
         "configuration": "./language-configuration/datadog.json"
+      },
+      {
+        "id": "sigma",
+        "aliases": [
+          "Sigma",
+          "sigma"
+        ],
+        "extensions": [
+          ".sigma"
+        ],
+        "configuration": "./language-configuration/sigma.json"
       }
     ],
     "viewsContainers": {
@@ -444,6 +456,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[datadog]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[sigma]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -2486,6 +2501,11 @@
         "language": "lucene",
         "scopeName": "source.lucene",
         "path": "./syntaxes/lucene.tmLanguage.json"
+      },
+      {
+        "language": "sigma",
+        "scopeName": "source.sigma",
+        "path": "./syntaxes/sigma.tmLanguage.json"
       },
       {
         "language": "spl",

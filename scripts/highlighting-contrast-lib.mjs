@@ -346,6 +346,7 @@ const LANGUAGE_OF_EXTENSION = {
   kql: "kql",
   kuery: "kuery",
   lucene: "lucene",
+  sigma: "sigma",
   spl: "spl",
   yara: "yara",
   yaral: "yaral",

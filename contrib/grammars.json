@@ -48,6 +48,11 @@
         "path": "./syntaxes/lucene.tmLanguage.json"
       },
       {
+        "language": "sigma",
+        "scopeName": "source.sigma",
+        "path": "./syntaxes/sigma.tmLanguage.json"
+      },
+      {
         "language": "spl",
         "scopeName": "source.spl",
         "path": "./syntaxes/spl.tmLanguage.json"
