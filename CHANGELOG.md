@@ -14,6 +14,38 @@ those of the opentide release it ships, and every release is stable.
   colours them through the language server. A hunt's search is PowerQuery and stays plain
   ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
 
+## [1.4.2] - 2026-12-20
+
+The agent skills the extension carries now cover opentide 1.4.1.
+
+### Changed
+
+- **The opentide skills cover opentide 1.4.1.** The bundled skills move from 2.4.5 to 2.5.4: Splunk
+  search macros, Carbon Black Cloud's one report per rule, the Sysdig and Google SecOps removal
+  rules, objective signal reuse (`objective::1.1`), deploy verification, the deploy failure codes
+  and `opentide drift`
+  ([opentidehq/skills#61](https://github.com/opentidehq/skills/pull/61),
+  [#62](https://github.com/opentidehq/skills/pull/62),
+  [#63](https://github.com/opentidehq/skills/pull/63),
+  [#64](https://github.com/opentidehq/skills/pull/64)).
+
+## [1.4.1] - 2026-12-19
+
+Opentide 1.4.1 inside the extension: its engine, grammars and WASI command line.
+
+### Upgrade
+
+1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.3.1 to 1.4.1
+   ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
+   Run `opentide validate` and follow the steps that apply to you.
+
+### Changed
+
+- **The extension carries opentide 1.4.1.** The WASI module, the engine and the grammars come from
+  opentide 1.4.1, and CI tests against it. The editor therefore knows `objective::1.1` signal reuse,
+  Splunk search macros and `backtest.toml`, and checks UUID references exactly as `opentide validate`
+  does ([opentide 1.4.1](https://github.com/opentidehq/opentide/releases/tag/v1.4.1)).
+
 ## [1.3.1] - 2026-12-12
 
 A Search panel, Datadog search syntax, and opentide 1.3.1 with its skills.

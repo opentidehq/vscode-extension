@@ -50,7 +50,7 @@ file suffix `.datadog`).
 | **Signal correlation rule** | The older cross-rule correlation | No. Datadog no longer accepts new ones (a 403, per the Terraform provider's tests); a query `from: signals` with `rules` does that work |
 | **Default rules** | Rules Datadog ships and maintains (`isDefault: true`) | No. opentide never changes or deletes one (`datadog_rule_default`); tuning one is a later version |
 | **Suppression rules, security filters** | Tenant-side exclusions | No: console or Terraform |
-| **Rule tests, backtests** | `POST /rules/test`, historical jobs | No |
+| **Rule tests, historical jobs** | `POST /rules/test`, historical jobs | Not as rules. `opentide backtest` runs a historical job only on a tenant with `native_jobs` (see the Backtest section) |
 | **Content anomaly**, reference tables | Other rule forms | No: each needs its own RFC |
 | **Workload Protection** (SECL Agent rules), DDSQL queries | Other languages | No: out of scope |
 | **Notification rules** | Org-wide routing of signals by severity, tags or rule | No, but they matter: they route signals whatever a rule's own `notify` says (section 7) |
@@ -615,7 +615,11 @@ The lifecycle:
    before any write (`datadog_rule_default`): remove the id from the shard.
 5. **A recorded rule that is gone** (`404` or `isDeleted`) is created again
    (`datadog_rule_recreated`, reported as the action `create`), or forgotten under `DISABLEMENT` or
-   `DELETION` (`datadog_rule_missing`).
+   `DELETION` (`datadog_rule_missing`; a `DELETION` row is `skipped`, `already gone from the
+   tenant`). Datadog's `404` body does not name the rule, so a wrong `api_url` reads the same:
+   before a rule is forgotten, deploy lists the org's custom rules after the `404` (every page), and
+   the rule is gone only when that list lacks its id. A list that still holds it, or that fails,
+   fails the rule (`datadog_request_failed`) and keeps its id; `isDeleted: true` is gone as read.
 6. **Keys and limits.** A `401` or a `403` anywhere stops the tenant with
    `datadog_tenant_unauthorized`: a refused key, or, once the keys are valid, a missing scope or
    Cloud SIEM not activated. DNS, TLS or a timeout is `datadog_tenant_unreachable`. A `429` is waited
@@ -802,3 +806,11 @@ the v2 Security Monitoring API reference. The probes are of one organisation in 
 Datadog may change its validation without notice. `--live` (Datadog's own rule validation) outranks
 the offline engine on what Datadog refuses, the offline engine outranks `--live` on what never
 matches, and both outrank this skill. Never invent syntax to get past a diagnostic.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.datadog` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **estimated** by default: Logs Aggregate per query and window (counts, not events, so a row has a resolution of one minute), then the signal model: matches per window and group, an open signal kept for `keep_alive` (1 hour by default) up to `max_duration` (1 day). `new_value` and `sequence` rules are estimated too. On a tenant whose `[tenants.backtest]` sets `native_jobs = true` the platform's own historical job replays the rule (**native**): that is the one write a backtest makes, it needs a key that may write rules, and the job is always cancelled and deleted afterwards. When deletion cannot be confirmed the result carries `job_may_remain` and the job is named on standard error: tell the person to delete it. `anomaly`, `impossible_travel`, `from: signals` queries and `third_party` rules are `unsupported`, as is an `HOURLY`, `MINUTELY` or `SECONDLY` recurrence with `INTERVAL` above 1 across a clock change and any recurrence the backtest does not read (`MONTHLY`, `COUNT`, `BYMONTH`, ordinal `BYDAY` and the like): it is named, never approximated. Schedules are read in `schedule.timezone`.
+
+Fidelity is `estimated` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform datadog` (`backtest.state`, `backtest.fidelity`).

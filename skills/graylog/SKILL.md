@@ -294,6 +294,11 @@ State and lifecycle:
 - Every `PUT` carries `?schedule=true|false`; a disable is an unscheduled update.
   A `PUT` answering 404 re-creates the definition (`graylog_definition_recreated`);
   under `DISABLEMENT` the id is removed instead (`graylog_definition_missing`).
+- A deletion reads the definition first: Graylog answers `204` to the `DELETE`
+  of an id it does not have. Its own `404` `Event definition <id> doesn't exist`
+  sends no `DELETE`, removes the id and reads `skipped`, `already gone from the
+  tenant`; any other failed read (a route's `404`, a `403`, a `5xx`) fails the
+  rule, deletes nothing and keeps the id.
 - A create that gets no answer is **not retried** (`graylog_create_unconfirmed`):
   titles are not unique, and a retry could create a duplicate. Find it by title
   (or the `opentide.<uuid>` tag on 7.2), then delete it or record its id.
@@ -405,3 +410,11 @@ rules, so a SOAR or the analyst can pivot between platforms on one name.
 - **`mitre-attack`** for technique precision; deploy carries the ids to Graylog.
 - Vendor syntax not covered here: Graylog's search syntax reference and GIM
   schema at go2docs.graylog.org — verify there rather than inventing syntax.
+
+---
+
+## Backtest
+
+`opentide backtest` counts the alerts a `configurations.graylog` rule would have raised over a past window and holds it to the alert budget; read the `backtest` skill for when to run it and how to read a result. Fidelity **replayed** through `POST /api/search/messages` and `/api/search/aggregate`. A budget counts the events of a definition with `alert: true`; events of `alert: false` definitions are reported beside the count. A rule with `stream_categories` is `unsupported` (the search API takes no categories). A rule that names `streams` is read from them, and from the tenant's default source when it names none; a tenant with no default leaves the data-presence count unanswered.
+
+Fidelity is `replayed` here; the platform's calibration on a real tenant is not yet done, so quote the count as a measurement with its fidelity and notes, never as exact. Check the installed engine with `opentide --json info --platform graylog` (`backtest.state`, `backtest.fidelity`).
