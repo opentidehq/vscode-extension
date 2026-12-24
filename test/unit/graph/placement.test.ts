@@ -6,7 +6,6 @@ import {
   Debounced,
   EditorFollow,
   openColumn,
-  PendingFocus,
   showPlan,
   type Timers,
 } from "../../../src/features/graph/placement";
@@ -33,16 +32,38 @@ describe("graph placement", () => {
     assert.equal(openColumn(undefined, []), BESIDE);
   });
 
-  it("opens on the object asked for, whatever editor it follows meanwhile", () => {
-    const pending = new PendingFocus<{ id: string; explicit: boolean }>();
-    assert.equal(pending.set({ id: "the open file", explicit: false }), true);
-    assert.equal(pending.set({ id: "asked for", explicit: true }), true, "Show in Graph wins");
-    assert.equal(pending.set({ id: "the open file", explicit: false }), false, "a follow does not");
-    assert.equal(pending.value?.id, "asked for");
-    assert.equal(pending.set({ id: "asked for next", explicit: true }), true);
-    assert.equal(pending.take()?.id, "asked for next");
-    assert.equal(pending.take(), undefined, "once");
-    assert.equal(pending.set({ id: "the next file", explicit: false }), true, "then it follows again");
+  it("stays on the object asked for until another editor is active", () => {
+    let pending: (() => void) | undefined;
+    const timers: Timers = {
+      set: (run) => {
+        pending = run;
+        return 1;
+      },
+      clear: () => {
+        pending = undefined;
+      },
+    };
+    const seen: string[] = [];
+    const follow = new EditorFollow<string>(150, (editor) => seen.push(editor), timers);
+    const settle = () => {
+      pending?.();
+      pending = undefined;
+    };
+    follow.editorChanged("rule.yaml", true);
+    follow.explicitRequest("rule.yaml");
+    settle();
+    assert.deepEqual(seen, [], "a follow still waiting is dropped");
+    // The panel opens beside the editor, and VS Code reports the editor again.
+    follow.editorChanged(undefined, true);
+    follow.editorChanged("rule.yaml", true);
+    settle();
+    assert.deepEqual(seen, []);
+    // The page may still be loading: another editor moves the graph on all the same.
+    follow.editorChanged("objective.yaml", true);
+    settle();
+    follow.editorChanged("rule.yaml", true);
+    settle();
+    assert.deepEqual(seen, ["objective.yaml", "rule.yaml"], "and back again");
   });
 
   it("follows the editor once a switch storm settles", () => {
@@ -127,7 +148,7 @@ describe("graph: follow editor and the pin", () => {
     assert.equal(follow.takeAwaited(), undefined, "once");
     follow.setFollowing(true);
     follow.editorChanged("other.yaml", true);
-    follow.explicitRequest();
+    follow.explicitRequest(undefined);
     fire();
     assert.deepEqual(followed, [], "Show in Graph wins over the follow still waiting");
   });

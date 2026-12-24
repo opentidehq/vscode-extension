@@ -86,31 +86,6 @@ export class Debounced<T> {
 /** The editor-follow delay: an editor switch storm (Ctrl+Tab held) posts once. */
 export const FOLLOW_DELAY_MS = 150;
 
-/**
- * What the graph is to show next, until its page is ready for it. What was asked for (Show in Graph) is
- * not replaced by the editor the graph happens to follow meanwhile.
- */
-export class PendingFocus<F extends { readonly explicit: boolean }> {
-  private waiting: F | undefined;
-
-  get value(): F | undefined {
-    return this.waiting;
-  }
-
-  /** False when what waits already was asked for and `focus` only follows the editor. */
-  set(focus: F): boolean {
-    if (this.waiting?.explicit && !focus.explicit) return false;
-    this.waiting = focus;
-    return true;
-  }
-
-  take(): F | undefined {
-    const focus = this.waiting;
-    this.waiting = undefined;
-    return focus;
-  }
-}
-
 /** A file whose object the graph goes to once the catalogue arrives (asked for before it loaded). */
 export interface AwaitedFile {
   readonly path: string;
@@ -127,9 +102,16 @@ export class EditorFollow<E> {
   private on = true;
   private last: E | undefined;
   private awaited: AwaitedFile | undefined;
+  /** The editor an explicit request was made from: only another one moves the graph on. */
+  private askedFrom: E | undefined;
   private readonly debounced: Debounced<E>;
 
-  constructor(delay: number, run: (editor: E) => void, timers?: Timers) {
+  constructor(
+    delay: number,
+    run: (editor: E) => void,
+    timers?: Timers,
+    private readonly same: (a: E, b: E) => boolean = Object.is,
+  ) {
     this.debounced = new Debounced<E>(delay, run, timers);
   }
 
@@ -150,6 +132,9 @@ export class EditorFollow<E> {
   editorChanged(editor: E | undefined, panelOpen: boolean): void {
     if (editor === undefined) return;
     this.last = editor;
+    // Opening the panel beside the editor makes VS Code report that same editor again.
+    if (this.askedFrom !== undefined && this.same(this.askedFrom, editor)) return;
+    this.askedFrom = undefined;
     if (panelOpen && this.on) this.debounced.push(editor);
   }
 
@@ -159,15 +144,20 @@ export class EditorFollow<E> {
    */
   setFollowing(following: boolean): E | undefined {
     this.on = following;
+    this.askedFrom = undefined;
     if (following) return this.last;
     this.debounced.cancel();
     if (this.awaited && !this.awaited.explicit) this.awaited = undefined;
     return undefined;
   }
 
-  /** An explicit request (Show in Graph, a reveal) wins over a follow still waiting for its delay. */
-  explicitRequest(): void {
+  /**
+   * An explicit request (Show in Graph, a reveal) wins over a follow still waiting for its delay, and over
+   * the editor it was made from.
+   */
+  explicitRequest(from: E | undefined): void {
     this.debounced.cancel();
+    this.askedFrom = from;
   }
 
   awaitFile(file: AwaitedFile | undefined): void {
@@ -185,6 +175,7 @@ export class EditorFollow<E> {
   reset(): void {
     this.on = true;
     this.awaited = undefined;
+    this.askedFrom = undefined;
     this.debounced.cancel();
   }
 
