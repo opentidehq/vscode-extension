@@ -42,9 +42,11 @@ Queries and YAML are in colour wherever a problem quotes them.
 - **A shorter command palette.** Commands that belong to one view are buttons of that view. Your keybindings
   still work.
 - **The walkthrough** is shorter, and its examples are in colour.
+- **Faster in large repositories.** With 5,000 objects, the extension does about a quarter of the work it did
+  at start, while you type and when you save. The graph opens in under a second.
 - **An idle window no longer asks for problems every two seconds.** With an installed opentide 1.6 or
-  later, the language server keeps the extension's request open until a problem changes. An older
-  opentide, and the runtime the extension carries, answer as before
+  later, the language server keeps the extension's request open until a problem changes. With an older
+  opentide, or the runtime the extension carries, the extension asks again once a file or a setting changes
   ([opentidehq/opentide#4817](https://github.com/opentidehq/opentide/issues/4817)).
 
 ### Fixed

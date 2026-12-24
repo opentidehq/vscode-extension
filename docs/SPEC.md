@@ -799,6 +799,7 @@ The targets the design is held to. CI checks three of them: the quick search key
 | Tier 4, the WASI module: compile once per window, then `serve` answering `initialize` (measured in VS Code 1.147, linux-x64, a 28 MB module: 0.6–0.8 s, then about 0.8 s) | < 1 s, < 1.5 s |
 | Quick search results per keystroke (client-side index) | < 50 ms |
 | Graph Focus mode render, from cached data | < 300 ms |
+| The extension's own work in a repository of 5,000 objects, as CPU time in the extension host: a key typed in a rule, a save, an idle window (measured on linux-x64: 6 ms, 0.1 s, 0.2% of a core) | < 10 ms, < 0.3 s, < 1% of a core |
 | First command after install (bytecode compile, endpoint scanning), Windows included | < 5 s |
 
 ### Accessibility
