@@ -12,6 +12,7 @@ import { defineFeature } from "../../core/feature";
 import { isObjectLanguage } from "../../core/lsp";
 import { PLATFORM_IDS, platformName } from "../../core/platformNames";
 import { displayArgv } from "../../core/runtime/env";
+import { spoken } from "../../core/spoken";
 import { ensureSaved } from "../../core/util/saved";
 import { parsePlatforms } from "../sidebar/platforms";
 import {
@@ -288,7 +289,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
       item.command = { command: "opentide.deployPlan.openChange", title: "Open", arguments: [node] };
     else if (node.kind === "notSent")
       item.command = { command: "opentide.deployPlan.openRule", title: "Open Rule", arguments: [node] };
-    return item;
+    return spoken(item);
   }
 
   /** A command's argument: the tree node, or its id (the tests). */

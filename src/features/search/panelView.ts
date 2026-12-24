@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 
 import { objectIcon } from "../../core/catalog/objectIcons";
 import type { FeatureContext } from "../../core/context";
+import { spoken } from "../../core/spoken";
 import { openItem, problemCounts, problemsOf } from "./glue";
 import { type ItemProblems, type SearchOutcome, search } from "./match";
 import {
@@ -177,7 +178,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   getTreeItem(node: PanelNode): vscode.TreeItem {
     const item = this.treeItem(node);
     item.id = nodeId(node);
-    return item;
+    return spoken(item);
   }
 
   private treeItem(node: PanelNode): vscode.TreeItem {
