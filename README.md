@@ -17,14 +17,14 @@ language server and MCP run with nothing installed. Tenant requests are the one 
 (WebAssembly has no network): the extension makes them for the editor and for MCP, and a terminal or task has
 none ([what runs where](#the-bundled-opentide-what-runs-where)).
 
-![The Relations view following an objective: what it covers, its signals and technique, and the rules that implement it](docs/images/relations.png)
+![A rule open beside the opentide sidebar: the catalogue, and the rule's problems, platforms and links under Details](docs/images/details.png)
 
 | | |
 |---|---|
-| ![The graph beside a rule: outgoing links in orange, incoming in blue, with a details pane](docs/images/graph.png) | ![A deploy plan beside the rule: what each platform and tenant would create or update](docs/images/deploy-plan.png) |
+| ![The graph beside a rule: the threat, the objective that covers it and the rule that implements it](docs/images/graph.png) | ![A deploy plan under the rule: what each platform and tenant would create or update, and the rules that are not sent](docs/images/deploy-plan.png) |
 | **Graph:** what an object points to and what points to it | **Deploy plan:** a dry run per platform and tenant |
-| ![ATT&CK coverage: techniques covered by rules, with the rules behind a cell](docs/images/attack-coverage.png) | |
-| **ATT&CK coverage:** what your rules cover, cell by cell | |
+| ![ATT&CK coverage: every tactic as a column of techniques, shaded by the rules that cover them](docs/images/attack-coverage.png) | ![The hover of a problem: the line of the query it is about, in the query's colours, and the correction](docs/images/problem.png) |
+| **ATT&CK coverage:** what your rules cover, tactic by tactic | **Problems:** the code they are about, in its own colours |
 
 ## Install
 
@@ -117,12 +117,19 @@ and `opentide lint` add what only the CLI checks, for every file, open or not:
 - **On startup:** the workspace is validated in the background (`opentide.validate.onStartup`).
 - **On demand:** *opentide: Validate Workspace*, *Lint Workspace* and *Validate File* (editor title bar).
 
+**The code is in colour, wherever a problem shows it.** A problem that proposes a change shows the corrected
+line in its hover. The Details view shows the line each problem is about, and its explanation starts with
+that line. Queries have the colours of their own language, inside YAML too. VS Code shows the Problems
+panel's messages as plain text, so nothing can colour those.
+
+**Notes stay with the files you open.** Notes (recommended metadata, query style) fail no check, and a
+repository can have hundreds. Set `opentide.diagnostics.notes` to `allFiles` to list them all.
+
 A problem shows once: a validate or lint finding the language server already reports (same file, code and
 line) is left out. Editing a file clears its validate and lint problems until the next run. Each problem
 links its code to its page. **Explain &lt;code&gt;** (and *opentide: Explain a Code…*) opens `opentide explain`
 in a Markdown preview, offline. Suggested fixes are quick fixes; safe ones can be applied together for the
-file, or for the workspace after the `validate --fix --dry-run` diff. The status bar counts errors and
-warnings from all three.
+file, or for the workspace after the `validate --fix --dry-run` diff.
 
 ### New objects and placeholders
 
@@ -139,26 +146,24 @@ The workspace's `tide-*` snippets (`opentide generate snippets`) complete in Tid
 
 ### The opentide sidebar
 
-The opentide activity bar has six views. In a multi-root window each view groups by folder.
+The sidebar shows what you have, and what the object you have open is about. In a multi-root window each
+view groups by folder.
 
-- **Catalogue**: threats → objectives → signals → rules, with objectives without a threat, rules without
-  an objective, and files that failed to load. Group by threat chain, type, platform, status, technique
-  or folder (the group button). Filter by name, UUID, path or technique, or use the tree's find widget.
-  Click an object to open it at its name. Hover an object for its type, path, platforms with their
-  status and its relations both ways (`Implements 1 →`, `← Implemented by 3`); a rule's also says where
-  opentide's deployment state records it as deployed (`Deployed: CrowdStrike ✓ prod · SentinelOne —`),
-  as does the `{}` language status entry of the rule in the active editor. Platforms without a vendor
-  rule id (Sentinel, Defender, Splunk, Elastic, HarfangLab, Carbon Black) record no state, so they show
-  `—`. Each object row has **Open to the Side**, **Show Relations** and **Show in Graph** buttons; its
-  menu also validates it, previews sharing, runs a rule's query or previews its deploy, creates a rule
-  for an objective or an objective for a threat, copies
-  its UUID, or reveals the file. Until opentide answers, or when it has no `info catalog`, the tree shows
-  names from the language server, with one **Switch Runtime…** line.
-- **Relations**: the object in the active editor, what it points to (→) and what points to it (←). See
-  [Relations](#relations).
+- **Catalogue**: your rules, objectives and threats, with the ones that have problems in their colour. Group
+  them by threat chain, platform, status, technique or folder instead (the group button). Filter by name,
+  UUID, path or technique, or use the tree's find widget. Click an object to open it at its name. Hover it
+  for its type, path, platforms with their status, and its links both ways; a rule's also says where
+  opentide's deployment state records it as deployed (`Deployed: CrowdStrike ✓ prod · SentinelOne —`), as
+  does the `{}` language status entry of the rule in the active editor. Platforms without a vendor rule id
+  (Sentinel, Defender, Splunk, Elastic, HarfangLab, Carbon Black) record no state, so they show `—`. Each
+  object row has **Show in Graph** and **Open to the Side** buttons; its menu also validates it, previews
+  sharing, runs a rule's query or previews its deploy, creates a rule for an objective or an objective for a
+  threat, copies its UUID, or reveals the file. Until opentide answers, or when it has no `info catalog`, the
+  tree shows names from the language server, with one **Switch Runtime…** line.
+- **Details**: the open object's problems, platforms and links. See [Details](#details).
 - **Coverage**: the ATT&CK techniques your objects name, by tactic, with how many rules cover each. Gaps
   come first, and sub-techniques sit under their parent. Opens the ATT&CK matrix.
-- **Platforms & Tenants**: the nine platforms, which are enabled, and what each can deploy, validate and
+- **Platforms & Tenants**: the platforms, which are enabled, and what each can deploy, validate and
   query. With an opentide that lists tenants, each tenant shows which credential variables are set: in VS
   Code, in the environment, or not at all. **Set Credential…** keeps the value in VS Code's secret storage
   and passes it only to commands that contact that tenant; it is never written to a file. **Check
@@ -167,19 +172,33 @@ The opentide activity bar has six views. In a multi-root window each view groups
   network checks, or **Copy Doctor Report**, with paths and stored secrets redacted, for a bug report.
   When doctor finds templates missing or out of date, a notification offers **Regenerate Templates,
   Schemas and Snippets**, once per folder per session.
-- **Activity**: every opentide command the extension ran, with its status, its duration and the exact
-  command line to copy into a terminal or CI.
+- **Activity** (hidden until you turn it on in the sidebar's **…** menu, under **Views**): every opentide
+  command the extension ran, with its status, its duration and the exact command line to copy into a
+  terminal or CI.
 
-### Relations
+Coverage, Platforms & Tenants and Health start closed. A view that has nothing to say is not there: without a
+repository there is only the Catalogue, with what to do first.
 
-The **Relations** view, under the Catalogue, follows the active threat, objective or rule (its title says
-`Following: <name>`) and lists its relations in groups, outgoing first, each with its count:
+### Details
+
+The **Details** view, under the Catalogue, follows the threat, objective or rule in the active editor. It
+answers three questions, in this order:
+
+- **What is wrong?** **Problems** lists the file's problems. Hover one to see its line in the query's own
+  colours, click it to go there, or choose **Explain This Problem**.
+- **Where does it run?** **Platforms** lists a rule's platforms with their status, and where it is deployed when
+  opentide's deployment state says so.
+- **What is it linked to?** The rest are its links, outgoing first, each group with its count:
 
 ```text
-RELATIONS              Following: LSASS handle opened by unsigned process   [Back] [Forward] [Pin]
-  ◆ Rule · LSASS handle opened by unsigned process      objects/rules/lsass-handle-opened-….yaml
+DETAILS                                                                [Back] [Forward] [Pin]
+  ◆ LSASS handle opened by unsigned process
+  ▾ Problems 1
+      the query returns 6 columns nothing uses
+  ▾ Platforms 1
+      Microsoft Defender                                production
   ▾ Implements 1 →
-      ◎ Detect LSASS memory access                      objects/objectives/detect-lsass-memory-access.yaml
+      ◎ Detect LSASS memory access
   ▾ Technique 1 →
       T1003.001                                         LSASS Memory
 ```
@@ -191,17 +210,17 @@ by` and so on (`Chains to →` / `← Chained from` when it has none), one group
 with a warning icon.
 
 - Click an object to open it in the editor group beside the one you are reading, at its `name:` line; the
-  view stays on its object and keeps the focus, so the arrow keys move on to the next relation (**Open to
+  view stays on its object and keeps the focus, so the arrow keys move on to the next link (**Open to
   the Side** moves the focus to the editor). A signal opens in its objective,
   at the signal. A technique opens the ATT&CK matrix.
-- Each object row has **Open to the Side**, **Show Relations** (the view moves to that object) and **Show
-  in Graph**; **Back** and **Forward** in the view's title go through the objects it showed.
+- Each object row has **Show in Graph** and **Open to the Side**, and its menu has **Show Details** (the view
+  moves to that object); **Back** and **Forward** in the view's title go through the objects it showed.
 - **Pin** keeps the view on its object while you move between editors; **Unpin** follows the editor again.
-- **opentide: Show Relations** (Command Palette, the editor title, the editor's context menu) shows the
-  view on the active object without taking the focus from the editor. It has no default key; bind
+- **opentide: Show Details** (Command Palette, the editor title's **…** menu, the editor's context menu) shows
+  the view on the active object without taking the focus from the editor. It has no default key; bind
   `opentide.relations.show` in Keyboard Shortcuts, for example to `Ctrl+Shift+Alt+R`
   (`Cmd+Shift+Alt+R` on macOS) with `when` `editorLangId =~ /^opentide-(yaml|threat|objective|rule)$/`.
-- A CodeLens on each object's `name:` line sums up its relations both ways, for example `Implements →
+- A CodeLens on each object's `name:` line sums up its links both ways, for example `Implements →
   Detect LSASS memory access · ← Implemented by 3 rules`; click it to show the view. It needs `info
   catalog`, and `opentide.relations.codeLens` turns it off. The language server's own lens on
   `metadata.uuid` (`3 rules use this objective`) still opens the references in place.
@@ -217,8 +236,9 @@ request shows one line, **Relations need a newer opentide**, with **Switch Runti
 **opentide: Set Up Repository…** (or **Create a Detection Repository Here** in an empty folder's sidebar)
 opens a wizard over `opentide setup`: repository, platforms, CI, agents and extras. **Review** lists every
 file each step will create or merge before anything is written (with an opentide that has `setup --plan`),
-and **Copy as Script** gives the same commands for a terminal. The stepper marks the steps that are done
-and those that need attention, and each field says what is wrong as you type. **Apply** runs the commands
+and **Copy as Script** gives the same commands for a terminal. The platforms step says what opentide does on
+each: the languages it checks offline, and whether it deploys, checks on your tenant and runs queries. A step
+says what is missing once you leave it, not before. **Apply** runs the commands
 with a progress bar and the status of each, opens the README beside the wizard, and ends on what to do
 next: **Open README**, **New Rule**, **Show Graph** or the Catalogue. In
 an existing repository the wizard adds platforms, CI, MCP, skills and hooks. The **Get started with
@@ -227,38 +247,38 @@ and your agent.
 
 ### Graph
 
-**opentide: Show Graph** draws how your detections connect: threats, the objectives that cover them,
-their signals, the rules that implement them, and optionally ATT&CK techniques, actors, log sources and
-platforms.
+**opentide: Show Graph** draws how your detections connect: threats, the objectives that cover them, the
+rules that implement them, and optionally signals, ATT&CK techniques, actors, log sources and platforms.
 
-- **Beside the object.** **Show in Graph** (the type-hierarchy icon in a Tide YAML editor's title bar,
-  the editor and explorer context menus, the sidebar's and Find Detection's "Show in graph") opens the
-  graph beside the editor, without taking the focus, in **Focus** on that object. There is one graph
-  panel: asking again retargets it.
-- **Following the editor.** The toolbar names the object the graph is on, **Following** the active
-  editor; the pin keeps it **Pinned** there while you open other files.
-- **In and out.** Click a node: its outgoing edges and the nodes they point to turn one colour (→ out),
-  its incoming edges and their sources another (← in), and everything else dims. Hovering does the same
-  for a moment. The legend names the colours and the kinds.
-- **Details pane** (right; drag its edge to resize, the toolbar button hides it): the node's kind, path,
-  UUID, platforms and problems, then **Outgoing** and **Incoming** groups, worded as everywhere else
-  ("Implements 1 →", "← Implemented by 3", "Precedes 1 →"). Click an item to select it in the graph;
-  double-click it (or <kbd>Enter</kbd>) to open its file beside, at its line. **Open file**, **Focus here**,
-  **Show Relations** (the sidebar's Relations view) and **Copy UUID** act on the node.
+- **It opens on your object.** With a threat, an objective or a rule open, the graph opens beside it, without
+  taking the focus, on that object and what it is linked to. So do **Show in Graph** in the editor's and the
+  Explorer's context menus, the sidebar and Find Detection. There is one graph panel: asking again moves it.
+- **Three scopes.** **Focus** is one object and its links, 1 to 3 steps away. **Overview** is the whole
+  repository, one card per ATT&CK tactic, with how many of its threats a rule covers; a threat with no rule
+  stands out. **Chains** is threats and how they lead to each other. **Arrange** puts the overview by tactic or
+  by links.
+- **Following the editor.** The line under the toolbar names the object the graph is on, and it moves with the
+  active editor; the pin keeps it there while you open other files.
+- **In and out.** Click a node: its outgoing links and the nodes they point to turn one colour (→ out),
+  its incoming links and their sources another (← in), and everything else dims. Hovering does the same
+  for a moment. The legend names the colours and the kinds in view.
+- **Details pane** (beside the graph, or under it in a narrow panel; drag its edge to resize, the toolbar button
+  hides it): the node's kind, path, UUID, platforms and problems, then what it links to and what links to it,
+  worded as everywhere else ("Implements 1 →", "← Implemented by 3", "Precedes 1 →"). Click an item to select
+  it in the graph; double-click it (or <kbd>Enter</kbd>) to open its file beside, at its line. **Open file**,
+  **Focus here**, **Show Details** (the sidebar's view) and **Copy UUID** act on the node.
 - **Click around.** Double-click a node to open it; <kbd>Alt</kbd>+<kbd>←</kbd>/<kbd>→</kbd> (or the
-  toolbar's arrows) go back and forward through what you selected. **+** and **−** beside the selected
-  node (or the keys) show its hidden neighbours in place, or hide the ones that link to nothing else. On
-  the canvas the arrow keys move to the neighbour that way, <kbd>Enter</kbd> opens, <kbd>Escape</kbd>
+  arrows beside the object's name) go back and forward through what you selected. **+** and **−** beside the
+  selected node (or the keys) show its hidden neighbours in place, or hide the ones that link to nothing else.
+  On the canvas the arrow keys move to the neighbour that way, <kbd>Enter</kbd> opens, <kbd>Escape</kbd>
   clears the selection, <kbd>/</kbd> searches; <kbd>Enter</kbd> in the search box jumps to the next match.
-- **Scope:** **Focus** (1–3 hops; a rule shows its objective and that objective's threat), **Catalogue**
-  (everything; above 1,000 nodes the graph opens in Focus), **Chains** (threats and how they chain).
-  **Filters** by kind, platform, status or "Problems only". Nodes with errors carry ✗ and an error
+- **Filters** by kind, platform, status or "Problems only". Nodes with errors carry ✗ and an error
   outline; a reference to a UUID no object has is drawn dashed to a "missing" node.
 - Right-click a node to focus on it, expand or collapse it, validate its file, run a rule's query,
   preview its deploy, create a rule for an objective or an objective for a threat, or copy its UUID.
-  Fit, re-layout, and **Export** as SVG, PNG or Mermaid.
-- **View as list** shows the same nodes as a keyboard-navigable tree, structured as the details pane is;
-  <kbd>Shift</kbd>+<kbd>F10</kbd> (or the menu key) opens a node's actions, as a right-click does.
+- The **…** menu lays the graph out again, exports it as SVG, PNG or Mermaid, and has **View as list**: the same
+  nodes as a tree for the keyboard; <kbd>Shift</kbd>+<kbd>F10</kbd> (or the menu key) opens a node's actions,
+  as a right-click does.
 
 The graph needs an opentide with `info catalog`; with an older one it says so and offers Switch Runtime.
 
@@ -294,12 +314,15 @@ workspace, under **Saved Searches**.
 
 ### ATT&CK coverage
 
-**opentide: Open ATT&CK Matrix** shows your coverage, tactic by tactic. Each technique is shaded by the
-number of rules covering it, and gaps are hatched. Add planned objectives and unaddressed threats, filter
-by platform, tenant or status, and select a technique to list and open its rules, search for it, or start
-a new objective. The grid scrolls both ways under sticky tactic headers, and the arrow keys move through it;
-hover a cell for its rule count and top rules. Rules open beside the matrix. **Export Navigator layer**
-writes the ATT&CK Navigator file. The matrix needs an opentide with `info catalog`.
+**opentide: Open ATT&CK Matrix** shows the whole of ATT&CK, one column a tactic and one line a technique, and
+starts with the answer: "13 of 230 techniques covered by 8 rules". A technique is shaded by the number of rules
+covering it; one with no rule stays plain. Add planned objectives and unaddressed threats, and filter by
+platform, tenant or status. The view menu hides tactics or techniques with nothing in them and shows the ids.
+
+Select a technique to list and open its rules, search for it, or start a new objective; <kbd>Escape</kbd> closes
+the list. The arrow keys move through the grid; hover a cell for its rule count and top rules. Rules open beside
+the matrix. **Export Navigator layer** writes the ATT&CK Navigator file. The matrix needs an opentide with
+`info catalog`.
 
 ### Run queries on your tenants
 
@@ -318,12 +341,20 @@ Credentials you set are kept in VS Code's secret storage.
 ### Preview a deploy
 
 **opentide: Preview Deploy** (editor title, explorer, palette, the Catalogue and the graph) runs `opentide
-deploy --dry-run` for the current rule, the selected rules or the changed rules. It shows what each
-platform and tenant would get, beside the rule: the counts as cards, a section per platform with its
-tenants' changes, the rules that would fail to compile (also in Problems), skipped rules and missing
-tenants (with **Open configuration**). Switch between Changed, All and Only this rule. Each API request
-opens beside as a read-only JSON document. Previewing another rule reuses the panel unless it is locked.
-The editor never deploys: copy the deploy command or a ready-made CI step instead.
+deploy --dry-run` for the current rule, the selected rules or the changed rules. The **opentide Deploy Plan**
+panel lists what each platform and tenant would get:
+
+- each rule it would create, update, disable or delete. Click one to see the request, as a diff when opentide knows what is
+  deployed;
+- the rules that would fail to compile (also in Problems);
+- the rules that are **not sent**, each with the reason: its status is deployed by another strategy, or no tenant
+  takes it;
+- platforms with no tenant yet, with **Open Platform Configuration**.
+
+When no rule changed, it offers **Plan All Rules**. The filter shows one platform or tenant, and **Deploy Plan
+Options…** in the **…** menu picks the rules, the strategies and the platform.
+
+The editor never deploys: copy the deploy command or a ready-made CI step from the **…** menu instead.
 
 ### Every command, in the palette, tasks and the terminal
 
@@ -363,18 +394,17 @@ The editor never deploys: copy the deploy command or a ready-made CI step instea
 
 ### Status
 
-The status bar shows the opentide version in use, a lightning icon while the warm backend (`opentide serve`)
-runs, and the workspace's problem counts; its tooltip names the runtime, the backend and the problems.
-Its menu runs the common actions, shows Problems, restarts the server, switches the runtime and shows the
-output. When the repository pins a different
-opentide, it says so and offers the pinned version.
+The status bar says `opentide` and stays quiet while everything works. It says more when there is something to
+do: the version when the repository pins another one, or that opentide is not running. Its tooltip names the
+runtime, the backend and the problems. Its menu runs the common actions, shows Problems, restarts the server,
+switches the runtime and shows the output.
 
 ### Web and virtual workspaces
 
 On vscode.dev, github.dev and in virtual workspaces (Remote Repositories), the extension runs the
 opentide engine (WASM), the language server built for WebAssembly, in the browser: nothing to install.
 You get the editor features: diagnostics, hover, completion, semantic tokens, quick fixes, go to
-definition, references and the outline. You also get the **Catalogue**, **Relations** and **Find
+definition, references and the outline. You also get the **Catalogue**, **Details** and **Find
 Detection** from the engine's index of the repository's `objects/` and paths.toml object folders. The
 status bar reads **opentide engine (WASM): editor features only**.
 
@@ -429,7 +459,7 @@ The bundled module has no network of its own, so a tenant command run as a task 
 The engine (tier 5) is what runs where nothing else does: Restricted Mode, the module turned off or
 unable to run. It gives the editor features: diagnostics, hover, completion, semantic
 tokens, quick fixes, go to definition, references, the outline, and, from its index of the workspace,
-the Catalogue, Relations, the graph and Find Detection. The status bar then reads **opentide engine
+the Catalogue, Details, the graph and Find Detection. The status bar then reads **opentide engine
 (WASM): editor features only**. Everything that runs opentide (validate and lint, new objects, deploy
 previews, queries, setup, tasks, the terminal, MCP, ATT&CK coverage and the configuration TOML checks)
 says so in one line, with **Install opentide** and **Switch Runtime…**. It runs in a worker thread, so

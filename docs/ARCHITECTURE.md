@@ -64,7 +64,7 @@ the workspace to activation.
   (`dist/web/engine-worker.js`, with vscode-languageclient/browser; in a desktop virtual workspace a
   worker thread and the node client, from `src/extension.ts`), feeds it each opentide folder's object
   files through `vscode.workspace.fs` (any scheme: `vscode-vfs:`, `vscode-test-web:`), and registers its
-  own Catalogue and Relations views and Find Detection on the same ids, from `opentide/catalog`
+  own Catalogue and Details views and Find Detection on the same ids, from `opentide/catalog`
   (`src/web/catalogueModel.ts`). The status items read "opentide engine (WASM): editor features only";
   every other contributed command answers with an explanation instead of "command not found", with
   "Open in VS Code Desktop" where the window has Continue Working On (`src/web/mode.ts` `WEB_COMMANDS`
@@ -377,9 +377,18 @@ folder, else the only one, else a quick pick), `isObjectFile(uri)`.
 
 ### `ctx.status`
 
-`setCounts(source, { errors, warnings })` (the status bar shows the sum over sources; pass
+`setCounts(source, { errors, warnings })` (the status item's tooltip shows the sum over sources; pass
 `undefined` to clear) and `addMenuItem({ label, command, args?, order? })` for the status item's menu
-(core items: Show output 100, Restart server 110, Switch runtime 120).
+(new objects 0, checks 10 to 11, search and views 30 to 41, the deploy plan 61, Run a command 90, health and
+recent commands 100 to 101; core items: Show output 110, Restart server 111, Switch runtime 120).
+
+### `ctx.highlight`
+
+Colours a query or a piece of YAML outside an editor, from the TextMate grammars the extension ships
+(`src/core/highlight/`, vscode-free). `tokens(code, language)` gives tokens by kind; `frame.ts` cuts the
+lines a range is about and says which language they are in; `markdown.ts` and `html.ts` render them for a
+`MarkdownString`, for the Markdown preview and, with `codeTokens`, for a panel (`webview/kit/code.ts`). Use it
+wherever a message shows code. A diagnostic's own message is plain text in VS Code, so nothing colours that.
 
 ### `ctx.positions`
 

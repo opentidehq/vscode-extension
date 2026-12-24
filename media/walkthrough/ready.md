@@ -7,7 +7,7 @@ Open a threat, an objective or a rule. The extension:
 - completes fields, values and query syntax;
 - lists every object in the **opentide** sidebar, with what the open one is linked to.
 
-The shield in the status bar shows that opentide is running. It turns yellow or red when something needs you.
+The shield in the status bar shows that opentide is running. Click it for the common actions.
 
 ## Your own opentide
 
