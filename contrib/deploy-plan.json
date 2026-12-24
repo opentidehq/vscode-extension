@@ -111,23 +111,23 @@
         },
         {
           "command": "opentide.deployPlan.refresh",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.cancel",
-          "when": "opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.planAll",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.filter",
-          "when": "opentide.deployPlan.hasPlan"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.options",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.openChange",
@@ -147,15 +147,15 @@
         },
         {
           "command": "opentide.deployPlan.copyDryRun",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyDeploy",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyCiStep",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         }
       ],
       "view/title": [

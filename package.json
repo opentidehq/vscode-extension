@@ -1514,23 +1514,23 @@
         },
         {
           "command": "opentide.deployPlan.refresh",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.cancel",
-          "when": "opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.planAll",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.filter",
-          "when": "opentide.deployPlan.hasPlan"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.options",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.openChange",
@@ -1550,15 +1550,15 @@
         },
         {
           "command": "opentide.deployPlan.copyDryRun",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyDeploy",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyCiStep",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.diagnostics.validateWorkspace",
@@ -1594,7 +1594,7 @@
         },
         {
           "command": "opentide.graph.showInGraph",
-          "when": "isWorkspaceTrusted && opentide.hasWorkspace && (opentide.hasInfoCatalog || opentide.editorOnly) && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/"
+          "when": "false"
         },
         {
           "command": "opentide.matrix.open",
@@ -1754,19 +1754,19 @@
         },
         {
           "command": "opentide.search.saveSearch",
-          "when": "opentide.search.hasQuery && !virtualWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.search.validate",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
         },
         {
           "command": "opentide.search.showInGraph",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog"
+          "when": "false"
         },
         {
           "command": "opentide.search.previewDeploy",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
         },
         {
           "command": "opentide.search.closePanel",
@@ -1874,11 +1874,11 @@
         },
         {
           "command": "opentide.sidebar.refreshCatalogue",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshPlatforms",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshHealth",
@@ -1890,7 +1890,7 @@
         },
         {
           "command": "opentide.sidebar.copyReport",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.groupBy",
@@ -1902,7 +1902,7 @@
         },
         {
           "command": "opentide.sidebar.clearFilter",
-          "when": "opentide.sidebar.filtered"
+          "when": "false"
         },
         {
           "command": "opentide.relations.show",
@@ -1918,11 +1918,11 @@
         },
         {
           "command": "opentide.relations.pin",
-          "when": "opentide.relations.hasTarget && !opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.unpin",
-          "when": "opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.retry",
@@ -1930,14 +1930,18 @@
         },
         {
           "command": "opentide.relations.back",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
         },
         {
           "command": "opentide.relations.forward",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
         },
         {
           "command": "opentide.relations.explain",
+          "when": "false"
+        },
+        {
+          "command": "opentide.sidebar.clearActivity",
           "when": "false"
         }
       ],
@@ -3245,12 +3249,12 @@
       {
         "id": "opentide.gettingStarted",
         "title": "Get started with opentide",
-        "description": "From an empty folder to a validated detection, its ATT&CK coverage and a deploy preview.",
+        "description": "From an empty folder to a checked detection, what it covers in ATT&CK, and a preview of its deploy.",
         "steps": [
           {
             "id": "ready",
             "title": "opentide is ready",
-            "description": "The extension bundles opentide, so it works without installing Python, the graph and the ATT&CK matrix included. The status bar shows which opentide runs.\n[Show the Runtime](command:opentide.statusMenu)\n[Use My Environment's opentide…](command:opentide.switchRuntime)",
+            "description": "There is nothing to install: the extension carries opentide itself, and checks your files as CI does.\n[Check the Runtime](command:opentide.statusMenu)",
             "media": {
               "markdown": "media/walkthrough/ready.md"
             },
@@ -3262,7 +3266,7 @@
           {
             "id": "setup",
             "title": "Set up a detection repository",
-            "description": "A wizard over `opentide setup`: platforms, CI, agents and hooks. Review lists every file before anything is written.\n[Set Up Repository…](command:opentide.setup.open)",
+            "description": "Pick your platforms, CI, agents and hooks. You see every file before anything is written.\n[Set Up Repository…](command:opentide.setup.open)",
             "media": {
               "svg": "media/walkthrough/setup.svg",
               "altText": "The setup wizard's Review step, listing the files opentide setup will create or merge."
@@ -3275,7 +3279,7 @@
           {
             "id": "create",
             "title": "Create your first detection",
-            "description": "Start a rule from a template, then step through its placeholders with Next Placeholder (Ctrl+Alt+.; Ctrl+Alt+, goes back).\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
+            "description": "A rule starts from a template with its placeholders marked. Go to the next one with Ctrl+Alt+. and back with Ctrl+Alt+, (comma).\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
             "media": {
               "markdown": "media/walkthrough/create.md"
             },
@@ -3289,7 +3293,7 @@
           {
             "id": "validate",
             "title": "Validate it",
-            "description": "Problems fill as you type; Validate checks the whole repository as CI does.\n[Validate Workspace](command:opentide.setup.step?%5B%22validate%22%5D)",
+            "description": "Problems show as you type. Validate Workspace checks every file, as CI does.\n[Validate Workspace](command:opentide.setup.step?%5B%22validate%22%5D)",
             "media": {
               "markdown": "media/walkthrough/validate.md"
             },
@@ -3301,7 +3305,7 @@
           {
             "id": "fit",
             "title": "See how it fits",
-            "description": "The graph shows what the rule implements; the ATT&CK matrix shows what the repository covers.\n[Show the Graph](command:opentide.setup.step?%5B%22graph%22%5D)\n[Open the ATT&CK Matrix](command:opentide.setup.step?%5B%22matrix%22%5D)",
+            "description": "The graph shows the objective a rule implements and the threats behind it. The ATT&CK matrix shows what your rules cover, and what they don't.\n[Show the Graph](command:opentide.setup.step?%5B%22graph%22%5D)\n[Open the ATT&CK Matrix](command:opentide.setup.step?%5B%22matrix%22%5D)",
             "media": {
               "svg": "media/walkthrough/fit.svg",
               "altText": "A threat, its objective and two rules, and the ATT&CK technique they cover."
@@ -3317,7 +3321,7 @@
           {
             "id": "fitNeedsCatalog",
             "title": "See how it fits",
-            "description": "The graph and the ATT&CK matrix show what each rule implements and what the repository covers. They need an opentide with `info catalog`, newer than the one running now: use a newer opentide in the repository's environment, or set opentide.path.\n[Use My Environment's opentide…](command:opentide.switchRuntime)",
+            "description": "The graph and the ATT&CK matrix show how each rule fits and what your rules cover. The opentide running now is too old for them: switch to the bundled one, or update yours.\n[Switch Runtime…](command:opentide.switchRuntime)",
             "when": "!opentide.hasInfoCatalog",
             "media": {
               "svg": "media/walkthrough/fit.svg",
@@ -3331,7 +3335,7 @@
           {
             "id": "deploy",
             "title": "Preview a deploy",
-            "description": "A dry run: what each rule would send to each tenant, sending nothing.\n[Preview a Deploy](command:opentide.setup.step?%5B%22deploy%22%5D)",
+            "description": "See what each rule would send to each tenant. It is a dry run: nothing is sent.\n[Preview a Deploy](command:opentide.setup.step?%5B%22deploy%22%5D)",
             "media": {
               "markdown": "media/walkthrough/deploy.md"
             },
@@ -3342,7 +3346,7 @@
           {
             "id": "agent",
             "title": "Bring your agent",
-            "description": "MCP is on for VS Code agents: the extension provides opentide's MCP server. For Cursor, Claude Code and other hosts, and to install the opentidehq/skills Agent Plugin (recommended), use Bring Your Agent…\n[Bring Your Agent…](command:opentide.setup.agents)",
+            "description": "Agents in VS Code already have opentide's MCP server from the extension. Bring Your Agent… sets up Cursor, Claude Code and others, and installs the opentide skills.\n[Bring Your Agent…](command:opentide.setup.agents)",
             "when": "!opentide.agents.forkMcp",
             "media": {
               "markdown": "media/walkthrough/agent.md"
@@ -3354,7 +3358,7 @@
           {
             "id": "agentFork",
             "title": "Bring your agent",
-            "description": "Add opentide's MCP server to this editor's MCP settings (Kiro, Devin Desktop or Windsurf; Cursor and VS Code get it from the extension), and install the opentidehq/skills Agent Plugin (recommended) with Bring Your Agent…\n[Add opentide to This Editor's MCP Settings](command:opentide.setup.step?%5B%22editorMcp%22%5D)\n[Bring Your Agent…](command:opentide.setup.agents)",
+            "description": "Add opentide's MCP server to this editor's settings, then install the opentide skills with Bring Your Agent…\n[Add opentide to This Editor's MCP Settings](command:opentide.setup.step?%5B%22editorMcp%22%5D)\n[Bring Your Agent…](command:opentide.setup.agents)",
             "when": "opentide.agents.forkMcp",
             "media": {
               "markdown": "media/walkthrough/agent.md"

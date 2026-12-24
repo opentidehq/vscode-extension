@@ -1,17 +1,16 @@
 # opentide is ready
 
-The extension runs the opentide you install: `pip install opentide` (or `uv tool install opentide`) in the repository's environment, so the editor checks what CI checks. Until one answers, the opentide engine (WASM) gives the editor features: diagnostics, hover, completion and the Catalogue.
+Open a threat, an objective or a rule. The extension:
 
-The status bar item says which opentide runs and where it comes from. Click it for the runtime menu.
+- shows its problems as you type, in the YAML and in the queries inside it;
+- explains fields, tables and techniques when you hover them;
+- completes fields, values and query syntax;
+- lists every object in the **opentide** sidebar, with what the open one is linked to.
 
-| When the repository… | The extension uses |
-|----------------------|--------------------|
-| sets `opentide.path` | that executable |
-| pins a version, with `opentide.uv.usePin` | `uv tool run --from opentide==<pin>` |
-| has opentide in its environment (`opentide.interpreter`, the Python extension's interpreter, `.venv`) | its `opentide` command, else `python -m opentide` |
-| has opentide on `PATH`, or a `python` on `PATH` with opentide installed | `opentide`, else `python -m opentide` |
-| has none of these | the opentide engine (WASM), for editor features only |
+The shield in the status bar shows that opentide is running. It turns yellow or red when something needs you.
 
-`python -m opentide` covers a machine where the `opentide` command cannot run: a `pip install --user` whose scripts folder is not on `PATH`, or a policy that blocks the `opentide` launcher but allows Python. New terminals then get an `opentide` command that runs it (`opentide.terminal.addToPath`).
+## Your own opentide
 
-In Restricted Mode only the opentide engine (WASM) runs.
+You need one only for a version of your own, for example the one your repository pins. Install it with `pip install opentide` or `uv tool install opentide`, then run **opentide: Switch Runtime…**.
+
+In Restricted Mode, no opentide command runs until you trust the folder. The editor features work.

@@ -448,11 +448,11 @@
         },
         {
           "command": "opentide.sidebar.refreshCatalogue",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshPlatforms",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshHealth",
@@ -464,7 +464,7 @@
         },
         {
           "command": "opentide.sidebar.copyReport",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.groupBy",
@@ -476,7 +476,7 @@
         },
         {
           "command": "opentide.sidebar.clearFilter",
-          "when": "opentide.sidebar.filtered"
+          "when": "false"
         },
         {
           "command": "opentide.relations.show",
@@ -492,11 +492,11 @@
         },
         {
           "command": "opentide.relations.pin",
-          "when": "opentide.relations.hasTarget && !opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.unpin",
-          "when": "opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.retry",
@@ -504,14 +504,18 @@
         },
         {
           "command": "opentide.relations.back",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
         },
         {
           "command": "opentide.relations.forward",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
         },
         {
           "command": "opentide.relations.explain",
+          "when": "false"
+        },
+        {
+          "command": "opentide.sidebar.clearActivity",
           "when": "false"
         }
       ],

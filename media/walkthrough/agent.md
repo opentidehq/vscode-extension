@@ -1,7 +1,7 @@
 # Bring your agent
 
-**VS Code:** the extension provides opentide's MCP server to every agent in VS Code, with the runtime it resolved. There is no `.vscode/mcp.json` to write.
+**In VS Code**, agents have opentide's MCP server from the extension. There is no `.vscode/mcp.json` to write.
 
-**Cursor, Claude Code and other hosts:** **Bring Your Agent…** opens the setup wizard on its Agents step, which runs `opentide setup mcp` for them, and installs agent skills with `opentide setup skills`.
+**In Cursor, Claude Code and others**, use **Bring Your Agent…**. It writes their MCP settings with `opentide setup mcp`, after showing you the files.
 
-**Skills:** the opentidehq/skills Agent Plugin teaches an agent how to write and check detections the opentide way.
+**Skills** teach an agent to write and check detections the opentide way. The same page installs them.
