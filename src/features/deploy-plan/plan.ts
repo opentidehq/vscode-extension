@@ -49,6 +49,14 @@ export interface SkippedRow {
   readonly strategy: string;
 }
 
+/** A rule the strategies take that no tenant does. */
+export interface UnroutedRow {
+  readonly uuid: string;
+  readonly platform: string;
+  /** "no sentinel tenant takes its status DEVELOPMENT (PREVIEW strategy)". */
+  readonly reason: string;
+}
+
 export interface DiagnosticRow {
   readonly code: string;
   readonly severity: "error" | "warning";
@@ -65,6 +73,8 @@ export interface PlanView {
   readonly ok: boolean;
   readonly status: string;
   readonly message: string;
+  /** The changed rules were asked for, and there are none. */
+  readonly unchanged: boolean;
   readonly exitCode: number;
   readonly strategies: readonly string[];
   readonly scope: string | null;
@@ -74,6 +84,7 @@ export interface PlanView {
   readonly counts: Readonly<Record<Action, number>>;
   readonly platforms: readonly PlatformPlan[];
   readonly skipped: readonly SkippedRow[];
+  readonly unrouted: readonly UnroutedRow[];
   readonly diagnostics: readonly DiagnosticRow[];
   /** `--uuid`/`--file` values that matched no rule (exit 1). */
   readonly unmatched: readonly string[];
@@ -162,6 +173,7 @@ export function planView(document: unknown): PlanView {
     ok: d.ok === true,
     status: str(d.status) ?? "",
     message: str(d.message) ?? "",
+    unchanged: /^No rule file changed\b/.test(str(d.message) ?? ""),
     exitCode: typeof d.exit_code === "number" ? d.exit_code : 0,
     strategies: strings(d.strategies),
     scope: str(d.scope),
@@ -176,6 +188,11 @@ export function planView(document: unknown): PlanView {
       platform: str(s.platform) ?? "",
       status: str(s.status) ?? "",
       strategy: str(s.strategy) ?? "",
+    })),
+    unrouted: (Array.isArray(d.unrouted) ? d.unrouted.filter(isRecord) : []).map((u) => ({
+      uuid: str(u.uuid) ?? "",
+      platform: str(u.platform) ?? "",
+      reason: (str(u.reason) ?? "").replace(/^not sent: /, ""),
     })),
     diagnostics: (Array.isArray(d.diagnostics) ? d.diagnostics.filter(isRecord) : []).map((x) => ({
       code: str(x.code) ?? "",

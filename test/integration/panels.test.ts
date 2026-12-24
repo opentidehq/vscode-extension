@@ -157,9 +157,9 @@ describe("panels open beside the object and reuse their panel (SPEC §10)", () =
     assert.equal(state.phase, "done");
     const changes = captured.changes.length;
     assert.equal(countRows(state.roots, "change"), changes, "one row per change in the plan");
-    assert.ok(state.roots.some((r) => r.kind === "platform" && r.label === first.platform));
+    assert.ok(state.roots.some((r) => r.kind === "platform" && r.id === `platform:${first.platform}`));
     assert.ok(state.changes > 0 && state.badge === state.changes, "the badge is the number of changes");
-    assert.match(state.message ?? "", /^Dry run · PREVIEW · /);
+    assert.match(state.message ?? "", /^Dry run, nothing was deployed: /);
     const withDiff = findRow(state.roots, (n) => n.kind === "change" && n.context.includes("deployed"));
     assert.ok(withDiff, "a change that can be diffed");
 

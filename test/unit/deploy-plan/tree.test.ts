@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { performance } from "node:perf_hooks";
 
+import { platformName } from "../../../src/core/platformNames";
 import { planView } from "../../../src/features/deploy-plan/plan";
 import {
   actionIcon,
@@ -40,7 +41,7 @@ describe("deploy plan tree", () => {
     const platforms = tree.roots.filter((n) => n.kind === "platform");
     assert.deepEqual(
       platforms.map((p) => p.label),
-      plan.platforms.map((p) => p.platform),
+      plan.platforms.map((p) => platformName(p.platform).short),
     );
     for (const platform of platforms) {
       const tenants = platform.children.filter((c) => c.kind === "tenant");
@@ -93,7 +94,7 @@ describe("deploy plan tree", () => {
     const tree = planTree(plan);
     assert.deepEqual(
       tree.roots.map((r) => r.label),
-      ["splunk", "sentinel"],
+      ["Splunk", "Sentinel"],
     );
     const tenants = tree.roots[0]?.children ?? [];
     assert.deepEqual(
@@ -159,14 +160,14 @@ describe("deploy plan tree", () => {
       unmatched: ["nope.yaml"],
     });
     const tree = planTree(plan);
-    const sentinel = tree.roots.find((r) => r.label === "sentinel");
+    const sentinel = tree.roots.find((r) => r.label === "Sentinel");
     assert.equal(sentinel?.children[0]?.kind, "missing");
     assert.match(sentinel?.children[0]?.description ?? "", /no \[\[tenants\]\]/);
     assert.deepEqual(
       tree.roots.map((r) => r.kind),
-      ["platform", "platform", "skippedGroup", "unmatchedGroup"],
+      ["platform", "platform", "notSentGroup", "unmatchedGroup"],
     );
-    assert.equal(tree.roots[2]?.children[0]?.description, "sentinel · INERT");
+    assert.equal(tree.roots[2]?.children[0]?.description, "Sentinel · DESIGN is never deployed");
     assert.equal(tree.roots[3]?.children[0]?.label, "nope.yaml");
   });
 
@@ -180,9 +181,9 @@ describe("deploy plan tree", () => {
       skipped: [{ rule: "R", uuid: "u-r", platform: "sentinel", status: "DESIGN", strategy: "INERT" }],
     });
     const labels = (nodes: readonly TreeNode[]) => nodes.map((n) => n.label);
-    assert.deepEqual(labels(planTree(plan, { platform: "sentinel" }).roots), ["sentinel", "Skipped"]);
+    assert.deepEqual(labels(planTree(plan, { platform: "sentinel" }).roots), ["Sentinel", "Not sent"]);
     const splunk = planTree(plan, { platform: "splunk" }).roots;
-    assert.deepEqual(labels(splunk), ["splunk"], "no skipped rule on this platform");
+    assert.deepEqual(labels(splunk), ["Splunk"], "no skipped rule on this platform");
     assert.deepEqual(labels(splunk[0]?.children ?? []), ["dev", "prod"]);
     const prod = planTree(plan, { platform: "splunk", tenant: "prod" }).roots[0];
     assert.deepEqual(labels(prod?.children ?? []), ["prod"]);
@@ -194,20 +195,53 @@ describe("deploy plan tree", () => {
     );
   });
 
-  it("says in one line what the run was and what it found", () => {
+  it("lists the rules no tenant takes, with the reason, named from the catalogue", () => {
+    const plan = planView({
+      ...document([change("splunk", "prod", "a", "upsert")]),
+      unrouted: [
+        {
+          platform: "sentinel",
+          uuid: "u-r",
+          reason: "not sent: no sentinel tenant takes its status DEVELOPMENT (PREVIEW strategy)",
+        },
+      ],
+      skipped: [{ rule: "S", uuid: "u-s", platform: "splunk", status: "PRODUCTION", strategy: "RELEASE" }],
+    });
+    const tree = planTree(plan, {}, (uuid) => (uuid === "u-r" ? "The rule" : undefined));
+    const group = tree.roots.find((r) => r.kind === "notSentGroup");
+    assert.equal(group?.description, "2");
+    assert.deepEqual(
+      group?.children.map((c) => [c.label, c.description]),
+      [
+        ["The rule", "Sentinel · no sentinel tenant takes its status DEVELOPMENT (PREVIEW strategy)"],
+        ["S", "Splunk · PRODUCTION is deployed by RELEASE"],
+      ],
+    );
+    assert.match(group?.children[0]?.context ?? "", /rule/, "its rule can be opened");
+    assert.equal(group?.expanded, false);
+    assert.equal(planTree(plan).roots.find((r) => r.kind === "notSentGroup")?.children[0]?.label, "u-r");
+    const alone = planTree(planView({ ...document([]), unrouted: [{ platform: "sentinel", uuid: "u-r" }] }));
+    assert.equal(alone.roots[0]?.expanded, true, "open when it is all there is");
+  });
+
+  it("says in one line what the run found, in words", () => {
     const plan = planView(REAL);
-    assert.match(planMessage(plan, ["PREVIEW"]), /^Dry run · PREVIEW · /);
-    assert.match(planMessage(plan, ["PREVIEW"]), /3 create or update/);
-    assert.match(planMessage(plan, ["PREVIEW", "RELEASE"]), /PREVIEW \+ RELEASE/);
-    assert.match(planMessage(plan, ["PREVIEW"]), /1 skipped/);
-    assert.match(planMessage(plan, ["PREVIEW"], { platform: "splunk" }), /filtered: splunk$/);
-    const empty = planMessage(planView(document([])), []);
-    assert.equal(empty, "Dry run · PREVIEW · no changes");
+    assert.equal(planMessage(plan), "Dry run, nothing was deployed: 3 to create or update, 1 not sent.");
+    assert.match(
+      planMessage(plan, { platform: "splunk", tenant: "prod" }),
+      /\. Showing only Splunk \/ prod\.$/,
+    );
+    assert.equal(planMessage(planView(document([]))), "Dry run, nothing was deployed: no changes.");
     const failing = planMessage(
       planView(document([change("splunk", "prod", "a", "create", { fails: true })], { unmatched: ["x"] })),
-      ["PREVIEW"],
     );
-    assert.match(failing, /1 failed to compile · 1 not matched/);
+    assert.match(failing, /1 did not compile, 1 not found\.$/);
+  });
+
+  it("knows a plan that is empty because no rule changed", () => {
+    const message = "No rule file changed in this run's commits; pass --all to deploy every rule file";
+    assert.equal(planView({ ...document([]), message }).unchanged, true);
+    assert.equal(planView(document([])).unchanged, false);
   });
 
   it("builds a plan of 5,000 changes within 50 ms", () => {

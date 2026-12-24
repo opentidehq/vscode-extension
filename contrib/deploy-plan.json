@@ -21,6 +21,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "opentide.deployPlan.planAll",
+        "title": "Plan All Rules",
+        "category": "opentide"
+      },
+      {
         "command": "opentide.deployPlan.cancel",
         "title": "Cancel the Dry Run",
         "category": "opentide",
@@ -113,6 +118,10 @@
           "when": "opentide.deployPlan.running"
         },
         {
+          "command": "opentide.deployPlan.planAll",
+          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+        },
+        {
           "command": "opentide.deployPlan.filter",
           "when": "opentide.deployPlan.hasPlan"
         },
@@ -166,6 +175,11 @@
           "when": "view == opentide.deployPlan.view && opentide.deployPlan.hasPlan"
         },
         {
+          "command": "opentide.deployPlan.planAll",
+          "group": "1_options@2",
+          "when": "view == opentide.deployPlan.view && !opentide.deployPlan.running"
+        },
+        {
           "command": "opentide.deployPlan.options",
           "group": "1_options@1",
           "when": "view == opentide.deployPlan.view"
@@ -205,7 +219,7 @@
         {
           "command": "opentide.deployPlan.openRule",
           "group": "1_open@2",
-          "when": "view == opentide.deployPlan.view && viewItem =~ /change/"
+          "when": "view == opentide.deployPlan.view && viewItem =~ /change|notSent rule/"
         },
         {
           "command": "opentide.deployPlan.copyRequest",
@@ -237,6 +251,18 @@
           "when": "resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && opentide.trusted && opentide.hasCli"
         }
       ]
-    }
+    },
+    "viewsWelcome": [
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == unchanged",
+        "contents": "No rule file changed, so there is nothing to deploy.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      },
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == nothing",
+        "contents": "The dry run found nothing to deploy with these options.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      }
+    ]
   }
 }

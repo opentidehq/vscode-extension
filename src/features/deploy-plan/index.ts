@@ -122,6 +122,7 @@ export default defineFeature({
         open(undefined, undefined, true),
       ),
       vscode.commands.registerCommand("opentide.deployPlan.refresh", () => view.rerun()),
+      vscode.commands.registerCommand("opentide.deployPlan.planAll", () => view.planAll()),
       vscode.commands.registerCommand("opentide.deployPlan.cancel", () => view.cancel()),
       vscode.commands.registerCommand("opentide.deployPlan.filter", () => view.chooseFilter()),
       vscode.commands.registerCommand("opentide.deployPlan.options", () => view.chooseOptions()),
@@ -285,6 +286,8 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     item.contextValue = node.context;
     if (node.kind === "change" && node.payloadKey)
       item.command = { command: "opentide.deployPlan.openChange", title: "Open", arguments: [node] };
+    else if (node.kind === "notSent")
+      item.command = { command: "opentide.deployPlan.openRule", title: "Open Rule", arguments: [node] };
     return item;
   }
 
@@ -297,7 +300,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
   }
 
   private refreshView(): void {
-    this.tree = this.plan ? planTree(this.plan, this.filter) : undefined;
+    this.tree = this.plan ? planTree(this.plan, this.filter, (uuid) => this.ruleName(uuid)) : undefined;
     const changes = this.tree?.changes ?? 0;
     this.treeView.badge =
       this.plan && changes > 0
@@ -312,7 +315,8 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     if (this.phase === "running") return `Planning…${this.progress ? ` ${this.progress}` : ""}`;
     if (this.phase === "failed") return `The preview failed: ${this.failure ?? "unknown error"}`;
     const lines: string[] = [];
-    if (this.plan) lines.push(planMessage(this.plan, this.request.strategies, this.filter));
+    // VS Code shows no welcome beside a message: an empty plan leaves the words to the welcome.
+    if (this.plan && this.empty() === "") lines.push(planMessage(this.plan, this.filter));
     if (this.phase === "cancelled")
       lines.unshift(
         this.plan
@@ -323,16 +327,37 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     return lines.length > 0 ? lines.join(" ") : undefined;
   }
 
+  /** Why the plan has no rows: the welcome says it and offers what to plan instead. "" when it has some. */
+  private empty(): "" | "unchanged" | "nothing" {
+    if (!this.plan || this.phase !== "done" || (this.tree?.roots.length ?? 0) > 0) return "";
+    return this.plan.unchanged ? "unchanged" : "nothing";
+  }
+
+  private ruleName(uuid: string): string | undefined {
+    const catalog = this.rules ? this.ctx.catalog.get(this.rules.folder).catalog : undefined;
+    return catalog ? findByUuid(catalog.objects, uuid)?.name : undefined;
+  }
+
   private describeRules(): string {
     const rules = this.rules;
     if (!rules) return "";
     const what = this.selectionLabel() ?? (this.request.scope === "all" ? "all rules" : "changed rules");
-    return `${path.basename(rules.folder)} · ${what}`;
+    return [
+      ...(this.ctx.folders.all.length > 1 ? [path.basename(rules.folder)] : []),
+      what,
+      this.request.strategies.join(" + "),
+    ].join(" · ");
   }
 
-  private async setContext(running: boolean, hasPlan: boolean): Promise<void> {
+  private async setContext(running: boolean): Promise<void> {
     await vscode.commands.executeCommand("setContext", "opentide.deployPlan.running", running);
-    await vscode.commands.executeCommand("setContext", "opentide.deployPlan.hasPlan", hasPlan);
+    await vscode.commands.executeCommand("setContext", "opentide.deployPlan.hasPlan", this.plan !== null);
+    // The view's welcome offers what to plan instead.
+    await vscode.commands.executeCommand(
+      "setContext",
+      "opentide.deployPlan.empty",
+      running ? "" : this.empty(),
+    );
   }
 
   // --- running ---
@@ -369,10 +394,18 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
   /** Run the last request again (the toolbar's refresh, the context menu's "Run the dry run again"). */
   async rerun(): Promise<void> {
     if (!this.rules) {
-      void vscode.window.showInformationMessage("Preview a deploy first: opentide: Preview Deploy.");
+      void vscode.window.showInformationMessage(
+        "There is no deploy plan yet. Run “opentide: Preview Deploy” first.",
+      );
       return;
     }
     await this.run(this.request);
+  }
+
+  /** The same plan for every rule file. */
+  async planAll(): Promise<void> {
+    if (!this.rules) return;
+    await this.run({ ...this.request, scope: "all" });
   }
 
   cancel(): void {
@@ -455,7 +488,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     this.progress = null;
     this.failure = null;
     this.refreshView();
-    await this.setContext(true, this.plan !== null);
+    await this.setContext(true);
     const startedAt = Date.now();
     try {
       const result = await this.planner.plan(rules.folder, options, {
@@ -493,7 +526,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
       cts.dispose();
     }
     this.refreshView();
-    await this.setContext(false, this.plan !== null);
+    await this.setContext(false);
   }
 
   /** Take a plan document as the plan shown (a finished run, or a test's). */
@@ -522,7 +555,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     await vscode.commands.executeCommand("setContext", "opentide.deployPlan.active", true);
     this.apply(document, planView(document));
     this.refreshView();
-    await this.setContext(false, true);
+    await this.setContext(false);
     return this.snapshot();
   }
 
@@ -579,10 +612,11 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     type Item = vscode.QuickPickItem & { filter: PlanFilter };
     const items: Item[] = [{ label: "$(clear-all) All platforms and tenants", filter: {} }];
     for (const platform of choices.platforms) {
-      items.push({ label: platform, description: "platform", filter: { platform } });
+      const { short } = platformName(platform);
+      items.push({ label: short, description: "platform", filter: { platform } });
       for (const t of choices.tenants.filter((c) => c.platform === platform))
         items.push({
-          label: `${platform} / ${t.tenant ?? "no tenant"}`,
+          label: `${short} / ${t.tenant ?? "no tenant"}`,
           description: "tenant",
           filter: { platform, tenant: t.tenant },
         });
@@ -599,7 +633,9 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
   /** The strategies, which rules and which platform of the next run, one picker each. */
   async chooseOptions(): Promise<void> {
     if (!this.rules) {
-      void vscode.window.showInformationMessage("Preview a deploy first: opentide: Preview Deploy.");
+      void vscode.window.showInformationMessage(
+        "There is no deploy plan yet. Run “opentide: Preview Deploy” first.",
+      );
       return;
     }
     await this.ctx.capabilities.ready();
@@ -723,7 +759,9 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
 
   async copy(what: "dryRun" | "deploy" | "ci"): Promise<void> {
     if (!this.rules) {
-      void vscode.window.showInformationMessage("Preview a deploy first: opentide: Preview Deploy.");
+      void vscode.window.showInformationMessage(
+        "There is no deploy plan yet. Run “opentide: Preview Deploy” first.",
+      );
       return;
     }
     const { options } = this.options(this.request);
