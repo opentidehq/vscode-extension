@@ -385,6 +385,18 @@
             ],
             "markdownDescription": "Whether VS Code asks the language server for the diagnostics of the workspace's closed files (`workspace/diagnostic`). It does so again 2 seconds after each answer, and an opentide older than 1.0.0rc3 re-analyses every closed file each time, on the thread that answers completions: stalls of seconds at a thousand objects. With `auto` those servers are not asked, **so the problems of closed files leave the Problems panel for them**; the files you have open keep theirs, and `opentide validate` (on save, on startup, from the palette) still reports the workspace."
           },
+          "opentide.diagnostics.notes": {
+            "type": "string",
+            "enum": ["openFiles", "allFiles"],
+            "default": "openFiles",
+            "scope": "window",
+            "order": 9,
+            "enumDescriptions": [
+              "The files you have open. Errors and warnings are listed for every file.",
+              "Every file of the workspace."
+            ],
+            "markdownDescription": "Which files' notes (information and hints: recommended metadata, query style) the Problems panel lists. They fail no check, and a repository can have hundreds."
+          },
           "opentide.trace.server": {
             "type": "string",
             "enum": ["off", "messages", "verbose"],

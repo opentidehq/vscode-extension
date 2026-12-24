@@ -17,6 +17,7 @@ import type { FeatureContext, Logger, StatusMenuItem, TrustService } from "./con
 import { CredentialStore } from "./credentials";
 import { hasOpentideContent } from "./dormant";
 import { loadEnvFile } from "./envfile";
+import { Highlighter } from "./highlight/highlighter";
 import { cliRange, codePointColumnToUtf16 } from "./positions";
 import { processEnv } from "./runtime/env";
 import { describeFallback, fallbackAttempts } from "./runtime/fallback";
@@ -24,7 +25,7 @@ import { usePinnedVersion } from "./runtime/pinned";
 import { which } from "./runtime/process";
 import { isBundled, shouldRecheck, VENV_GLOB, VENV_SETTLE_MS } from "./runtime/recheck";
 import { engineRuntime, uvExecutable } from "./runtime/resolve";
-import { cliCommand, describeRuntime, ENGINE_LABEL, isEditorOnly } from "./runtime/types";
+import { cliCommand, describeRuntime, ENGINE_LABEL, isEditorOnly, runtimeOrigin } from "./runtime/types";
 import { execStep, runSteps, venvSteps } from "./runtime/venv";
 import { LanguageClientManager } from "./services/languageClient";
 import { createLogger } from "./services/logger";
@@ -462,6 +463,9 @@ export function createCore(context: vscode.ExtensionContext): Core {
       },
     },
     webview: createWebviewHelpers(context.extensionUri, (message) => log.warn(message)),
+    highlight: new Highlighter((language) =>
+      fs.readFileSync(context.asAbsolutePath(`syntaxes/${language}.tmLanguage.json`), "utf8"),
+    ),
     onDidChangeFiles: fileEvents.onDidChange,
   };
 
@@ -537,14 +541,21 @@ export function createCore(context: vscode.ExtensionContext): Core {
   };
 }
 
+/** What the status menu offers in Restricted Mode, where only the language server runs. */
+const RESTRICTED_MENU: ReadonlySet<string> = new Set([
+  "opentide.search.open",
+  "opentide.showOutput",
+  "opentide.restartServer",
+]);
+
 function registerCoreCommands(ctx: FeatureContext, status: StatusManager, runtime: RuntimeManager): void {
   const { subscriptions, log } = ctx;
   subscriptions.push(
-    status.addMenuItem({ label: "$(output) Show output", command: "opentide.showOutput", order: 100 }),
+    status.addMenuItem({ label: "$(output) Show output", command: "opentide.showOutput", order: 110 }),
     status.addMenuItem({
       label: "$(debug-restart) Restart server",
       command: "opentide.restartServer",
-      order: 110,
+      order: 111,
     }),
     status.addMenuItem({ label: "$(gear) Switch runtime…", command: "opentide.switchRuntime", order: 120 }),
     vscode.commands.registerCommand("opentide.showOutput", () => log.show()),
@@ -557,7 +568,7 @@ function registerCoreCommands(ctx: FeatureContext, status: StatusManager, runtim
     vscode.commands.registerCommand("opentide.statusMenu", async () => {
       const items = status
         .menuItems()
-        .filter((item) => ctx.trust.isTrusted || item.order === 100 || item.order === 110);
+        .filter((item) => ctx.trust.isTrusted || RESTRICTED_MENU.has(item.command));
       const pin = runtime.pin;
       const install: StatusMenuItem[] = isEditorOnly(runtime.current)
         ? [{ label: "$(cloud-download) Install opentide…", command: "opentide.installOpentide", order: 115 }]
@@ -579,10 +590,10 @@ function registerCoreCommands(ctx: FeatureContext, status: StatusManager, runtim
           : [];
       const counts = status.problemCounts();
       const problems: StatusMenuItem = {
-        label: `$(${counts.errors ? "error" : counts.warnings ? "warning" : "pass"}) Show Problems`,
+        label: `$(${counts.errors ? "error" : counts.warnings ? "warning" : "pass"}) Show problems`,
         description: problemsText(counts),
         command: "workbench.actions.view.problems",
-        order: 99,
+        order: 20,
       };
       type Item = vscode.QuickPickItem & { item?: StatusMenuItem };
       const entries: Item[] = menuSections([problems, ...items, ...install, ...extra]).flatMap((section) => [
@@ -601,7 +612,9 @@ function registerCoreCommands(ctx: FeatureContext, status: StatusManager, runtim
             : current
               ? `opentide ${current.version}`
               : "opentide",
-        placeHolder: current ? `${describeRuntime(current)} · ${problemsText(counts)}` : "No runtime",
+        placeHolder: current
+          ? `${runtimeOrigin(current)[0]?.toUpperCase()}${runtimeOrigin(current).slice(1)}. What would you like to do?`
+          : "opentide is not running",
       });
       const chosen = picked?.item;
       if (chosen) await vscode.commands.executeCommand(chosen.command, ...(chosen.args ?? []));

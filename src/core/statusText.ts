@@ -1,6 +1,6 @@
 // The status bar text, as pure functions. vscode-free.
 import type { RepoPin } from "./runtime/pins";
-import { ENGINE_STATUS, type Runtime, WASI_STATUS } from "./runtime/types";
+import { ENGINE_STATUS, type Runtime, runtimeOrigin } from "./runtime/types";
 
 export interface ProblemCounts {
   readonly errors: number;
@@ -17,24 +17,25 @@ export interface StatusModel {
   readonly serve?: boolean;
 }
 
-/** `$(shield) 0.21.0 $(zap) ✗ 2 ! 5 · repo pins 0.20.1`; `$(zap)` while the warm backend runs. */
+/** The repository's pin, when the opentide that runs is another version. */
+export function pinMismatch(model: Pick<StatusModel, "pin" | "runtime">): RepoPin | undefined {
+  return model.pin && model.runtime?.kind === "opentide" && model.pin.version !== model.runtime.version
+    ? model.pin
+    : undefined;
+}
+
+/**
+ * `$(shield) opentide`, and more only when there is something to act on: `$(shield) opentide 0.21.0 · repo
+ * pins 0.20.1`. VS Code counts the problems itself, a few pixels away; the version is in the tooltip.
+ */
 export function statusText(model: StatusModel): string {
-  if (model.resolving && !model.runtime) return "$(loading~spin) opentide";
-  if (!model.runtime) return "$(shield) opentide: no runtime";
-  const parts = [
-    model.runtime.kind === "engine"
-      ? `$(shield) ${ENGINE_STATUS}`
-      : // The bundled module says so: the version alone does not tell whether an opentide of the user's is running.
-        `$(shield) ${model.runtime.version}${model.runtime.wasi ? ` ${WASI_STATUS}` : ""}`,
-  ];
-  if (model.serve) parts.push("$(zap)");
-  if (model.counts.errors > 0) parts.push(`✗ ${model.counts.errors}`);
-  if (model.counts.warnings > 0) parts.push(`! ${model.counts.warnings}`);
-  let text = parts.join(" ");
-  if (model.pin && model.runtime.kind === "opentide" && model.pin.version !== model.runtime.version) {
-    text += ` · repo pins ${model.pin.version}`;
-  }
-  return text;
+  if (!model.runtime)
+    return model.resolving ? "$(loading~spin) opentide" : "$(error) opentide is not running";
+  if (model.runtime.kind === "engine") return `$(shield) ${ENGINE_STATUS}`;
+  const pin = pinMismatch(model);
+  return pin
+    ? `$(shield) opentide ${model.runtime.version} · repo pins ${pin.version}`
+    : "$(shield) opentide";
 }
 
 export function sumCounts(sources: Iterable<ProblemCounts>): ProblemCounts {
@@ -59,23 +60,21 @@ export function problemsText(counts: ProblemCounts): string {
     .join(", ");
 }
 
-/** What a screen reader says for the item: "opentide 0.21.0, warm backend, 2 errors, 5 warnings". */
+/** What a screen reader says for the item: "opentide 0.21.0, bundled with the extension, 2 errors, 5 warnings". */
 export function statusLabel(model: StatusModel): string {
-  if (model.resolving && !model.runtime) return "opentide: starting";
-  if (!model.runtime) return "opentide: no runtime";
+  if (!model.runtime) return model.resolving ? "opentide: starting" : "opentide is not running";
   const parts = [
     model.runtime.kind === "engine"
       ? `${ENGINE_STATUS}, engine ${model.runtime.version}`
-      : `opentide ${model.runtime.version}${model.runtime.wasi ? `, ${WASI_STATUS}` : ""}`,
+      : `opentide ${model.runtime.version}, ${runtimeOrigin(model.runtime)}`,
   ];
-  if (model.serve) parts.push("warm backend");
   if (model.counts.errors || model.counts.warnings) parts.push(problemsText(model.counts));
-  if (model.pin && model.runtime.kind === "opentide" && model.pin.version !== model.runtime.version)
-    parts.push(`the repository pins ${model.pin.version}`);
+  const pin = pinMismatch(model);
+  if (pin) parts.push(`the repository pins ${pin.version}`);
   return parts.join(", ");
 }
 
-/** The backend line of the tooltip. */
+/** What answers commands, for the language status. */
 export function serveText(model: Pick<StatusModel, "serve" | "runtime" | "trusted">): string {
   if (!model.runtime) return "No backend: no runtime";
   if (!model.trusted || model.runtime.restricted)
@@ -87,18 +86,27 @@ export function serveText(model: Pick<StatusModel, "serve" | "runtime" | "truste
     : "Backend: one opentide process per command";
 }
 
-/** A status menu entry, by `order`: features below 100 ("Actions"), the core's at 100 and up ("opentide"). */
+/** A status menu entry; its `order` also picks its section. */
 export interface MenuEntryLike {
   readonly order?: number;
+  /** Whether the entry can do anything now; an entry without one always can. */
+  when?(): boolean;
 }
 
-/** The menu's items in two sections, each in order. */
+/** The menu's sections, by the order their entries start at. */
+const MENU_SECTIONS: readonly { readonly label: string; readonly from: number }[] = [
+  { label: "Write and check", from: 0 },
+  { label: "Explore", from: 30 },
+  { label: "Query and deploy", from: 60 },
+  { label: "opentide", from: 100 },
+];
+
+/** The menu's entries that can do something, in sections, each in order. */
 export function menuSections<T extends MenuEntryLike>(items: readonly T[]): { label: string; items: T[] }[] {
-  const sorted = [...items].sort((a, b) => (a.order ?? 50) - (b.order ?? 50));
-  const actions = sorted.filter((item) => (item.order ?? 50) < 100);
-  const core = sorted.filter((item) => (item.order ?? 50) >= 100);
-  return [
-    { label: "Actions", items: actions },
-    { label: "opentide", items: core },
-  ].filter((section) => section.items.length > 0);
+  const orderOf = (item: T): number => item.order ?? 0;
+  const sorted = items.filter((item) => item.when?.() ?? true).sort((a, b) => orderOf(a) - orderOf(b));
+  return MENU_SECTIONS.map(({ label, from }, i) => {
+    const to = MENU_SECTIONS[i + 1]?.from ?? Number.POSITIVE_INFINITY;
+    return { label, items: sorted.filter((item) => orderOf(item) >= from && orderOf(item) < to) };
+  }).filter((section) => section.items.length > 0);
 }

@@ -7,6 +7,7 @@ import type { Backend } from "./backend/backend";
 import type { Capabilities } from "./capabilities/capabilities";
 import type { CatalogStore } from "./catalog/store";
 import type { CredentialStore } from "./credentials";
+import type { Highlighter } from "./highlight/highlighter";
 import type { CatalogChanged } from "./lsp";
 import type { CliSpan } from "./positions";
 import type { RepoPin } from "./runtime/pins";
@@ -107,8 +108,13 @@ export interface StatusMenuItem {
   readonly description?: string;
   readonly command: string;
   readonly args?: readonly unknown[];
-  /** Lower first. Core items: Show output 100, Restart server 110, Switch runtime 120. */
+  /**
+   * Lower first; also the section (statusText.ts): 0 "Write and check", 30 "Explore", 60 "Query and deploy",
+   * 100 "opentide". Core items: Problems 20, Show output 110, Restart server 111, Switch runtime 120.
+   */
   readonly order?: number;
+  /** Whether the entry can do anything now; without one it is always offered. */
+  when?(): boolean;
 }
 
 export interface StatusService {
@@ -147,6 +153,8 @@ export interface FeatureContext {
   readonly status: StatusService;
   readonly positions: PositionHelpers;
   readonly webview: WebviewHelpers;
+  /** Queries and YAML in tokens, for a panel or a tooltip that quotes them (core/highlight/). */
+  readonly highlight: Highlighter;
   /** Object and configuration file changes (created, changed, deleted), debounced 300 ms. */
   readonly onDidChangeFiles: Event<FileChangeEvent>;
 }

@@ -112,9 +112,24 @@ export function cliCommand(runtime: Runtime, argv: readonly string[]): { command
   return { command: runtime.command, args: [...runtime.args, ...argv] };
 }
 
-/** What the status bar says beside the version when the bundled WASI module is the runtime. */
-export const WASI_STATUS = "bundled WASI";
+/** Where the opentide in use comes from, for people: the status bar's tooltip and menu. */
+export function runtimeOrigin(runtime: Runtime): string {
+  const origins: Record<RuntimeSource, string> = {
+    setting: "the one opentide.path names",
+    "interpreter-setting": "from the opentide.interpreter Python",
+    "python-environments": "from the selected Python environment",
+    "python-extension": "from the selected Python environment",
+    venv: "from the workspace's .venv",
+    path: "from PATH",
+    python: "from the Python on PATH",
+    uv: "the repository's pinned version, run by uv",
+    wasi: "bundled with the extension",
+    engine: "bundled with the extension",
+  };
+  return origins[runtime.source];
+}
 
+/** The runtime for the log and the language status, with its tier (SPEC §4). */
 export function describeRuntime(runtime: Runtime): string {
   const names: Record<RuntimeSource, string> = {
     setting: "opentide.path",

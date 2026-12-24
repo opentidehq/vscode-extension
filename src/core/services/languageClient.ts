@@ -34,7 +34,13 @@ import { disposeBounded, startBounded, stopBounded } from "../lsp/bounds";
 import { CrashSupervisor } from "../lsp/crashSupervisor";
 import { type LspModule, loadLsp } from "../lsp/load";
 import { connectionErrorAction, CRASH_WINDOW_MS } from "../lsp/restartPolicy";
-import { skipWorkspacePull, workspacePullSetting } from "../runtime/diagnostics";
+import {
+  type NotesSetting,
+  notesSetting,
+  skipWorkspacePull,
+  withoutNotes,
+  workspacePullSetting,
+} from "../runtime/diagnostics";
 import { processEnv } from "../runtime/env";
 import { type Fallback, type ServerStart, startWithFallback } from "../runtime/fallback";
 import { languageServerCommand, type Runtime } from "../runtime/types";
@@ -236,6 +242,7 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
    */
   private diagnosticsMiddleware(runtime: Runtime): LanguageClientOptions["middleware"] {
     let said = false;
+    let notesShown: NotesSetting | undefined;
     const recent = new RecentFileEvents();
     const firstPull = new FirstPullGuard();
     return {
@@ -266,7 +273,19 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
         const setting = workspacePullSetting(
           vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("workspacePull"),
         );
-        if (!skipWorkspacePull(setting, runtime.version)) return next(resultIds, token, reporter);
+        if (!skipWorkspacePull(setting, runtime.version)) {
+          const notes = notesSetting(
+            vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("notes"),
+          );
+          // Another setting than at the last pull: "unchanged" would keep what that one showed.
+          const known = notesShown === undefined || notesShown === notes ? resultIds : [];
+          notesShown = notes;
+          return next(
+            known,
+            token,
+            notes === "allFiles" ? reporter : (chunk) => reporter(chunk && withoutNotes(chunk)),
+          );
+        }
         if (!said) {
           said = true;
           this.log.info(

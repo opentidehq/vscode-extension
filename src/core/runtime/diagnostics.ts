@@ -28,3 +28,34 @@ export function skipWorkspacePull(setting: WorkspacePull, serverVersion: string 
   if (setting === "always") return false;
   return serverVersion !== undefined && workspacePullIsSlow(serverVersion);
 }
+
+/** `opentide.diagnostics.notes`: which files' notes (information and hints) the Problems panel lists. */
+export type NotesSetting = "openFiles" | "allFiles";
+
+export function notesSetting(value: unknown): NotesSetting {
+  return value === "allFiles" ? value : "openFiles";
+}
+
+/** `vscode.DiagnosticSeverity.Information` and `Hint`: advice, which fails no check. */
+export const isNote = (severity: number): boolean => severity >= 2;
+
+interface FileReport {
+  readonly kind: string;
+  readonly items?: readonly { readonly severity: number }[];
+}
+
+/**
+ * A chunk of `workspace/diagnostic`, which is about closed files, without their notes: a repository has
+ * hundreds, and the errors and warnings to fix are lost among them. The language client drops the reports of
+ * open files itself, so theirs may be cut here too.
+ */
+export function withoutNotes<T extends { readonly items: readonly FileReport[] }>(chunk: T): T {
+  return {
+    ...chunk,
+    items: chunk.items.map((report) =>
+      report.kind === "full" && report.items
+        ? { ...report, items: report.items.filter((item) => !isNote(item.severity)) }
+        : report,
+    ),
+  };
+}

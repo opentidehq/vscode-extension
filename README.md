@@ -452,6 +452,7 @@ workspace's opentide need a trusted folder.
 | `opentide.uv.usePin` | `false` | Run the repository's pinned opentide with `uv tool run`, before the workspace's environment |
 | `opentide.uv.path` | | The `uv` executable for `opentide.uv.usePin` (default: `uv` on `PATH`) |
 | `opentide.diagnostics.workspacePull` | `auto` | Whether VS Code asks the language server for the problems of closed files. `auto` skips it for an opentide older than 1.0.0rc3, whose server stalls completion re-analysing them: those problems then leave the Problems panel (open files keep theirs, `opentide validate` still reports the workspace) |
+| `opentide.diagnostics.notes` | `openFiles` | Which files' notes (information and hints) the Problems panel lists: those of the files you have open, or `allFiles`. Errors and warnings are listed for every file either way |
 | `opentide.wasi.enabled` | `true` | Allow the bundled opentide; off: your own opentide if one answers, else the engine's editor features only |
 | `opentide.wasi.host` | `auto` | What runs the bundled opentide: `auto` and `launcher` use VS Code's own Node (first problems on 1,000 rules in 4.5 s, against 10.6 s under WASM WASI Core, and nothing to install); `wasm-wasi` uses the WASM WASI Core extension when it is installed. Applies at the next **Restart Server** |
 | `opentide.agents.embeddedSkills` | `auto` | Whether the extension contributes the opentide skills to VS Code's agents: `auto` leaves them out when the `opentide` Agent Plugin is installed and on, `always`, or `never` (machine setting) |
