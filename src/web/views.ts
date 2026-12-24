@@ -1,4 +1,4 @@
-// The web extension's Catalogue and Relations views and Find Detection, from the engine's index
+// The web extension's Catalogue and Details views and Find Detection, from the engine's index
 // (src/web/catalogueModel.ts). The same view and command ids as the desktop's, so the activity bar and
 // the palette are the ones people know.
 import * as vscode from "vscode";
@@ -60,7 +60,7 @@ function nodeItem(node: WebNode): vscode.TreeItem {
   return item;
 }
 
-/** A Relations row: the object itself, a heading, or a related object. */
+/** A Details row: the object itself, a heading, or a related object. */
 type RelationRow =
   | { kind: "object"; object: ServerObject }
   | { kind: "heading"; label: string; rows: WebRelation[] }
@@ -70,9 +70,9 @@ class CatalogueProvider implements vscode.TreeDataProvider<WebNode> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
 
-  /** The Catalogue's Filter and Group By, as on the desktop (the web groups by chain or by type). */
+  /** The Catalogue's Filter and Group By, as on the desktop (the web groups by type or by chain). */
   filter: string | undefined;
-  groupBy: "chain" | "type" = "chain";
+  groupBy: "chain" | "type" = "type";
 
   constructor(private readonly session: EngineSession) {}
 
@@ -257,8 +257,8 @@ export function registerViews(session: EngineSession): vscode.Disposable {
           : (
               await vscode.window.showQuickPick(
                 [
+                  { label: "Rules, objectives and threats", value: "type" as const },
                   { label: "Threat chain", value: "chain" as const },
-                  { label: "Type", value: "type" as const },
                 ],
                 { title: "Group the Catalogue by" },
               )

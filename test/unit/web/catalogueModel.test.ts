@@ -127,9 +127,9 @@ describe("web Catalogue: Group By, Filter and the item menus", () => {
 
   it("groups by type", () => {
     assert.deepEqual(labels(index.byType()), [
-      ["Threats", ["Credential Dumping", "Lateral Movement"]],
-      ["Objectives", ["Detect LSASS access"]],
       ["Rules", ["Dangling rule", "LSASS dump via comsvcs", "Suspicious LSASS Access"]],
+      ["Objectives", ["Detect LSASS access"]],
+      ["Threats", ["Credential Dumping", "Lateral Movement"]],
     ]);
   });
 
