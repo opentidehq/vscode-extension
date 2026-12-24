@@ -44,6 +44,9 @@ Sigma and SentinelOne S1QL support, and opentide 1.5.1 inside the extension.
 - **An empty folder can be set up.** Create a Detection Repository Here and Set Up Repository said
   "This opentide has no `setup` command" in a folder with no opentide content, so a new repository
   could not be started from the extension.
+- **A saved rule with a problem no longer keeps VS Code busy.** When the language server had already
+  reported everything `opentide validate` found in an open file, the extension wrote the same empty
+  list to the Problems panel 20 times a second until the next edit.
 
 ## [1.4.2] - 2026-12-20
 
