@@ -1,7 +1,9 @@
 // The catalogue reaches the graph webview as a full model once, then as patches: the nodes and edges
 // that changed since the revision the webview has, so a save in a 5,000-object repository posts a few
 // nodes, not all of them. vscode-free and DOM-free: the webview applies the patches with applyPatch.
+import { sameData } from "../../core/util/same";
 import type { GraphEdge, GraphModel, GraphNode } from "./model";
+import { type PackedModel, unpackModel } from "./packed";
 
 export interface ModelPatch {
   /** The revision the patch applies to. */
@@ -15,50 +17,25 @@ export interface ModelPatch {
   readonly removedEdges: readonly string[];
 }
 
-/** Each item's JSON by id: what a later model is compared with. */
-type Signatures = ReadonlyMap<string, string>;
-
-function signatures(items: readonly { readonly id: string }[]): Map<string, string> {
-  return new Map(items.map((item) => [item.id, JSON.stringify(item)]));
-}
-
-/** What changed from the items `before` describes to `next`, and `next`'s own signatures. */
+/** The items of `next` that are new or differ from the one with their id in `previous`, and the ids gone. */
 function changesFrom<T extends { readonly id: string }>(
-  before: Signatures,
+  previous: readonly T[],
   next: readonly T[],
-): { upsert: T[]; removed: string[]; after: Map<string, string> } {
+): { upsert: T[]; removed: string[] } {
+  const gone = new Map(previous.map((item) => [item.id, item]));
   const upsert: T[] = [];
-  const after = new Map<string, string>();
   for (const item of next) {
-    const json = JSON.stringify(item);
-    after.set(item.id, json);
-    if (before.get(item.id) !== json) upsert.push(item);
+    if (!sameData(gone.get(item.id), item)) upsert.push(item);
+    gone.delete(item.id);
   }
-  const removed = [...before.keys()].filter((id) => !after.has(id));
-  return { upsert, removed, after };
+  return { upsert, removed: [...gone.keys()] };
 }
 
 /** What changed from `previous` (revision `from`) to `next` (revision `to`). */
 export function diffModels(previous: GraphModel, next: GraphModel, from: number, to: number): ModelPatch {
-  return diffFrom({ nodes: signatures(previous.nodes), edges: signatures(previous.edges) }, next, from, to)
-    .patch;
-}
-
-interface ModelSignatures {
-  readonly nodes: Signatures;
-  readonly edges: Signatures;
-}
-
-/** diffModels against the signatures of the previous model, which a sender keeps instead of the model. */
-function diffFrom(
-  previous: ModelSignatures,
-  next: GraphModel,
-  from: number,
-  to: number,
-): { patch: ModelPatch; signatures: ModelSignatures } {
   const nodes = changesFrom(previous.nodes, next.nodes);
   const edges = changesFrom(previous.edges, next.edges);
-  const patch = {
+  return {
     from,
     to,
     nodes: nodes.upsert,
@@ -66,7 +43,6 @@ function diffFrom(
     edges: edges.upsert,
     removedEdges: edges.removed,
   };
-  return { patch, signatures: { nodes: nodes.after, edges: edges.after } };
 }
 
 export function patchSize(patch: ModelPatch): number {
@@ -116,22 +92,17 @@ export type ModelMessage =
  */
 export class ModelSender {
   private sent: GraphModel | undefined;
-  /** The sent model's items as JSON, so a change stringifies only the new model, once. */
-  private sentSignatures: ModelSignatures | undefined;
   private revision = 0;
 
   next(model: GraphModel): ModelMessage {
     const previous = this.sent;
-    const before = this.sentSignatures;
     this.sent = model;
-    if (previous === model && before) return { kind: "same", revision: this.revision };
-    if (!previous || !before) {
-      this.sentSignatures = { nodes: signatures(model.nodes), edges: signatures(model.edges) };
+    if (previous === model) return { kind: "same", revision: this.revision };
+    if (!previous) {
       this.revision += 1;
       return { kind: "full", revision: this.revision, model };
     }
-    const { patch, signatures: after } = diffFrom(before, model, this.revision, this.revision + 1);
-    this.sentSignatures = after;
+    const patch = diffModels(previous, model, this.revision, this.revision + 1);
     if (isEmptyPatch(patch)) return { kind: "same", revision: this.revision };
     this.revision += 1;
     if (patchSize(patch) * 2 > model.nodes.length + model.edges.length)
@@ -142,7 +113,6 @@ export class ModelSender {
   /** Forget what was sent: a new webview, another folder, or a webview that lost track (`resync`). */
   reset(): void {
     this.sent = undefined;
-    this.sentSignatures = undefined;
   }
 }
 
@@ -180,7 +150,7 @@ export class ModelReceiver {
 
   receive(data: {
     readonly status: string;
-    readonly model?: GraphModel;
+    readonly model?: PackedModel;
     readonly patch?: ModelPatch;
     readonly revision?: number;
   }): Received {
@@ -190,10 +160,10 @@ export class ModelReceiver {
     }
     const first = this.held === undefined;
     if (data.model) {
-      this.held = data.model;
+      this.held = unpackModel(data.model);
       this.at = data.revision;
       this.resyncRequested = false;
-      return { kind: "model", model: data.model, first };
+      return { kind: "model", model: this.held, first };
     }
     if (data.patch) {
       if (!this.held || this.at !== data.patch.from) return this.lost();

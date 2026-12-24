@@ -152,19 +152,35 @@ export function nodeLabel(
   return `Unnamed ${KIND_LABELS[kind].toLowerCase()} · ${uuid.slice(0, 8)}`;
 }
 
+/** Names a model's edges in order: `kind|source|target`, and `|2`, `|3`, … for more of the same. */
+export class EdgeIds {
+  private readonly used = new Set<string>();
+
+  next(kind: GraphEdgeKind, source: string, target: string): string {
+    const base = `${kind}|${source}|${target}`;
+    let id = base;
+    for (let n = 2; this.used.has(id); n += 1) id = `${base}|${n}`;
+    this.used.add(id);
+    return id;
+  }
+}
+
 export function buildModel(catalog: CatalogDocument): GraphModel {
   const nodes = new Map<string, GraphNode>();
   const edges: GraphEdge[] = [];
-  const edgeIds = new Set<string>();
+  const edgeIds = new EdgeIds();
   const techniques = catalog.attack?.techniques ?? {};
   const tactics = new Map(
     (catalog.attack?.tactics ?? []).map((t, order) => [t.shortname, { name: t.name, order }]),
   );
   /** The earliest in the matrix: an object serves several, and has one place on the board. */
   const firstTactic = (names: readonly string[] | undefined): Pick<GraphNode, "tactic"> => {
-    const known = (names ?? []).flatMap((name) => tactics.get(name) ?? []);
-    const [tactic] = known.sort((a, b) => a.order - b.order);
-    return tactic ? { tactic } : {};
+    let first: GraphNode["tactic"];
+    for (const name of names ?? []) {
+      const tactic = tactics.get(name);
+      if (tactic && (!first || tactic.order < first.order)) first = tactic;
+    }
+    return first ? { tactic: first } : {};
   };
 
   const tacticsOf = (technique: string): string[] => {
@@ -175,11 +191,7 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
   };
 
   const addEdge = (edge: Omit<GraphEdge, "id">): void => {
-    const base = `${edge.kind}|${edge.source}|${edge.target}`;
-    let id = base;
-    for (let n = 2; edgeIds.has(id); n += 1) id = `${base}|${n}`;
-    edgeIds.add(id);
-    edges.push({ ...edge, id });
+    edges.push({ id: edgeIds.next(edge.kind, edge.source, edge.target), ...edge });
   };
 
   const objectsByUuid = new Map<string, LoadedObject>();
