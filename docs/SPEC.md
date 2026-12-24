@@ -632,7 +632,7 @@ Opened by a query lens, "Run query" in the catalogue or palette, or a `.kql` / `
   - copy a cell, a row or the table as Markdown;
   - export CSV or JSONL (in CSV, and in Copy as CSV, a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not evaluate it; plain numbers are left alone; `opentide query --format csv` does not do this);
   - `sent` (the query as sent) and `vendor_query_id` in a details drawer;
-  - failures show `error` and `detail`, and one next action: a tenant whose credentials are unset or refused offers **Set Credential…** (SecretStorage), an unreachable one **Re-run**, a platform without tenants **Configure tenants…**, no runtime **Switch Runtime…**;
+  - failures show `error` and `detail`, and one next action: a tenant whose credentials are unset or refused offers **Set Credential…** (SecretStorage), an unreachable one **Run Again**, a platform without tenants **Configure tenants…**, no runtime **Switch Runtime…**;
   - partial and truncated results are labelled.
 - **Privacy:** results can hold personal data. They live in memory only, are dropped when the panel closes (unless `opentide.query.retainResults`, default off, keeps the last results for the window), and are written to disk only by an explicit export.
 - **Platforms:** Sysdig has no query runner, so it gets no button. Elastic `kuery` runs as a rule preview, which writes preview alerts. The button says so (AGENTS.md: the one write).

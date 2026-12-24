@@ -160,9 +160,9 @@ function renderHeader(s: QueryPanelState): void {
       tone: "info",
       title: `Contacts ${s.contacts}: the query runs on the tenant (read-only)`,
     }),
+    h("span", { id: "elapsed", class: "ot-hint", attrs: { "aria-live": "off" } }, [elapsedText(s)]),
   ];
   const actions = [
-    h("span", { id: "elapsed", class: "ot-hint", attrs: { "aria-live": "off" } }, [elapsedText(s)]),
     running
       ? button({
           label: "Cancel",
@@ -171,8 +171,8 @@ function renderHeader(s: QueryPanelState): void {
           onClick: () => channel.post("cancel", undefined),
         })
       : button({
-          label: "Re-run",
-          icon: "globe",
+          label: "Run Again",
+          icon: "refresh",
           focusKey: "rerun",
           title: `Run again: contacts ${s.contacts}`,
           disabled: !canStartRun(s.phase),
@@ -491,7 +491,7 @@ function tenantError(tab: TenantTab) {
           icon: "key",
           run: () => channel.post("action", credentialAction(tab.tenant, tab.variables)),
         }
-      : { label: "Re-run", icon: "globe", run: () => channel.post("rerun", undefined) },
+      : { label: "Run Again", icon: "refresh", run: () => channel.post("rerun", undefined) },
     onShowOutput: () => channel.post("action", "output"),
   });
 }
