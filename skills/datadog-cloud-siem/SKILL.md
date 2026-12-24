@@ -1,5 +1,6 @@
 ---
 name: datadog-cloud-siem
+license: EUPL-1.2
 description: >-
   Datadog Cloud SIEM detection engineering for opentide: real-time log detection rules as
   configurations.datadog blocks (queries, detection, cases, signal), the threshold, new value, anomaly,
@@ -120,65 +121,11 @@ the case severity from `response.alert_severity` (else `info`), `keep_alive` `1h
 
 ### A complete threshold block
 
-From the spec's complete fixture:
+[references/Examples.md](references/Examples.md) has a complete threshold block with every group set,
+an ordered (`THEN`) one, and one block per method.
 
-```yaml
-configurations:
-  datadog:
-    schema: platform::datadog::1.0
-    enabled: true
-    status: PRODUCTION
-    queries:
-      - name: failed
-        query: source:okta @evt.name:user.session.start @evt.outcome:FAILURE
-        from: logs
-        group_by: ["@usr.email"]
-      - name: success
-        query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
-        group_by: ["@usr.email"]
-    detection:
-      method: threshold
-      window: 5m                     # the cases are tested over the last 5 minutes
-    cases:
-      - name: brute force then success
-        condition: failed > 10 && success > 0
-        severity: high               # default: response.alert_severity
-        notify: [soc]                # tenant aliases or raw @handles
-    signal:
-      group_by: ["@usr.email"]       # one signal per user
-      keep_alive: 1h                 # open while matches keep arriving within an hour
-      max_duration: 1d               # closed a day after the first match regardless
-      downgrade_non_production: true # one level lower when env starts with staging, test or dev
-      group_in_notification_title: true
-    message: |
-      {{@usr.email}} failed to log in {{events_matched_per_query.failed}} times, then succeeded.
-    tags: ["team:identity"]
-```
-
-The condition `failed > 10 && success > 0` compares **counts within the window**: nothing in it
-orders the two queries' events. "Failures, then a success" in that order is `THEN` (section 4):
-
-```yaml
-    queries:
-      - name: failed
-        query: source:okta @evt.name:user.session.start @evt.outcome:FAILURE
-        group_by: ["@usr.email"]
-      - name: denied
-        query: source:okta @evt.name:user.authentication.auth_via_mfa @outcome.reason:"User rejected Okta push verify"
-        group_by: ["@usr.email"]
-      - name: success
-        query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
-        group_by: ["@usr.email"]
-    detection:
-      window: 30m
-    cases:
-      - name: brute force then success
-        condition: (failed > 10 || denied > 3) THEN success > 0
-      - name: more failures than successes   # two cases: each needs its own name
-        severity: low
-        condition: failed > success
-    tags: ["Team:Identity"]                  # case is kept
-```
+`failed > 10 && success > 0` compares **counts within the window**: nothing in it orders the two
+queries' events. "Failures, then a success" in that order is `THEN` (section 4).
 
 ### `queries[]`
 
@@ -225,59 +172,8 @@ window to compare, so its signal keys may be `0`. A key the method does not take
 | `anomaly` | `learning` (`1h`, `6h`, `12h`, `1d`, `2d`, `7d`, `14d`), `bucket` (`5m`, `10m`, `15m`, `30m`, `1h`, `3h`), `tolerance` (1–5) | Window `30m`. A case's condition is **optional**; its number is a **percentile**, `0.95`, `0.99`, `0.995` or `0.999`, with `>` or `>=`: `denied > 0.995` fires when the count beats 99.5% of past periods |
 | `impossible_travel` | `learning` (`1d`–`30d`), `baseline_user_locations`, `detect_ip_transitions`; `queries[].location` | Cases have no condition: Datadog refuses one, and `opentide validate` reports it as `datadog_condition`. `learning` turns on the per-user location baseline for that long; `baseline_user_locations: true` alone turns it on for Datadog's own duration; `learning` with `baseline_user_locations: false` is `datadog_detection_option`. May set nothing |
 
-Under `anomaly`, Datadog fills in what the block leaves out: `bucket` 5 minutes (300 s), `learning`
-1 day (24 h), `tolerance` 5. opentide sends only what the block writes, and its drift compare knows
-these defaults, so a rule that leaves them out deploys unchanged. The exact effect of
-`detect_ip_transitions` is **(unverified)**.
-
-```yaml
-    # New value: a user logs in from a country not seen for them in the last 30 days.
-    queries:
-      - name: login
-        query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
-        group_by: ["@usr.email"]
-        new_value: ["@network.client.geoip.country.name"]
-    detection:
-      method: new_value              # no window
-      learning: 7d                   # or learning_threshold: 1
-      forget_after: 30d
-    cases:
-      - severity: medium             # no condition
-
-    # Anomaly: more denied API calls than 99.5% of this role's past periods.
-    queries:
-      - name: denied
-        query: source:cloudtrail @error.kind:AccessDenied
-        group_by: ["@userIdentity.arn"]
-    detection:
-      method: anomaly                # window is 30m; do not write another
-      bucket: 15m
-      learning: 7d
-    cases:
-      - condition: denied > 0.995
-
-    # Impossible travel compared on another location field, baseline on.
-    queries:
-      - query: source:okta @evt.name:user.session.start @evt.outcome:SUCCESS
-        group_by: ["@usr.email"]
-        location: "@network.client.ip"
-    detection:
-      method: impossible_travel
-      baseline_user_locations: true  # Datadog's own baseline duration
-    cases:
-      - severity: high
-
-    # Distinct values: many users fail to log in from one address.
-    queries:
-      - name: failures
-        query: source:okta @evt.outcome:FAILURE
-        group_by: ["@network.client.ip"]
-        count_distinct: "@usr.email"
-    detection:
-      window: 10m
-    cases:
-      - condition: failures > 20
-```
+[references/Examples.md](references/Examples.md#one-block-per-method) has an example of each and the
+anomaly defaults.
 
 ### `cases[]`
 
@@ -328,137 +224,44 @@ severe case first.
   parent), `security:attack` unless the block's tags already name a `security:` category,
   `opentide_uuid:<uuid>`, and the tenant's `tags`. `security:` tags are Datadog's rule categories
   and may combine: tag a compliance rule `security:compliance` (add `security:attack` yourself to
-  keep both). `opentide_uuid` is advisory: only the deployment-state shard proves a rule is opentide's.
+  keep both). `opentide_uuid` is the rule's marker: deploy adopts a rule by it when no id is recorded
+  (§7, *Pull-request staging*), so do not copy it onto another rule.
 
 ### Rule forms of 1.2
 
 `detection.method` takes six values: `threshold`, `new_value`, `anomaly`, `impossible_travel`,
 `third_party` and `sequence`. Datadog's `hardcoded` method and the `signal_correlation` rule type are
-not offered: Datadog refuses to create either (`signal_correlation` with `403` even though its
-validation endpoint accepts the body), and a `threshold` rule over `from: signals` replaces the
-second.
+not offered: a `threshold` rule over `from: signals` replaces the second.
 
-**Third-party** turns another product's findings into signals. Each query is a root query (`query`
-and `group_by` only, `datadog_third_party`); every case has a `query` that picks its findings and no
-`condition`. Cases may go unnamed or share a name. `detection.signal_title` (template variables such
-as `{{@title}}`), `default_severity` and `default_notify` cover a finding no case matches.
+- **Third-party**: root queries only (`query` and `group_by`); each case has a `query` and no
+  `condition`.
+- **Sequence**: two to ten `detection.steps`; there is no `detection.window`, and case conditions
+  name steps, not queries.
+- **Scheduled rules**: any method with a `schedule`; only these may define `calculated_fields`.
+- **Rule references**: a `from: signals` query's `rules` lists opentide rule UUIDs, never Datadog ids.
 
-```yaml
-detection:
-  method: third_party
-  signal_title: "{{@title}}"
-  default_severity: low
-queries:
-  - query: source:guardduty
-    group_by: ["@finding.id"]
-cases:
-  - severity: high
-    query: "@severity:high"
-```
-
-**Sequence** matches steps in order. `detection.steps` holds two to ten steps, each with a `name`
-(`[a-z][a-z0-9_]*`), a `condition` over the queries with whole numbers, and a `window`; every step but
-the first sets `within`, how soon after the step before it it must match. There is no
-`detection.window`. Each case's `condition` names **steps**, not queries (`datadog_sequence`,
-`datadog_condition`).
-
-```yaml
-queries:
-  - name: failed
-    query: source:okta @evt.outcome:FAILURE
-    group_by: ["@usr.email"]
-  - name: success
-    query: source:okta @evt.outcome:SUCCESS
-    group_by: ["@usr.email"]
-detection:
-  method: sequence
-  steps:
-    - { name: brute, condition: failed > 10, window: 10m }
-    - { name: login, condition: success > 0, window: 5m, within: 15m }
-cases:
-  - name: Brute force then login
-    severity: high
-    condition: brute > 0 && login > 0
-```
-
-**Scheduled rules.** Any method may run on a `schedule` instead of in real time: `rrule` (RFC 5545
-without the `RRULE:` prefix, upper case, one `FREQ`), `timezone` (IANA) and an optional `start`
-(`YYYY-MM-DDThh:mm:ss`, no offset; with it, runs are at least 30 minutes apart) (`datadog_schedule`).
-Each run reads the `detection.window` before it. Only a scheduled rule may define
-`calculated_fields` (`name`, `expression`), which its queries read as `#name`
-(`datadog_calculated_field`).
-
-```yaml
-schedule: { rrule: FREQ=HOURLY;INTERVAL=1, timezone: UTC }
-calculated_fields:
-  - { name: host, expression: lower(@network.client.host) }
-queries:
-  - query: "#host:*.example.com"
-```
-
-**Rule references.** A `from: signals` query's `rules` lists the UUIDs of other opentide rules whose
-signals it counts. The file never holds a Datadog id: deploy reads each named rule's id on the tenant
-from deployment state and sends `@workflow.rule.id:(<id> OR …) (<query>)`. In one deploy a named rule
-goes before the rule naming it; a named rule with no id on the tenant fails the naming rule with
-`datadog_rule_reference` before any request. `validate` reports the same code for a UUID that names
-no workspace rule, a rule without a `datadog` block, or the rule itself. The dry run shows each id as
-`<rule:<uuid>>`. A Datadog default rule is written as its own id in the query
-(`@workflow.rule.id:def-000-h6a`).
-
-```yaml
-queries:
-  - name: related
-    from: signals
-    rules: ["5f0e…", "8a1c…"]
-    query: "*"
-    group_by: ["@usr.email"]
-cases:
-  - condition: related > 1
-```
+Read [references/Rule-Forms.md](references/Rule-Forms.md) for the keys, an example of each form and
+the codes, before writing one.
 
 ### Blocks written for 1.0
 
-A 1.0 block that validated still validates under 1.1, but for:
-
-- an `anomaly` block with a `window` other than `30m`: remove it (Datadog held 30 minutes anyway);
-- a `new_value` block with a `window`: remove it (Datadog refused such a rule; it never deployed);
-- a `threshold` block with `window: 0` and default signal durations: set `keep_alive: 0` and
-  `max_duration: 0`;
-- a query no condition uses: use it, or remove it;
-- several cases with one unnamed, or two with one name: name each;
-- a query now refused: `*:term` in a rule, a second unescaped `:` in a value, `@attr>N` (section 5).
+Most still validate under 1.1. The exceptions are listed in
+[references/Rule-Forms.md](references/Rule-Forms.md#blocks-written-for-10).
 
 ---
 
 ## 4. The case condition grammar
 
-```text
-condition  = expr ( "THEN" expr )?
-expr       = and_expr ( "||" and_expr )*
-and_expr   = operand ( "&&" operand )*
-operand    = comparison | "(" expr ")"
-comparison = query_name ( ">" | ">=" | "<" | "<=" ) ( number | query_name )
-```
+A condition compares query counts: `failed > 3`, `exits > enters`, `failed > 10 && success > 0`,
+`failed > 4 THEN success > 0`. The rules that catch people out, each `datadog_condition` unless noted:
 
-Traps, each `datadog_condition` unless noted:
+- The query name comes first. When the block has any condition, every query is used in one.
+- `THEN` (upper case, at most once, outside parentheses) orders two conditions within the window.
+- Never mix `&&` and `||` in one group without parentheses (`datadog_condition_mixed`, a warning).
+- `=`, `!=`, `!`, `and` and `or` are refused: `&&` and `||` belong here, `AND` and `OR` in queries.
 
-- **The query name comes first.** `failed > 3`, never `3 < failed`. The right side is a number or
-  another query: `exits > enters`.
-- **Name a query the block has**, by its explicit name or its positional `a`, `b`, ….
-- **Every query is used.** When the block has any condition, each query must appear in one, on
-  either side of a comparison; an unused query is reported at the query (Datadog: "Query b must be
-  used at least once in a case").
-- **`THEN` orders two conditions** within the window: `failed > 4 THEN success > 0`. Upper case,
-  at most once, outside parentheses, each side may use `&&`, `||` and parentheses. Datadog refuses a
-  lower-case `then`, a second `THEN`, and `THEN` with `detection.window: 0`.
-- **Numbers.** Whole under `threshold`; under `anomaly`, `>` or `>=` with `0.95`, `0.99`, `0.995` or
-  `0.999` only.
-- **Refused**: `=`, `==`, `!=`, `!`, `and`, `or`, a sign, an exponent, a bare name.
-- **`&&` with `||` in one group without parentheses is `datadog_condition_mixed`** (a warning): Datadog
-  documents both but not which binds tighter in a condition, and the tenant probes did not settle it.
-  A group is the text between a pair of parentheses, or either side of `THEN`. Add parentheses,
-  split into two cases, which Datadog tests in order, or keep to one operator.
-- The condition is **not** the search syntax: `&&` and `||` belong here, `AND` and `OR` in queries.
+The grammar and the remaining traps are in
+[references/Case-Conditions.md](references/Case-Conditions.md).
 
 ---
 
@@ -513,59 +316,22 @@ The traps that change what a rule matches **without an error** from Datadog:
 
 ### Profiles: `rule` versus `search`
 
-Each profile follows the Datadog API it stands for: a form that API refuses is an error there.
-
-| Profile | Applies to | Difference |
-|---|---|---|
-| `rule` | `configurations.datadog.queries[].query`; `validate query --platform datadog --position rule --file x.datadog`; MCP `validate_query` with `platform: datadog`, `position: rule` | The rule API. Full-text `*:term` is the **error** `datadog_full_text_in_rule` (Datadog: `The syntax *: is not supported here`). Warnings, as a rule accepts them and never matches them: a calculated field `#name` (`datadog_calculated_field_in_rule`), a duration unit (`datadog_duration_in_rule`), a CIDR block as a value (`datadog_cidr_as_value`). An open range bound (`[443 TO *]`) is accepted. `*:*` is fine |
-| `search` | `.datadog` files, `system: datadog` hunts, `opentide query` | Logs Search. `*:term`, calculated fields, duration units and CIDR values are accepted. An open range bound is the **error** `datadog_range` (Logs Search: `incomplete range query`): write `>=443` |
-
-Fix `*:mimikatz` in a rule by naming the attribute the term is in (`@<attribute>:*mimikatz*`, the
-attribute confirmed against real logs), and `#duration_ms:>500` by using the attribute it is computed
-from. `_exists_:` and `_missing_:` stay warnings (`datadog_pipelines_only`), and a space after a
-field's `:` is accepted. Whether `{a TO b}` is exclusive in Logs Search as it is in rules was not
-probed. No maximum query length was hit, and none is checked.
-
-### Where the findings appear
-
-`opentide validate` and `opentide validate query --platform datadog` (offline) report the block's
-constraint errors and the query errors. The engine's warnings and hints (`datadog_mixed_boolean`,
-`datadog_or_free_text`, `datadog_duration_in_rule`, …) and `datadog_condition_mixed` appear in
-`opentide lint` (its `queries` check), in MCP `validate_query` and in the editor. A query that does
-not parse gets its first syntax error only.
+A block's queries are checked under the `rule` profile (the rule API), and `.datadog` files, hunts and
+`opentide query` under `search` (Logs Search). In a rule, full-text `*:term` is an **error**: name the
+attribute instead (`@<attribute>:*mimikatz*`). In a search, an open range bound (`[443 TO *]`) is one:
+write `>=443`. What else differs, and which command shows errors, warnings and hints, is in
+[references/Search-Profiles.md](references/Search-Profiles.md).
 
 ---
 
 ## 6. Tenant setup
 
-`opentide setup platforms --datadog` writes `.opentide/configurations/platforms/datadog.toml`:
-
-```toml
-[[tenants]]
-name = "datadog-eu"
-strategies = ["RELEASE", "PREVIEW"]
-[tenants.setup]
-site = "datadoghq.eu"
-api_key = "$DD_API_KEY"
-app_key = "$DD_APP_KEY"
-tags = ["managed-by:opentide"]
-[tenants.setup.notifications]
-soc = "@slack-soc-alerts"
-```
-
-- `site` is one of `datadoghq.com`, `us3.datadoghq.com`, `us5.datadoghq.com`, `datadoghq.eu`,
-  `ap1.datadoghq.com`, `ap2.datadoghq.com`, `uk1.datadoghq.com`, `ddog-gov.com`, `us2.ddog-gov.com`;
-  calls go to `https://api.<site>`. `api_url` replaces that base (a new site, a proxy). Anything
-  else, such as `app.datadoghq.eu`, is `datadog_site`.
-- `api_key` and `app_key` are `$NAME` placeholders, never literal keys. They are sent as `DD-API-KEY`
-  and `DD-APPLICATION-KEY`.
-- Use a service account's application key scoped to `security_monitoring_rules_read` and
-  `security_monitoring_rules_write` (validation needs write), plus `logs_read_data` for
-  `opentide query` and for checking searches live. A key that can validate can also delete.
-- **Cloud SIEM must be activated** in the organisation: before activation the rules API answers
-  `403` whatever the key's scopes.
-- `notifications` maps the aliases a case's `notify` names; `tags` are added to every rule.
-- `opentide doctor --live` makes one read-only request (`GET` one detection rule).
+`opentide setup platforms --datadog` writes `.opentide/configurations/platforms/datadog.toml`: per
+tenant a `site`, `api_key` and `app_key` as `$NAME` placeholders (never literal keys),
+`tags` added to every rule, and `notifications`, the aliases a case's `notify` names. **Cloud SIEM must
+be activated** in the organisation, or the rules API answers `403` whatever the key's scopes.
+`opentide doctor --live` makes one read-only request. The sites, key scopes and a sample file are in
+[references/Tenant-Setup.md](references/Tenant-Setup.md).
 
 ---
 
@@ -581,50 +347,13 @@ The block's `status` maps to a strategy through `deployment.toml`, as on every p
 | `DISABLEMENT` | Sets `isEnabled: false`; the rule and its history stay |
 | `DELETION` | Deletes the rule. Never a default rule, never a rule whose id it does not hold |
 
-The lifecycle:
+Deploy validates every create and update with Datadog first, sends an unchanged rule nothing, never
+touches a default rule, and overwrites a console edit to a property it writes. The returned rule id is
+recorded in `.opentide/states/deployment/`: commit it, since it is how the next run finds the rule.
+A `401` or `403` stops the tenant (a refused key, a missing scope, or Cloud SIEM not activated).
 
-1. **Validation first.** Every create and update is first sent to
-   `POST /security_monitoring/rules/validation`; a `400` is `datadog_rule_invalid` with Datadog's
-   reasons, and nothing changes. Datadog answers in one of three shapes, all read: `{"errors": [...]}`,
-   `{"error": {"code", "message", "details": [{"code", "message", "target"}]}}` (the rule API's), and
-   `{"title", "detail"}`. Each detail is reported at the block field its `target` names
-   (`evaluationWindow` reads `detection.window`, `cases[0].condition` reads `cases.0.condition`),
-   reasons joined with `; `.
-2. **Create** (no id in `.opentide/states/deployment/`): `POST /security_monitoring/rules`, and the
-   returned id is recorded in the rule's shard. Commit the shard: the id is how the next run finds
-   the rule. A create that gets no answer or a `5xx` may have created it, so deploy lists the
-   organisation's custom rules and matches the tag `opentide_uuid:<uuid>`: one match is recorded as
-   the create's id (warning `datadog_create_confirmed`); none sends the create once more, and a
-   second unconfirmed create fails with `datadog_create_unconfirmed`; more than one match fails with
-   `datadog_rule_duplicated`, naming every id, and records nothing. Deploy sends at most four rules of
-   a tenant at once; results, log lines and deployment-state writes follow the plan's order.
-3. **Update** (id recorded): `GET` the rule, then `PUT` only if a property opentide writes differs
-   from the compiled body (`name`, `isEnabled`, `queries`, `cases`, `options`, `message`, `tags` as a
-   set, `groupSignalsBy`, `hasExtendedTitle`). The compare fills in the method options Datadog adds
-   when not sent (anomaly `bucketDuration` 300, `learningDuration` 24, `detectionTolerance` 5,
-   `instantaneousBaseline: false`, `instantaneousBaselineTimeoutMinutes` 30; new value
-   `learningThreshold` 0, `instantaneousBaseline: false`, `instantaneousBaselineTimeoutMinutes` 30)
-   and skips an anomaly rule's `evaluationWindow` (Datadog stores 1800 on a new anomaly rule; an
-   older one keeps its own). **An unchanged rule is sent nothing** (`rule_unchanged`); an update's
-   `--json` row lists the properties that drifted in `changed`. The `PUT` carries the `version` the
-   `GET` returned; Datadog answers a stale version with `409` (`ConcurrentModification`):
-   `datadog_concurrent_modification`, so deploy again, and find what else edits the rule if it
-   repeats. A console edit to one of those properties is a difference, so the next deploy overwrites
-   it.
-4. **Default rules are never touched.** A recorded id whose rule is `isDefault: true` is refused
-   before any write (`datadog_rule_default`): remove the id from the shard.
-5. **A recorded rule that is gone** (`404` or `isDeleted`) is created again
-   (`datadog_rule_recreated`, reported as the action `create`), or forgotten under `DISABLEMENT` or
-   `DELETION` (`datadog_rule_missing`; a `DELETION` row is `skipped`, `already gone from the
-   tenant`). Datadog's `404` body does not name the rule, so a wrong `api_url` reads the same:
-   before a rule is forgotten, deploy lists the org's custom rules after the `404` (every page), and
-   the rule is gone only when that list lacks its id. A list that still holds it, or that fails,
-   fails the rule (`datadog_request_failed`) and keeps its id; `isDeleted: true` is gone as read.
-6. **Keys and limits.** A `401` or a `403` anywhere stops the tenant with
-   `datadog_tenant_unauthorized`: a refused key, or, once the keys are valid, a missing scope or
-   Cloud SIEM not activated. DNS, TLS or a timeout is `datadog_tenant_unreachable`. A `429` is waited
-   out for the seconds `X-RateLimit-Reset` gives, three resends at most, never for more than 120
-   seconds (`datadog_rate_limited`).
+Read [references/Deployment.md](references/Deployment.md) for the lifecycle step by step with its
+codes, pull-request staging, and taking over rules made in Terraform or the console.
 
 What `PREVIEW` means on Datadog, and what it does not:
 
@@ -632,26 +361,17 @@ What `PREVIEW` means on Datadog, and what it does not:
 - **Notification rules still route signals.** They apply whatever a rule's own notifications say.
   Exclude `opentide_strategy:preview` from the organisation's notification rules, or a preview rule
   can page someone.
-- **A CI preview run cannot create rules.** Datadog keeps ids in deployment state, so a CI run other
-  than the production job refuses every create, recreations included
-  (`deployment_state_unpersisted`), unless the pipeline commits the state itself
-  (`--persist-state-externally`). Preview updates rules that already exist; new rules come from the
-  production job or a deploy run outside CI.
 - **Learning may restart on promotion.** Datadog's docs say a modified rule's learning period
   restarts at day 0. Promotion from `PREVIEW` changes notifications and tags; whether a change to
   only those restarts a `new_value` or `impossible_travel` rule's learning is **(unverified)**.
   Plan the promotion of those methods knowing the baseline may start again as the rule goes live.
 
-Taking over existing rules:
+### Pull-request staging
 
-- **Terraform.** A rule managed by Terraform as well is changed back and forth on every run: remove
-  it from Terraform's state before opentide takes it over.
-- **Adopting a rule made in Datadog.** Write its block, then record its id under
-  `platforms.datadog.<tenant>` in `.opentide/states/deployment/<uuid>.json` and commit it before the
-  first deploy. Deploy never adopts by name. A default rule cannot be adopted. An older anomaly rule
-  may hold a `3600` or `300` window: the block still writes none (or `30m`), and the compare ignores
-  the stored one.
-- **Rule ids** are stored as Datadog returns them; Datadog documents no format, so none is enforced.
+From the release after opentide 1.4.1, a pull request's `PREVIEW` job creates rules as well as
+updating them, and finds a rule an earlier run created by the tag `opentide_uuid:<uuid>`: do not remove or rewrite it in Datadog. Several rules
+holding the tag, or a failed lookup, fail the rule and write nothing. See
+[references/Deployment.md](references/Deployment.md#pull-request-staging).
 
 `opentide deploy --dry-run` shows the exact body per tenant (`--json` prints it), an alias as
 `<tenant:notifications.ALIAS>` when no tenant is reached.
@@ -678,60 +398,20 @@ for a rule's query).
 
 ## 9. Hunting with `opentide query`
 
-`opentide query --platform datadog` runs a **search** through Logs Search
-(`POST /api/v2/logs/events/search`): read-only, paged by `meta.page.after`, at most `--limit` events
-per tenant (5,000 at most, as on every platform; one more is read to say whether the result was
-truncated); `--index` names log indexes. `--rule <uuid>` or `--file <path>` runs **each** of a
-block's `queries[].query` as its own result, labelled by its query name, without the method, window
-or cases: a result is the events a query matches, not the signals the rule would raise. Logs Search
-searches logs, so a query `from: audit`, `events` or `signals` does not return the data the rule
-reads.
-
-```yaml
-response:
-  procedure:
-    searches:
-      - system: datadog
-        purpose: Failed Okta logins for one user, to pivot from the signal
-        query: source:okta @evt.name:user.session.start @evt.outcome:FAILURE @usr.email:alice@example.com
-```
-
-A hunt is checked under the `search` profile, so `*:term` is allowed there, and an open range bound
-(`[443 TO *]`) is not. `opentide lint --file hunt.datadog` lints a query file as one query, and
-`--live` sends each hunt to Logs Search (section 8). `--from` and `--to` take Datadog's relative
-times as well as ISO-8601: `opentide query --platform datadog --file hunt.datadog --from now-7d`.
+`opentide query --platform datadog` runs a read-only **search** through Logs Search. With `--rule` or
+`--file` it runs each of a block's queries on its own, without the method, window or cases: a result
+is the events a query matches, not the signals the rule would raise. Hunts in
+`response.procedure.searches` (`system: datadog`) use the `search` profile. Limits, options and an
+example are in [references/Search-Profiles.md](references/Search-Profiles.md#hunting-with-opentide-query).
 
 ---
 
 ## 10. Translating from other platforms
 
 Map the **logic**, then the fields. Datadog attribute names depend on the team's pipelines; confirm
-each with a search before relying on it.
-
-| Source idiom | Datadog |
-|---|---|
-| KQL `where A and (B or C)`; SPL `A (B OR C)` | `A (B OR C)`: always parenthesise an OR |
-| KQL `Field in ("a", "b")`; SPL `Field IN (a, b)`; Exabeam `field:("a", "b")` | `@field:(a OR b)`, never `@field:a OR b` |
-| KQL `Field != "x"`, `not(...)`; SPL `NOT Field=x`; Exabeam `AND NOT field:"x"` | `-@field:x` (no space after `-`) |
-| KQL `Field > 400`; SPL `Field>400` | `@field:>400` (the colon first) |
-| KQL `contains`, `has`; SPL `*x*`; Exabeam `WLDi("*x*")` | `@field:*x*`. Attribute values are case-sensitive: there is no case-insensitive wildcard function |
-| KQL `matches regex`; SPL `rex`, `regex`; Exabeam `RGX(…)` | No regex in the search syntax (`/…/` is literal text): approximate with wildcards and say so in the description, or keep the detection on a platform that has one |
-| KQL `isnotempty(F)`; SPL `F=*` | `@f:*`; absent: `-@f:*` |
-| KQL `ipv4_is_in_range`; SPL `cidrmatch` | `CIDR(@network.client.ip, 10.0.0.0/8)`, never `@network.client.ip:10.0.0.0/8` |
-| A duration comparison (`Duration > 1s`) | The attribute's own unit in a rule (`@duration:>1000000000` for nanoseconds) |
-| `summarize count() by user \| where count_ > 10`; `stats count by user \| where count > 10`; Exabeam `threshold: count more_than 10` with `group_by` | `group_by` on the query, `condition: a > 10`, `detection.window` |
-| `dcount(x)`; `stats dc(x)`; Exabeam `unique_count` | `count_distinct: "@x"` |
-| `sum`, `max` | `sum`, `max` on a numeric attribute; no average |
-| Two filters joined on an entity in one window (KQL `join`, SPL `stats … by user` over two conditions) | Two queries with the same `group_by`, condition `a > 0 && b > 0` (co-occurrence), or `a > 0 THEN b > 0` when `a` must come first |
-| Exabeam ordered sequences, `correlation.within` | Two conditions in one window: `THEN` within `detection.window`. More, or steps with windows of their own: `method: sequence` (two to ten steps, each `within` of the one before) |
-| Exabeam `suppression`, Sentinel alert grouping | `signal.group_by`, `keep_alive`, `max_duration` merge matches into one signal; Datadog suppression rules are outside opentide |
-| Lookback longer than a day | Not a threshold window (`1d` maximum). For "new for this entity", use `new_value` with `forget_after` |
-| Exabeam context tables, Splunk lookups | Reference tables are outside the block; name the exclusion in the query or the description |
-| `index=`, `sourcetype=`, a Sentinel table | `source:<integration>` first, then attributes |
-
-Keep group-by entities equivalent across platforms (`@usr.email` with Sentinel's
-`UserPrincipalName` or Exabeam's `user_upn`; `@network.client.ip` with `IPAddress` or `src_ip`) so
-the hunt in `response.procedure.searches` lands on the signal's entity.
+each with a search before relying on it. Always parenthesise an OR, and note that the search syntax
+has no regex. [references/Translating.md](references/Translating.md) maps the KQL, SPL and Exabeam
+idioms one by one.
 
 ---
 
@@ -762,11 +442,11 @@ the hunt in `response.procedure.searches` lands on the signal's entity.
 | `new_value` without `forget_after`, or shorter than `learning` | Set it, at least `learning`: there is no default |
 | Spaced tags or a trailing colon (`team identity`, `env:`) | `team:identity`; upper case is fine |
 | Relying on `PREVIEW` to keep quiet | Exclude `opentide_strategy:preview` from notification rules |
-| Expecting a CI preview run to create a new rule | The production job creates; preview updates |
+| Copying a rule in Datadog with its `opentide_uuid` tag | Remove the tag from the copy: two rules with it fail `datadog_rule_duplicated` |
 | Recording a default rule's id to "manage" it | Not possible; write a rule of your own |
 | The same rule in Terraform and opentide | One owner: remove it from Terraform's state |
-| Deploying again after `datadog_create_unconfirmed` or `datadog_rule_duplicated` without looking | Find the rules tagged `opentide_uuid:<uuid>` in the console; delete the extras, and record the one kept in the shard |
-| `.opentide/states/deployment/` not committed | Commit it; deploy never adopts by name |
+| Deploying again after `datadog_rule_duplicated` without looking | Find the rules tagged `opentide_uuid:<uuid>` in the console and delete all but one: the next run adopts it |
+| `.opentide/states/deployment/` not committed | Commit it; deploy never adopts by name, and updates go by the recorded id |
 | Treating a `--live` pass as proof a rule fires | Fix every offline warning too: Datadog accepts forms that never match |
 
 ---

@@ -1,12 +1,13 @@
 ---
 name: exabeam-siem
+license: EUPL-1.2
 description: >-
   Exabeam New-Scale SIEM detection engineering for opentide: correlation rules as configurations.exabeam
   blocks (sequences, any-match and threshold conditions, group-by, correlation windows, suppression,
   delay, schedule, outcomes, test mode), Exabeam Query Language filter idioms and pitfalls (not Elastic
   EQL), the engine's rule and search profiles, Common Information Model fields and context tables, and
-  how opentide deploys (name check that refuses rather than adopts, 100-a-minute pacing, lower-case rule
-  UUID in deployment state), what validate query --live checks and opentide query. Use when authoring
+  how opentide deploys (adoption by the opentide marker, a name check that refuses, 100-a-minute pacing,
+  lower-case rule UUID in deployment state), what validate query --live checks and opentide query. Use when authoring
   or reviewing Exabeam-keyed detection rules, Exabeam hunts or .exabeam files, or translating a
   detection from another SIEM to Exabeam.
 ---
@@ -247,12 +248,12 @@ The lifecycle, through the Correlation Rules API (`/correlation-rules/v2/rules`)
 
 | Situation | What deploy does |
 |---|---|
-| No binding in `.opentide/states/deployment/` | Checks the name is free (`nameContains`, then an exact compare under Unicode case folding, as `validate` compares). A rule of that name **fails** the create (`exabeam_name_conflict`): deploy **never adopts** a console rule, by name or by the `opentide:` marker. Rename the block or remove the other rule |
+| No binding in `.opentide/states/deployment/` | Looks the rule up by its `opentide:` marker (see *Pull-request staging* below) and adopts the one that holds it. With none, checks the name is free (`nameContains`, then an exact compare under Unicode case folding, as `validate` compares): a rule of that name without the marker **fails** the create (`exabeam_name_conflict`), since deploy never adopts by name. Rename the block or remove the other rule |
 | Create succeeds | Stores the returned rule id, **lower-cased canonical UUID**, in the deployment-state shard. Any other spelling in a shard is `deployment_state_shape` |
-| Create gets no answer or a `5xx` | **Never resent** (`exabeam_create_unconfirmed`): the rule may exist. Find it in the console; delete it, or record its id in the shard deliberately |
+| Create gets no answer or a `5xx` | **Never resent** (`exabeam_create_unconfirmed`): the rule may exist. The next run looks it up by its marker before any create, and adopts it if it is there |
 | Update | `PUT` with the **whole** rule every time: edits made in the console are overwritten |
 | `DISABLEMENT` strategy | The same `PUT` with `enabled: false` |
-| Bound rule gone (`PUT` answered `404`) | Created again (`exabeam_rule_recreated`); under `DISABLEMENT`, confirmed as a `DELETION`'s `404` is (next row), then the id dropped and nothing created |
+| Bound rule gone (`PUT` answered `404`) | Looked up by its marker, and a copy found is adopted; with none, created again (`exabeam_rule_recreated`); under `DISABLEMENT`, confirmed as a `DELETION`'s `404` is (next row), then the id dropped and nothing created |
 | `DELETION` or `DISABLEMENT` answered `404` | A wrong `url` answers `404` too, so deploy lists the tenant's rules (`GET /correlation-rules/v2/rules`, unfiltered) and matches the id: absent, the id is dropped (`exabeam_rule_missing`) and a deletion's row is `skipped`, `already gone from the tenant`; still listed, or a listing that fails, fails the rule (`exabeam_request_failed`) and keeps the id |
 | Removing `schedule` from a block | The `PUT` may leave the old schedule on the rule: `exabeam_schedule_retained` asks you to clear it in the console |
 | Exabeam stopped the rule | `exabeam_rule_auto_disabled`. Exabeam disables a rule whose sequences match more than 500 times, or that triggers more than 50 times, in five minutes, or whose query or context table is broken. Tighten the filter; do not just redeploy |
@@ -271,6 +272,16 @@ Tenants live in `.opentide/configurations/platforms/exabeam.toml` (`opentide set
 --exabeam`): a `region` (required; calls go to `https://api.<region>.exabeam.cloud`), an optional
 `api_url` that replaces that base URL, `client_id` and `client_secret` as `$VAR`s, and an optional tenant `test_mode`. Run `opentide deploy
 --dry-run` first: it shows the exact create request per tenant.
+
+### Pull-request staging
+
+From the release after opentide 1.4.1, a pull request's `PREVIEW` job creates rules as well as updating them.
+
+- **Marker.** The last non-empty line of the rule's `description`, `opentide: <uuid>`, compared in exact case. Do not edit it, or add text after it, in the Exabeam console.
+- **Find before create.** A rule with no recorded id is looked up in the unfiltered `GET /correlation-rules/v2/rules` (one listing per tenant per run). None: the name check and create follow. One: adopted, with no name check, then updated (or disabled or deleted, as the status says) and its id recorded (`exabeam_rule_adopted`, `adopted: true` in `--json`).
+- **Several** rules with the marker fail the rule (`exabeam_rule_duplicated`): nothing is written until all but one are deleted on the tenant.
+- **A failed lookup** fails the rule (`exabeam_rule_lookup_failed`) and never leads to a create. This includes a listing with rules but no `description`, with a paging member, or whose `total` or `count` differs from the rules it lists.
+- **Closed unmerged.** `opentide deploy retire-staging` deletes the staging copy of a pull request closed without merging, from the pull request's inflight id record, after reading the rule by its id and checking it carries the marker: a copy without the marker is left, and one the tenant no longer holds counts as deleted.
 
 ---
 

@@ -7,16 +7,33 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-24
+
+Sigma and SentinelOne S1QL support, and opentide 1.5.0 inside the extension.
+
+### Upgrade
+
+1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.4.1 to 1.5.0
+   ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
+   Run `opentide validate` and follow the steps that apply to you.
+
 ### Added
 
-- **SentinelOne S1QL.** `.s1ql` files are the `s1ql` language, and a SentinelOne rule's single-event
-  query and correlation sub-queries are highlighted as S1QL 2.0. opentide 1.5.0 and later checks and
-  colours them through the language server. A hunt's search is PowerQuery and stays plain
-  ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
-- **Sigma.** `.sigma` files open as the `sigma` language, with comments and brackets, and opentide 1.5.0
-  and later checks, colours and completes them as you type. A HarfangLab rule's `sigma` block is checked
-  against HarfangLab's own log sources, fields and modifiers by the same opentide, with no change here
+- **Sigma.** `.sigma` files are checked, coloured and completed as you type. A HarfangLab rule's
+  `sigma` block is checked against what HarfangLab accepts
   ([opentide#1561](https://github.com/opentidehq/opentide/issues/1561)).
+- **SentinelOne S1QL.** `.s1ql` files and the queries of SentinelOne rules are highlighted and
+  checked as S1QL 2.0. A hunt's PowerQuery is checked too, and has no highlighting of its own
+  ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
+
+### Changed
+
+- **The extension carries opentide 1.5.0.** The editor, and the commands run with no opentide
+  installed, get its checks, its fixes and its faster language server
+  ([opentide 1.5.0](https://github.com/opentidehq/opentide/releases/tag/v1.5.0)).
+- **The opentide skills cover opentide 1.5.0.** The bundled skills move from 2.5.4 to 2.6.3, with
+  HarfangLab's Sigma rules, SentinelOne's S1QL 2.0 and pull-request staging on every platform
+  ([opentidehq/skills#75](https://github.com/opentidehq/skills/pull/75)).
 
 ## [1.4.2] - 2026-12-20
 

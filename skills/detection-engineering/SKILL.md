@@ -1,5 +1,6 @@
 ---
 name: detection-engineering
+license: EUPL-1.2
 description: Detection engineering lifecycle across the opentide threat → objective → rule sequence and the operational practice of converting validated hunting queries into production detection rules. Encodes hunting-vs-detection trade-offs, hunt-to-rule conversion (7-step process with FP reduction, entity mapping, NRT compliance, response actions), platform pairing matrix (Microsoft KQL split, Splunk SPL, vendor consoles), maturity progression, PR scope discipline, and quality bars. Use when planning multi-phase detection work, sequencing object types in opentide content repos, reviewing PR scope, or operationalising hunts into detection rules.
 ---
 
@@ -161,7 +162,7 @@ FILTER OUT (account IN ["svc_monitoring", "svc_backup"])
 // --- END ENVIRONMENT FILTERS ---
 ```
 
-> For platform-specific filter syntax (`where not(...)` in KQL, `NOT` in SPL, exclusion predicates in FQL/DVQL), see the relevant language/platform skill.
+> For platform-specific filter syntax (`where not(...)` in KQL, `NOT` in SPL, exclusion predicates in FQL/S1QL), see the relevant language/platform skill.
 
 ### Step 4 — Test with the frequency lookback
 

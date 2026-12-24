@@ -1,5 +1,6 @@
 ---
 name: google-secops
+license: EUPL-1.2
 description: Google Security Operations (Google SecOps, formerly Chronicle) detection engineering in YARA-L 2.0 — UDM events and the entity graph, single-event versus multi-event rules, match windows, outcome and risk score, condition counting, reference lists and data tables, curated detections versus custom rules, run frequency and retrohunts, UDM search. Covers YARA-L idioms and pitfalls, how opentide assembles a rule from the sections of a configurations.google_secops block plus derived meta, the Chronicle API v1 deploy flow and its ru_ rule id in deployment state, DELETION archive versus delete, what the offline engine and --live verifyRuleText each catch, opentide query through udmSearch, and UDM principal/target/src alignment with other platforms. Use when authoring or reviewing google_secops configurations or google_secops hunts in opentide detection rules, or translating a detection from KQL, SPL or CQL into YARA-L.
 ---
 
@@ -270,23 +271,49 @@ applies to the two `_CUSTOMIZABLE` frequencies only.
 2. **Create**: `POST …/rules`, record the returned `ru_<uuid>` in
    `.opentide/states/deployment/`, then set the run state through
    `rules/{id}/deployment`. A create is never resent after a 5xx or no answer
-   (`google_secops_create_unconfirmed`): check the console before rerunning.
+   (`google_secops_create_unconfirmed`): the next run finds it by its marker and
+   adopts it (below).
 3. **Update** a bound rule: read it and its deployment, unarchive if archived, then
    update the text, the data access `scope` and the run state, each only where it
    differs. An unchanged text is not resent, so the rule keeps its revision. An
    `etag` mismatch is `google_secops_rule_conflict`.
-4. A bound rule that returns 404 is recreated (`google_secops_rule_recreated`;
-   its old detections are not carried over), or forgotten when retiring
-   (`google_secops_rule_missing`). Under `DELETION`, a `NOT_FOUND` is gone only
+4. A bound rule that returns 404 is looked up by its marker first and a copy
+   found is adopted; otherwise it is recreated (the row is noted `recreated:
+   missing on tenant`; old detections are not carried over), or forgotten when
+   retiring (a deletion: `google_secops_rule_missing`; a disable:
+   `external_id_missing`). Under `DELETION`, a `NOT_FOUND` is gone only
    once the instance's rule list (every page) answers without the rule, since a
    wrong `project`, `location` or `instance` answers `NOT_FOUND` too: the row is
    then `skipped`, `already gone from the tenant`. A list that names the rule or
    fails (a page that is not a JSON object, a page token seen before) fails it and keeps the
    binding.
 
-Deploy never finds a rule by name, and lists rules only to confirm a
-`DELETION`'s `NOT_FOUND`: **commit `.opentide/states/deployment/`**, or the next
-run creates a duplicate.
+Deploy never finds a rule by name: **commit `.opentide/states/deployment/`**,
+which is how every later update goes by id.
+
+### Pull-request staging
+
+From the release after opentide 1.4.1, a pull request's `PREVIEW` job creates
+rules as well as updating them.
+
+- **Marker.** `opentide_uuid = "<uuid>"` in the rule's `meta:`, which every
+  release that deployed to Google SecOps (0.28.0 on) has written, so earlier
+  staging copies are found too. Do not edit it out in the console: the rule is
+  then not found, and a create follows.
+- **Find before create.** A rule with no recorded id is looked up by that entry
+  in the instance's rules (`GET rules?view=FULL`, every page, once per tenant per
+  run). None: created. One: adopted, then updated (or disabled, archived or
+  deleted, as the status says) and its `ru_` id recorded
+  (`google_secops_rule_adopted`, `adopted: true` in `--json`).
+- **Several** rules with the marker fail the rule
+  (`google_secops_rule_duplicated`): nothing is written until all but one (or all)
+  are archived or deleted on the instance.
+- **A failed listing** fails the rule (`google_secops_rule_lookup_failed`) and
+  never leads to a create.
+- **Closed unmerged.** `opentide deploy retire-staging` deletes the staging copy of a pull request
+  closed without merging, from the pull request's inflight id record, after reading the rule by its
+  id and checking it carries the marker: a copy without the marker is left, and one the tenant no
+  longer holds counts as deleted.
 
 ### DELETION semantics
 
@@ -395,7 +422,7 @@ consistent (`$host`, `$user`, `$command_line`) so pivots line up.
 | 14-day window "to be safe" | Shortest window that holds the behaviour |
 | Exclusions buried in an unexplained reference list | Name the list and the reason in the description |
 | Using a retrohunt or `--rule` to test | Run the hunt form with `opentide query`, then `--live` |
-| `.opentide/states/deployment/` not committed | Commit it; deploy never adopts by name |
+| `.opentide/states/deployment/` not committed | Commit it; deploy never adopts by name, and updates go by the recorded id |
 | Assuming `src.ip` is the attacker | `principal.ip` |
 
 ---

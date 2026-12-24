@@ -1,5 +1,6 @@
 ---
 name: carbon-black-cloud
+license: EUPL-1.2
 description: VMware Carbon Black Cloud Enterprise EDR authoring guidance — distinguishes process search query syntax (CBC search language) from watchlist feeds, scheduled searches, and live response. Covers indicator vs IOC discipline, watchlist subscription model, alert override / interrupt, sensor capability boundaries, and entity identifier alignment for cross-platform correlation. Use for carbon_black_cloud-keyed configurations in opentide detection rules.
 ---
 
@@ -262,6 +263,8 @@ When CBC content lives in `configurations.carbon_black_cloud`:
 - **One rule, one Report.** opentide deploys each rule as its own Watchlist Report, titled with the rule's `name` and holding its one IOC (id = `metadata.uuid`, value = the `query`). The block has no `report` key (removed in platform-carbon-black-cloud 1.4): a block that sets it, or a `[[modifiers]]` entry of `platforms/carbon_black_cloud.toml` that writes it, fails `opentide validate` with `carbon_black_report_removed`; run `opentide migrate carbon-black-report --apply`. Two rules with the same `name` in one watchlist fail `carbon_black_report_collision`, so give each rule a distinct name. Never put several rules in one Report; group them in a watchlist instead.
 - **Sensor tier requirement** declared (Endpoint Standard vs Enterprise EDR) so reviewers can assess fitness.
 - **Retiring a rule.** `opentide deploy --prune` cannot remove a Carbon Black Cloud rule whose file was deleted; it says so, and the rule must be removed in the Carbon Black Cloud console by hand. Retire a rule through its `DELETION` status instead of deleting the file.
+- **One organization, one watchlist per tenant.** Two tenants with the same console `url` and `org_key` are one organization. A rule that resolves to the same watchlist on both fails `opentide validate` and the deploy (`carbon_black_tenant_watchlist_shared`): give the staging tenant its own `setup.watchlist`.
+- **Pull-request staging.** A pull request's `PREVIEW` job creates, updates, disables and deletes here as the production job does: the rule's address is derived from its UUID (the Report id), so a rerun finds the rule an earlier run created, and the job records that address in the pull request's inflight id record (`.opentide/inflight/deployment/`). **Closed unmerged:** `opentide deploy retire-staging` deletes the staging copy of a pull request closed without merging, from its inflight id record, after listing the org's watchlists (not feed subscriptions) and finding the one report whose only IOC is the rule's UUID. A report that holds other IOCs too is left, never edited. A copy the default branch deploys to a tenant of the same organization that accepts `RELEASE` is left.
 - Coordinate with `opentide-rule` for placement and `detection-engineering` for lifecycle.
 
 ---

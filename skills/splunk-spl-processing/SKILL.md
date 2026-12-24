@@ -1,5 +1,6 @@
 ---
 name: splunk-spl-processing
+license: EUPL-1.2
 description: >-
   Splunk Enterprise and Enterprise Security SPL authoring for detection engineering —
   index/sourcetype/time discipline, tstats/CIM acceleration, ESCU macro layers, managed `[[macros]]`, ES
@@ -171,7 +172,7 @@ ESCU vs tenant macro mapping: `references/CIM-Data-Models.md`.
 | Mode | Guidance |
 |---|---|
 | Scheduled | Default. Supports heavy `tstats`, summary indexes, long lookback. Align cron to lookback + ingestion lag. |
-| Real-time | Continuous window (1–5 min). Avoid `join`, large subsearches, unbounded `values()`. |
+| Real-time | Continuous window (1–5 min). Avoid `join`, large subsearches, unbounded `values()`. In opentide, `scheduling.type: Real Time` holds one search slot for as long as the rule is enabled; its `timerange.lookback` is the window (`rt-1h`), and an `earliest` or `latest` that is not a real-time one (`latest: now`) never runs (`splunk_real_time_bounds`). Before opentide 1.5.0 these rules deployed and never ran. |
 | Throttling | Mandatory on production rules — set entity fields (`user`, `src`, `dest`) and duration. |
 
 ### Notable and RBA field shaping
@@ -335,7 +336,7 @@ Paths are under `configurations.splunk`; the resolved schema is authoritative.
 | `query` | SPL block scalar — follow this skill |
 | `trigger.condition` / `comparator` / `threshold` | Splunk `counttype`, `relation`, `quantity`: match count before alert |
 | `trigger.throttling.fields` / `.duration` | Entity dedup — mirror ES throttling |
-| `scheduling.schedule.cron` / `.frequency`, `scheduling.timerange.lookback` | Align to ingestion lag and `_index_earliest` where needed. A lookback is a whole number and `m`, `h` or `d` (`90m`, `1d`): `opentide validate` refuses `1w`, `hourly` and a signed `-5m` |
+| `scheduling.schedule.cron` / `.frequency`, `scheduling.timerange.lookback` | Align to ingestion lag and `_index_earliest` where needed. A lookback is a whole number and `m`, `h` or `d` (`90m`, `1d`): `opentide validate` refuses `1w`, `hourly` and a signed `-5m`. A frequency Splunk refuses (`90m`, `30h`, `31d`) fails with `splunk_frequency`: write it as `cron` |
 | `actions.notable.event.title` / `.description` | Splunk notable field substitution: a field name wrapped in dollar signs. Syntax example only — not an environment variable, and this skill does not read one. |
 | `actions.notable.drilldown.name` / `.search` | Secondary investigation search |
 | `actions.risk.risk_objects[]` | `field`, `type`, `score` — document score rationale (AP-S10) |
@@ -348,9 +349,10 @@ Description, tuning narrative, severity, and response procedure → MDR `descrip
 ### What `opentide deploy` writes to Splunk
 
 - **The search is the `query` as written.** opentide appends nothing: no `eval`, no mapping macro, no environment-specific pipe. Macro calls stay calls on the tenant; validation expands them only to read the SPL. Releases before 1.0 appended an `MDR_UUID`/`MDR_status` eval and a site-specific mapping macro; current releases do not, so never add them to a query, and remove them from an older rule's SPL if they were copied in.
-- **The description gets a last line, `opentide rule <uuid>`.** opentide writes it; do not put it in the MDR `description` yourself, and do not edit it in Splunk. It is how a deploy finds and deletes the saved search a renamed rule left behind. A saved search written by an older release has no such line until it is deployed again. A copy the deploy cannot list or delete fails the rule with `splunk_renamed_search_not_deleted`; the next deploy finds it again.
+- **The description gets a last line, `opentide rule <uuid>`.** opentide writes it; do not put it in the MDR `description` yourself, and do not edit it in Splunk. It is how a deploy knows its own saved searches, and finds the one a renamed rule left behind. From 1.5.0 a deploy never replaces or deletes a saved search without that line, since a person may have made it: the rule fails with `splunk_saved_search_name_taken`. Rename the rule or that saved search. When it is the rule's own, from a release before 1.0 say, a person adds the line to its description in Splunk, then deploys again. A copy the deploy cannot list or delete fails the rule with `splunk_renamed_search_not_deleted`; the next deploy finds it again.
 - **`alert.managedBy` is written empty.** opentide no longer fills it; a redeploy clears an older value.
 - **Unchanged saved searches are not rewritten.** A deploy compares each setting it would send with the saved search on the tenant and reports a match as `unchanged`. A setting removed from the `configurations.splunk` block keeps its value in Splunk: clear it there.
+- **Pull-request staging.** A pull request's `PREVIEW` job creates, updates, disables and deletes here as the production job does: the rule's address is derived from its title (the saved search's name, with ` - Rule` for a correlation search), so a rerun finds the rule an earlier run created, and the job records that address in the pull request's inflight id record (`.opentide/inflight/deployment/`). **Closed unmerged:** `opentide deploy retire-staging` deletes the staging copy of a pull request closed without merging, from its inflight id record, after reading the saved search of the recorded name in the tenant's app and finding `opentide rule <uuid>` as its description's last line. Splunk's own not-found counts as deleted. Search macros (`[[macros]]`) stage too: the job records each one by name in `.opentide/inflight/splunk-macros/<tenant>.json` and finds it again by name, and `retire-staging` deletes it when the change closes unmerged, once the tenant's state file does not name it and the stanza is removable (not shipped by its app) and called by no saved search or macro. A macro the default branch also defines on a tenant that accepts `RELEASE` is handed to production instead: left on the tenant and kept in the record, and the next production deploy takes it into `.opentide/states/splunk-macros/`.
 - Check a rule before deploying with `opentide validate` (offline SPL engine) and `opentide validate query --live` against a tenant when one is configured.
 
 ### Search macros: `[[macros]]`

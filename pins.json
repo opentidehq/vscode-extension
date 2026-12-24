@@ -56,14 +56,19 @@
     "budgetBytes": 20971520,
     "targetBytes": 16777216,
     "recordedBytes": 19779500,
-    "growthLimit": 0.1
+    "growthLimit": 0.1,
+    "budgetOverrideBytes": {
+      "opentide": "1.5.0",
+      "bytes": 23068672,
+      "reason": "opentide 1.5.0 adds the Sigma and S1QL engines and the OCSF catalogue to both WebAssembly modules"
+    }
   },
   "skills": {
     "$comment": "The opentide skills (opentidehq/skills, EUPL-1.2), contributed to VS Code's agents through contributes.chatSkills (SPEC §12). Pinned by commit, which the archive URL names, and by contentSha256: the digest scripts/skills-lib.mjs computes over the files of skills/ and LICENSE (GitHub does not promise its archive bytes stay the same, the files of a commit do). `npm run skills -- --print-digest` prints it. version is plugin.json's at that commit (not tagged upstream: the latest tag is v2.1.0).",
     "repository": "opentidehq/skills",
-    "version": "2.5.4",
-    "commit": "cd7beef5013a4bbca7ff2a6a292e3a80722fef7e",
-    "url": "https://github.com/opentidehq/skills/archive/cd7beef5013a4bbca7ff2a6a292e3a80722fef7e.zip",
-    "contentSha256": "c3fe48a867efc364c67a0e3063a07b6c3e4bdd30b2bf41e1e7c0b8498565885d"
+    "version": "2.6.3",
+    "commit": "b7ae7d67a9550a96f33bce48b85fd5b121ea2148",
+    "url": "https://github.com/opentidehq/skills/archive/b7ae7d67a9550a96f33bce48b85fd5b121ea2148.zip",
+    "contentSha256": "56224d56d03d1e75162f2765cc5bf3cc5bdeaaad8d6436e39b161ab141e9af96"
   }
 }

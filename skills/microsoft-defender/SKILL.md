@@ -1,5 +1,6 @@
 ---
 name: microsoft-defender
+license: EUPL-1.2
 description: Microsoft Defender XDR advanced hunting and custom detection rules — Device*/Email*/Identity* table schemas, Timestamp discipline, ProcessUniqueId vs PID for temporal joins, FileProfile() prevalence enrichment, AdditionalFields parsing, required output columns, NRT constraints, and the opentide configurations.microsoft_defender block on the Microsoft Graph beta custom detection API (schedule frequency and lookback, alert template, entity mappings, automated actions, device-group scope, incident correlation, exclusions, uuid-addressed deploy). Always pair with kusto-query-language for language-level optimisation. Use for configurations.microsoft_defender blocks in opentide detection rules and Defender-first hypotheses.
 ---
 
@@ -301,27 +302,10 @@ Drop the comment header for an NRT rule.
 
 ## 9. Common Defender errors
 
-| Error pattern | Cause | Fix |
-|---|---|---|
-| `The query references unknown table` | Table not in tenant schema | Verify against tenant table reference |
-| `Failed to resolve column` | Column doesn't exist in this table | Look up correct column |
-| `TimeGenerated > ago(7d)` rejected | Wrong time field | Replace with `Timestamp` |
-| `Query exceeds the allowed limits` | Too many rows / too long | Add `take`, `summarize`, tighter time filter |
-| `Entity 'Machine' must be mapped with between 1 and 4 identifiers` (`'User'` for accounts), on the deploy that enables a rule | A mapping sets five or more fields | Split it in two (`microsoft_defender_entity_identifier`) |
-| `Dynamic properties in alertTitle and alertDescription must not exceed 3 fields`, on enable | A fourth `{{Column}}` in the alert title or description | Move the extra columns to `alert.custom_details` (`microsoft_defender_placeholder_limit`) |
-| HTTP 429 | Rate limit exceeded | Wait ~65 s; stop if persistent |
-
-### Forensic lookback
-
-| Hunt category | Default lookback | Rationale |
-|---|---|---|
-| Persistence mechanisms | 30 days | Defender retention cap |
-| Lateral movement | 30 days | Active movement |
-| Initial access / phishing | 14–30 days | Campaign windows |
-| Active C2 beaconing | 7 days | Current state |
-| Data exfiltration | 7–14 days | Recent activity, high data volume |
-
-> Defender retention is typically capped at 30 days. Sentinel allows longer lookbacks via the same `Device*` tables ingested through the M365 Defender connector — when 30 days is insufficient, write a Sentinel-side query against the same logical schema.
+Error messages with their cause and fix, and the default lookback per hunt category, are in
+[references/Common-Errors.md](references/Common-Errors.md). Two to know up front: Defender's time
+column is `Timestamp`, not `TimeGenerated`, and on HTTP 429 wait about 65 seconds and stop if it
+persists. Retention is typically 30 days.
 
 ---
 
@@ -439,90 +423,35 @@ The Sentinel exclusion shape: `query` (a KQL fragment appended after the base qu
 
 ### Example
 
-```yaml
-configurations:
-  microsoft_defender:
-    schema: platform::microsoft_defender::1.0
-    status: STAGING
-    query: |
-      DeviceProcessEvents
-      | where FileName =~ "powershell.exe" and ProcessCommandLine has "-enc"
-      | project Timestamp, DeviceId, ReportId, DeviceName, AccountSid, AccountName,
-          AccountDomain, ProcessCommandLine
-    schedule:
-      frequency: 1H
-      lookback: 4H  # beta-only
-    alert:
-      severity: High
-      recommendation: Decode the command line and review the device timeline.
-      techniques: [T1059.001]
-      custom_details:
-        CommandLine: ProcessCommandLine
-      grouping: single_alert  # beta-only
-    entities:
-      hosts:
-        - device_id: DeviceId
-          name: DeviceName
-      accounts:
-        - sid: AccountSid
-          name: AccountName
-          nt_domain: AccountDomain
-    actions:
-      initiate_investigations:
-        - device_id: DeviceId
-    scope:
-      device_groups: [Tier 0]
-    incident:  # beta-only
-      exclude_from_correlation: false
-```
+A complete rule block, with its query, is in
+[references/Block-Example.md](references/Block-Example.md).
 
 ### Validation codes
 
-| Code | Rejects |
-|---|---|
-| `microsoft_defender_schema` | `schema` other than `platform::microsoft_defender::1.0` |
-| `microsoft_defender_frequency` | `schedule.frequency` not `NRT`, `<n>H` or `<n>D` |
-| `microsoft_defender_lookback` | `schedule.lookback` malformed, set with `NRT`, shorter than `frequency`, or over 30 days |
-| `microsoft_defender_severity` | `alert.severity` outside `Informational`…`Critical` |
-| `microsoft_defender_grouping` | `alert.grouping` not `alert_per_event` or `single_alert` |
-| `microsoft_defender_custom_details` | `alert.custom_details` not a map of non-blank names to strings |
-| `microsoft_defender_custom_details_limit` | more than 20 custom details (Graph refuses a 21st), or names alone over 4 KB (Defender drops every detail from such an alert) |
-| `microsoft_defender_placeholder_limit` | more than three distinct `{{Column}}` columns in the alert title or in the description (Graph refuses a fourth when it enables the rule) |
-| `microsoft_defender_entity_kind` | an unknown kind under `entities` |
-| `microsoft_defender_entity_mapping` | a kind that is not a list, an empty mapping, or a field not of its kind |
-| `microsoft_defender_entity_identifier` | a mapping that sets more than four fields |
-| `microsoft_defender_action_kind` | an unknown action under `actions` |
-| `microsoft_defender_action_target` | an empty action list, an empty target, a field not of its action, or empty `device_groups` |
-| `microsoft_defender_isolation_type` | `isolation_type` not `full` or `selective` |
-| `microsoft_defender_column` | a blank column name |
-| `microsoft_defender_column_not_in_output` | a column the block names (entity field, action column, custom detail, alert `{{Column}}`) that the query's inferred output lacks — case-sensitive, with a suggestion |
-| `microsoft_defender_required_columns` | an output that lacks `Timestamp`, `DeviceId`, `ReportId` or another column a custom detection needs |
-| `microsoft_defender_scope` | `scope` not a non-empty `device_groups` list |
-| `microsoft_defender_incident` | `incident` not `{exclude_from_correlation: <boolean>}` |
-
-`microsoft_defender_no_entities`, `microsoft_defender_impacted_asset_identifier` (a device or account mapping with no strong identifier) and `microsoft_defender_column_type` (an entity mapped from a `dynamic`, `datetime`, `bool` or `timespan` column) are warnings, and `microsoft_defender_unprojected_output` (the query returns columns the block does not use) a note: advisories, never rejections. `validate --strict` and `lint --strict` fail on every warning. `microsoft_defender_custom_details_limit`, `microsoft_defender_placeholder_limit`, the four-field limit and the 30-day lookback are errors since opentide 1.3.0 (the two limits were warnings in 1.2): Graph refuses each when it creates the rule or, for most, only when it first enables it, so a rule deployed disabled can pass and fail later. `microsoft_defender_column_not_in_output` and `microsoft_defender_required_columns` are errors too. The output checks run offline, in `validate`, `lint` and the editor, and report nothing when the engine cannot infer the query's output (an unknown table or function, `evaluate`, `bag_unpack`). Run `opentide explain <code>` for any of them.
+Most block faults are errors, including a column the query's output lacks
+(`microsoft_defender_column_not_in_output`, case-sensitive). The advisories (no entities, a weak
+impacted-asset identifier, an entity column of the wrong type) are warnings, and
+`microsoft_defender_unprojected_output` is a note. The output checks report nothing when the query's
+output cannot be inferred, so silence there is not a pass. `opentide explain <code>` describes any
+code; the full table is in [references/Validation-Codes.md](references/Validation-Codes.md).
 
 ### Deploy
 
-The Defender rule id **is** `opentide-` followed by the rule's `metadata.uuid` (lowercase, canonical), e.g. `opentide-8f3c4a7e-…`: the create body's `id` and the `{id}` of every update and delete. Graph refuses a rule id that begins with a digit, so opentide 1.0.0, which sent the bare uuid, could not deploy most rules ([opentide#1886](https://github.com/opentidehq/opentide/issues/1886)). There is **no deployment state** for this platform — nothing is read from or written to `.opentide` state, and no Defender id is stored anywhere. Never change a deployed rule's `metadata.uuid`: Defender would see a new rule.
+- `PREVIEW`, `RELEASE` and `UNIVERSAL` all deploy the rule **enabled**, automated actions included.
+  `DISABLEMENT` sends `disabled`, `DELETION` deletes, `INERT` sends nothing.
+- The Defender rule id **is** `opentide-<metadata.uuid>`. There is no deployment state for this
+  platform. Never change a deployed rule's `metadata.uuid`: Defender would see a new rule.
+- Deploy reads each rule by that id, writes nothing when the tenant already holds it (`unchanged`),
+  and overwrites a change made in the portal. It never touches rules under other ids.
+- `microsoft_defender_rule_conflict`: another rule holds the display name or alert title. **Delete**
+  it in the portal, or rename both; disabling it does not free the names.
+- **Closed unmerged:** `opentide deploy retire-staging` deletes the staging copy of a pull request
+  closed without merging, from its inflight id record, with one `DELETE` of `opentide-<uuid>`,
+  opentide's own id namespace, and no read first (any other id is left). Only Graph's own not-found
+  counts as deleted.
 
-| Status strategy | Calls | Graph `status` |
-|---|---|---|
-| `PREVIEW`, `RELEASE`, `UNIVERSAL` | `GET {base}/opentide-<uuid>`; when the tenant already holds the rule as the deploy would write it, nothing is written (row `unchanged`); otherwise `PATCH {base}/opentide-<uuid>`. On `404` (to the `GET` or the `PATCH`), `POST {base}` with `id`; if that `POST` answers `409`, one more `PATCH` — never a second `POST`: it updates a rule created concurrently, and when it answers `404` too, another rule most likely holds the display name or alert title (`microsoft_defender_rule_conflict`) | `enabled` |
-| `DISABLEMENT` | `GET`, then `PATCH {base}/opentide-<uuid>` with the update and the status unless the tenant already holds it so (`unchanged`); on `404` nothing is created (`microsoft_defender_rule_absent`, skipped) | `disabled` |
-| `DELETION` | `DELETE {base}/opentide-<uuid>`; a `404` is skipped, `no rule opentide-<uuid> on the tenant` (a rule 1.0.0 deployed under the bare uuid may still run: delete it in the portal) | — |
-| `INERT` | none | — |
-
-- Deploy reads each rule by its id and never lists remote rules or matches display names. Any answer to the `GET` other than `200` or `404` (a `403`, a `5xx` after retries) fails the rule with `tenant_refused` and writes nothing.
-- The comparison ignores the members Graph writes itself (`id`, `createdDateTime`, `lastRunDetails`, `contentProvenance`, …) and reads durations by their value (`P1D` is `PT24H`). When a deploy writes a rule the tenant held, the `microsoft_defender_rule_updated` event lists in `changed` the Graph paths that differed (`schedule.frequency, detectionAction.alertTemplate.entityMappings`): a change made in the portal shows there before the deploy replaces it. The row's `action` is `create`, `update` or `unchanged`.
-- Defender sets `autoDisabled` on a rule that keeps failing; the next deploy with an active status sends `enabled` again.
-- Any other non-2xx answer fails that rule on that tenant; deploy continues with the other tenants and rules and exits `1`.
-- `--prune` retires a rule removed from the repository by `DELETE {base}/opentide-<uuid>`: only rules opentide deployed.
-- `microsoft_defender_rule_conflict` (the row's `error` starts with the code): the create was refused (`409`), most likely because another rule has the same display name or alert title — usually one an earlier opentide release created (under the bare uuid in 1.0.0, or in 0.x), or one made by hand. Graph keeps a **disabled** rule's name and alert title reserved, and the alert title defaults to the name, so the fix is to **delete** that rule in the Defender portal (simplest), or rename **both** its name and its alert title; never just disable it or rename it. Deploy never touches rules under other ids, so the same applies when upgrading: delete the rules earlier releases created (or rename both their name and alert title) before the first deploy.
-- `generate extract defender` writes one file per uuid: a bare-uuid rule beside its `opentide-<uuid>` copy is skipped (`defender_import_rule_skipped`).
-- `opentide deploy --dry-run` shows the `PATCH` an update would send (`api_request`, and each tenant's under `bodies`). With the tenant's credentials set it also signs in and sends the `GET` for each rule it would create, update or disable (never a write), and each row says `create`, `update` or `disable` with the paths it would change, `unchanged`, or `absent` (`outcome` and `changed` in `--json`). A read that fails warns `microsoft_defender_rule_unread` and leaves that row as planned. Without credentials it makes no call.
-
-Tenants live in `.opentide/configurations/platforms/microsoft_defender.toml`, with an Entra app registration's `tenant_id` and `client_id`, and either its `client_secret` (the default) or, with `auth = "oidc"`, workload identity federation and no stored secret: `oidc_request_url` with `oidc_request_token` (GitHub Actions; the job needs `permissions: id-token: write`), `federated_token`, or `federated_token_file`; the app registration then needs a federated credential with audience `api://AzureADTokenExchange`. Deploy and the credentialed dry run need `CustomDetection.ReadWrite.All`; live query checks and `opentide query` run through Graph advanced hunting, which needs `ThreatHunting.Read.All`.
+Read [references/Deployment.md](references/Deployment.md) for the calls per status strategy, the dry
+run, pull-request staging, and the tenant's sign-in options and permissions.
 
 ### Query checks and hunting
 

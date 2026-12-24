@@ -2,6 +2,8 @@
 
 Field names for SentinelOne Deep Visibility event search. DVQL fields use dot-notation namespaces. Always verify against your console's schema — fields evolve between agent versions.
 
+> **Console searches only.** DVQL is the Deep Visibility language (S1QL 1.0). A STAR rule body in an opentide `configurations.sentinel_one` block is S1QL 2.0 (`event.type = 'Process Creation' AND tgt.process.name contains:anycase 'cmd.exe'`), with its own field namespace (`src.process.*`, `tgt.process.*`, `event.dns.request`, …) and operators: this file's operators (`Is`, `ContainsCIS`, `Matches`, `In Contains`, …) are `s1ql_legacy_operator` errors in a rule body, and the conversion table is in `SKILL.md` section 2. A hunt (`system: sentinel_one`) and `opentide query --platform sentinel_one` are PowerQuery.
+
 > **Rule**: Never fabricate DVQL field names. If a field is not listed here, verify it in the SentinelOne console Deep Visibility query builder before using it.
 
 ---
@@ -136,7 +138,7 @@ DVQL queries can filter by `EventType` or by field presence. Common event types:
 
 ---
 
-## DVQL operators
+## DVQL operators (S1QL 1.0: not valid in a rule body)
 
 | Operator | Syntax | Notes |
 |---|---|---|
