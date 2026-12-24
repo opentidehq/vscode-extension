@@ -1,6 +1,6 @@
 # CI for the extension (#2): the checks every commit passes, the VS Code integration, Restricted Mode and
 # WASI module and engine (WASM) tests on {ubuntu, macos, windows} x {the engines.vscode floor, stable,
-# insiders} (Xvfb on Linux), the tests against the pinned opentide, and the universal package (the only one:
+# insiders on main only} (Xvfb on Linux), the tests against the pinned opentide, and the universal package (the only one:
 # the extension runs the user's own opentide, else its WASI module) with its smoke test and size report.
 #
 # Actions are pinned by commit SHA with the version in a comment; Dependabot (github-actions) bumps them.
@@ -110,9 +110,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        # floor: the engines.vscode minimum in package.json.
-        vscode: [floor, stable, insiders]
-    # Insiders breaks now and then for reasons of its own: report it, don't block on it.
+        # floor: the engines.vscode minimum in package.json. Insiders breaks now and then for reasons of its
+        # own, so it never blocks, and a pull request does not run it: a push to main does.
+        vscode: ${{ fromJSON(github.event_name == 'pull_request' && '["floor", "stable"]' || '["floor", "stable", "insiders"]') }}
     continue-on-error: ${{ matrix.vscode == 'insiders' }}
     defaults:
       run:

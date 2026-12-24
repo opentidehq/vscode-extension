@@ -813,7 +813,7 @@ The targets the design is held to. CI checks three of them: the quick search key
 | Restricted Mode | `scripts/test-restricted.mjs` (VS Code with workspace trust on, a fresh user-data-dir) | Only the language server starts; no restricted setting is read; no subprocess is spawned |
 | Packages | Smoke test (§3): linux-x64 in CI, every target in `publish.yml` | Install, `doctor --offline`, LSP `initialize` host and engine |
 
-CI runs the integration tests on {ubuntu, macos, windows} × {minimum engine, stable, insiders}, with Xvfb on Linux, as #2 says.
+CI runs the integration tests on {ubuntu, macos, windows} × {minimum engine, stable}, and insiders on a push to `main`, with Xvfb on Linux, as #2 says.
 
 **Open work:** contract tests that validate each document against its `output_schema` (and types generated from them); webview tests with Playwright against the built bundles, with axe accessibility checks; the performance budgets above, measured in CI.
 

@@ -46,7 +46,7 @@ node summary.mjs results
 ```
 
 In CI, `.github/workflows/repro-webview-stall.yml` runs it on Ubuntu, macOS and Windows, with VS Code stable and
-Insiders. It runs on a pull request that changes the repro, or by hand ("Run workflow", with the number of
+Insiders. It runs by hand ("Run workflow", with the number of
 windows). Its summary job prints the stall rate per OS, VS Code version and arm.
 
 The summary job also prints how long healthy pages take to send their first message, per OS. That sets how low
