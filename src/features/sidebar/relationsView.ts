@@ -81,7 +81,7 @@ function refOf(arg: unknown): NodeRef | undefined {
 }
 
 export class RelationsView implements vscode.Disposable {
-  readonly tree = new NodeTree(RELATIONS_VIEW);
+  readonly tree = new NodeTree(RELATIONS_VIEW, "Details");
   private readonly disposables: vscode.Disposable[] = [this.tree];
   private target: Target | undefined;
   private pinned = false;

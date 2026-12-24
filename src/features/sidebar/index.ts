@@ -116,11 +116,11 @@ export default defineFeature({
 
 class Sidebar implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
-  private readonly catalogue = new NodeTree(VIEWS.catalogue);
-  private readonly coverage = new NodeTree(VIEWS.coverage);
-  private readonly platforms = new NodeTree(VIEWS.platforms);
-  private readonly health = new NodeTree(VIEWS.health);
-  private readonly activity = new NodeTree(VIEWS.activity);
+  private readonly catalogue = new NodeTree(VIEWS.catalogue, "Catalogue");
+  private readonly coverage = new NodeTree(VIEWS.coverage, "Coverage");
+  private readonly platforms = new NodeTree(VIEWS.platforms, "Platforms & Tenants");
+  private readonly health = new NodeTree(VIEWS.health, "Health");
+  private readonly activity = new NodeTree(VIEWS.activity, "Activity");
   private groupBy: GroupBy;
   private filter: string | undefined;
   private healthOnline = false;
@@ -345,8 +345,10 @@ class Sidebar implements vscode.Disposable {
       resolved && !availability.available && availability.code === "editor-only",
     );
     setContext("opentide.sidebar.filtered", Boolean(this.filter));
-    // Named for the exception: until the extension runs the key is unset, and the views are laid out as for a
-    // repository. A view that only appeared later would open at a fraction of its size.
+    // Named for the exception: until the extension runs the keys are unset, and the views are laid out as for a
+    // trusted repository. A view that only appeared later (VS Code's own `isWorkspaceTrusted` comes seconds
+    // after the first layout) would move the others, and open at a fraction of its size.
+    setContext("opentide.sidebar.untrusted", !this.ctx.trust.isTrusted);
     void this.ctx.folders
       .ready()
       .then(() => setContext("opentide.sidebar.noRepository", this.ctx.folders.all.length === 0));

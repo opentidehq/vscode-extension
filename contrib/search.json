@@ -234,7 +234,7 @@
           "contextualTitle": "opentide",
           "icon": "$(search)",
           "when": "opentide.search.panelOpen && !virtualWorkspace",
-          "initialSize": 4
+          "initialSize": 700
         }
       ]
     },

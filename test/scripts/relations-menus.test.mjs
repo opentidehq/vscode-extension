@@ -93,6 +93,16 @@ describe("the Details view in the manifest", () => {
     assert.match(welcomes[1].contents, /\(command:workbench\.trust\.manage\)/);
   });
 
+  it("has the names the code gives the views: VS Code shows an empty title for a described view without one", () => {
+    const root = new URL("../../src/features/sidebar/", import.meta.url);
+    const code = ["index.ts", "relationsView.ts"]
+      .map((f) => readFileSync(new URL(f, root), "utf8"))
+      .join("\n");
+    const titles = [...code.matchAll(/new NodeTree\([\w.]+, "([^"]+)"\)/g)].map((m) => m[1]).sort();
+    const names = views.opentide.filter((v) => v.id.startsWith("opentide.sidebar.")).map((v) => v.name);
+    assert.deepEqual(titles, names.sort());
+  });
+
   it("turns the CodeLens on by default, with a setting to turn it off", () => {
     const sections = Array.isArray(configuration) ? configuration : [configuration];
     const setting = sections.map((s) => s.properties?.["opentide.relations.codeLens"]).find(Boolean);

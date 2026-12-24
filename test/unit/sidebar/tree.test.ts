@@ -16,7 +16,7 @@ describe("NodeTree refreshes", () => {
   let fired: (TreeNode | TreeNode[] | undefined)[];
 
   beforeEach(() => {
-    tree = new NodeTree("test.view");
+    tree = new NodeTree("test.view", "Test");
     fired = [];
     tree.onDidChangeTreeData((e) => fired.push(e));
   });

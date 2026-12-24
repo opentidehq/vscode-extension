@@ -80,11 +80,16 @@ export class NodeTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispo
   readonly onDidChangeTreeData = this.emitter.event;
   readonly view: vscode.TreeView<TreeNode>;
 
-  constructor(viewId: string) {
+  /**
+   * `title` is the view's name in the manifest. VS Code sends the title along with the description, and one
+   * nobody set is empty: a collapsed view that got a description before it was first opened lost its name.
+   */
+  constructor(viewId: string, title: string) {
     this.view = vscode.window.createTreeView(viewId, {
       treeDataProvider: this,
       showCollapseAll: true,
     });
+    this.view.title = title;
   }
 
   get nodes(): readonly TreeNode[] {

@@ -122,7 +122,10 @@ describe("welcome views across features", () => {
       if (view.id === "opentide.sidebar.relations") continue;
       for (const key of ["opentide.sidebar.noRuntime", "opentide.sidebar.editorOnly"])
         assert.ok(!canShow(view.when, { ...usable, [key]: true }), `${view.id} with ${key}`);
-      assert.ok(!canShow(view.when, { ...usable, isWorkspaceTrusted: false }), `${view.id} untrusted`);
+      assert.ok(
+        !canShow(view.when, { ...usable, "opentide.sidebar.untrusted": true }),
+        `${view.id} untrusted`,
+      );
     }
   });
 });

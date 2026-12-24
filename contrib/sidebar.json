@@ -8,14 +8,14 @@
           "name": "Catalogue",
           "contextualTitle": "opentide",
           "icon": "$(library)",
-          "initialSize": 5
+          "initialSize": 1000
         },
         {
           "id": "opentide.sidebar.relations",
           "name": "Details",
           "contextualTitle": "opentide",
           "icon": "$(list-selection)",
-          "initialSize": 4,
+          "initialSize": 900,
           "when": "workspaceFolderCount > 0 && !opentide.sidebar.noRepository"
         },
         {
@@ -24,7 +24,8 @@
           "contextualTitle": "opentide",
           "icon": "$(layers)",
           "visibility": "collapsed",
-          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && !virtualWorkspace && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly"
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.platforms",
@@ -32,7 +33,8 @@
           "contextualTitle": "opentide",
           "icon": "$(server)",
           "visibility": "collapsed",
-          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && !virtualWorkspace && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly"
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.health",
@@ -40,7 +42,8 @@
           "contextualTitle": "opentide",
           "icon": "$(heart)",
           "visibility": "collapsed",
-          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && !virtualWorkspace && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly"
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.activity",
@@ -48,7 +51,8 @@
           "contextualTitle": "opentide",
           "icon": "$(history)",
           "visibility": "hidden",
-          "when": "workspaceFolderCount > 0 && isWorkspaceTrusted && !virtualWorkspace && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly"
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 300
         }
       ]
     },

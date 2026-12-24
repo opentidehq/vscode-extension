@@ -116,9 +116,7 @@ describe("Details view: problems and platforms", () => {
   it("lists where a rule runs: each platform's status and the tenants it is deployed to", () => {
     const node = platformsNode(
       facts({
-        deployment: [
-          { platform: "sentinel", tenant: "prod", deployed: true, rule_id: null },
-        ],
+        deployment: [{ platform: "sentinel", tenant: "prod", deployed: true, rule_id: null }],
       }),
       "rel:x",
       ROOT,
