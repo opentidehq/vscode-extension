@@ -255,12 +255,12 @@
     "viewsWelcome": [
       {
         "view": "opentide.deployPlan.view",
-        "when": "opentide.deployPlan.empty == unchanged",
+        "when": "opentide.deployPlan.empty == unchanged && isWorkspaceTrusted",
         "contents": "No rule file changed, so there is nothing to deploy.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
       },
       {
         "view": "opentide.deployPlan.view",
-        "when": "opentide.deployPlan.empty == nothing",
+        "when": "opentide.deployPlan.empty == nothing && isWorkspaceTrusted",
         "contents": "The dry run found nothing to deploy with these options.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
       }
     ]

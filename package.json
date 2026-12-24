@@ -2545,12 +2545,12 @@
     "viewsWelcome": [
       {
         "view": "opentide.deployPlan.view",
-        "when": "opentide.deployPlan.empty == unchanged",
+        "when": "opentide.deployPlan.empty == unchanged && isWorkspaceTrusted",
         "contents": "No rule file changed, so there is nothing to deploy.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
       },
       {
         "view": "opentide.deployPlan.view",
-        "when": "opentide.deployPlan.empty == nothing",
+        "when": "opentide.deployPlan.empty == nothing && isWorkspaceTrusted",
         "contents": "The dry run found nothing to deploy with these options.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
       },
       {
@@ -3279,7 +3279,7 @@
           {
             "id": "create",
             "title": "Create your first detection",
-            "description": "A rule starts from a template with its placeholders marked. Go to the next one with Ctrl+Alt+. and back with Ctrl+Alt+, (comma).\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
+            "description": "A rule starts from a template. Next Placeholder (Ctrl+Alt+.) takes you to each value to fill in, and Ctrl+Alt+, goes back.\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
             "media": {
               "markdown": "media/walkthrough/create.md"
             },
