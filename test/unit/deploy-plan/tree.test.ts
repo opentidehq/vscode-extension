@@ -226,14 +226,22 @@ describe("deploy plan tree", () => {
 
   it("says in one line what the run found, in words", () => {
     const plan = planView(REAL);
-    assert.equal(planMessage(plan), "Dry run, nothing was deployed: 3 to create or update, 1 not sent.");
+    const all = { rules: "all rules", strategies: ["PREVIEW"] } as const;
+    assert.equal(
+      planMessage(plan, all),
+      "Dry run of all rules (PREVIEW), nothing was deployed: 3 to create or update, 1 not sent.",
+    );
     assert.match(
-      planMessage(plan, { platform: "splunk", tenant: "prod" }),
+      planMessage(plan, all, { platform: "splunk", tenant: "prod" }),
       /\. Showing only Splunk \/ prod\.$/,
     );
-    assert.equal(planMessage(planView(document([]))), "Dry run, nothing was deployed: no changes.");
+    assert.equal(
+      planMessage(planView(document([])), { rules: "the changed rules", strategies: ["PREVIEW", "RELEASE"] }),
+      "Dry run of the changed rules (PREVIEW + RELEASE), nothing was deployed: no changes.",
+    );
     const failing = planMessage(
       planView(document([change("splunk", "prod", "a", "create", { fails: true })], { unmatched: ["x"] })),
+      all,
     );
     assert.match(failing, /1 did not compile, 1 not found\.$/);
   });

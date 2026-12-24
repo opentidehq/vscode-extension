@@ -316,7 +316,14 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     if (this.phase === "failed") return `The preview failed: ${this.failure ?? "unknown error"}`;
     const lines: string[] = [];
     // VS Code shows no welcome beside a message: an empty plan leaves the words to the welcome.
-    if (this.plan && this.empty() === "") lines.push(planMessage(this.plan, this.filter));
+    if (this.plan && this.empty() === "")
+      lines.push(
+        planMessage(
+          this.plan,
+          { rules: this.describeSelection(), strategies: this.request.strategies },
+          this.filter,
+        ),
+      );
     if (this.phase === "cancelled")
       lines.unshift(
         this.plan
@@ -338,14 +345,18 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     return catalog ? findByUuid(catalog.objects, uuid)?.name : undefined;
   }
 
+  /** "all rules", "the changed rules", or the rule or rules that were picked. */
+  private describeSelection(): string {
+    const picked = this.request.scope === "selected" ? this.selectionLabel() : null;
+    return picked ?? (this.request.scope === "all" ? "all rules" : "the changed rules");
+  }
+
   private describeRules(): string {
     const rules = this.rules;
     if (!rules) return "";
-    const what = this.selectionLabel() ?? (this.request.scope === "all" ? "all rules" : "changed rules");
     return [
       ...(this.ctx.folders.all.length > 1 ? [path.basename(rules.folder)] : []),
-      what,
-      this.request.strategies.join(" + "),
+      this.describeSelection(),
     ].join(" · ");
   }
 

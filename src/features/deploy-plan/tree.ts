@@ -2,6 +2,7 @@
 // of each action, the summary line and the filters (SPEC §10.5). vscode-free: the view in index.ts turns
 // these nodes into tree items. A plan of 5,000 changes builds in a few milliseconds.
 import { platformName } from "../../core/platformNames";
+import type { Strategy } from "./argv";
 import type { Action, ChangeRow, PayloadRow, PlanView, SkippedRow } from "./plan";
 
 export type NodeKind =
@@ -312,8 +313,12 @@ const COUNT_LABELS: readonly (readonly [Action, string])[] = [
   ["delete", "to delete"],
 ];
 
-/** The view's message: "Dry run, nothing was deployed: 3 to create or update, 1 not sent." */
-export function planMessage(plan: PlanView, filter: PlanFilter = {}): string {
+/** The view's message: "Dry run of all rules (PREVIEW), nothing was deployed: 3 to create or update, 1 not sent." */
+export function planMessage(
+  plan: PlanView,
+  run: { readonly rules: string; readonly strategies: readonly Strategy[] },
+  filter: PlanFilter = {},
+): string {
   const parts = COUNT_LABELS.flatMap(([action, label]) =>
     plan.counts[action] > 0 ? [`${plan.counts[action]} ${label}`] : [],
   );
@@ -329,5 +334,6 @@ export function planMessage(plan: PlanView, filter: PlanFilter = {}): string {
     filter.platform === undefined ? undefined : platformName(filter.platform).short,
     filter.tenant === null ? "no tenant" : filter.tenant,
   ].filter((v) => v !== undefined);
-  return `Dry run, nothing was deployed: ${parts.join(", ")}.${shown.length > 0 ? ` Showing only ${shown.join(" / ")}.` : ""}`;
+  const strategies = run.strategies.length > 0 ? run.strategies.join(" + ") : "PREVIEW";
+  return `Dry run of ${run.rules} (${strategies}), nothing was deployed: ${parts.join(", ")}.${shown.length > 0 ? ` Showing only ${shown.join(" / ")}.` : ""}`;
 }
