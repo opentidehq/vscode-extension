@@ -29,7 +29,7 @@ export const NODE_ACTION_LABELS: Readonly<Record<NodeAction, string>> = {
   previewDeploy: "Preview deploy",
   newRule: "New rule for this objective…",
   newObjective: "New objective for this threat…",
-  showRelations: "Show Relations",
+  showRelations: "Show Details",
 };
 
 export function isNodeAction(value: unknown): value is NodeAction {

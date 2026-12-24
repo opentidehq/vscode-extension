@@ -789,7 +789,7 @@
         "opentide.relations.codeLens": {
           "type": "boolean",
           "default": true,
-          "markdownDescription": "Show a CodeLens on an object's `name:` line that sums up its relations both ways (`Implements → Detect LSASS memory access · ← Implemented by 3 rules`); click it to show the Relations view. Needs an opentide with `info catalog`."
+          "markdownDescription": "Show a CodeLens on an object's `name:` line that sums up its relations both ways (`Implements → Detect LSASS memory access · ← Implemented by 3 rules`); click it to show the Details view. Needs an opentide with `info catalog`."
         }
       }
     }

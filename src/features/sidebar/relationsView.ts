@@ -509,7 +509,7 @@ export class RelationsView implements vscode.Disposable {
         return [
           new vscode.CodeLens(range, {
             title: lensText(graph, object.uuid),
-            tooltip: "Show Relations",
+            tooltip: "Show Details",
             command: SHOW_RELATIONS,
             arguments: [{ uuid: object.uuid, folder: folder.path }],
           }),

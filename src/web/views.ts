@@ -186,7 +186,7 @@ export function registerViews(session: EngineSession): vscode.Disposable {
     void session.catalog().then((objects) => {
       if (!new WebIndex(objects).objectAt(uri.toString())) return;
       relations.target = uri;
-      relationsView.description = `Following: ${uri.path.split("/").pop() ?? ""}`;
+      relationsView.description = `${uri.path.split("/").pop() ?? ""}`;
       relations.refresh();
     });
   };
@@ -205,7 +205,7 @@ export function registerViews(session: EngineSession): vscode.Disposable {
       const object = objectOf(arg);
       if (object) {
         relations.target = vscode.Uri.parse(object.uri);
-        relationsView.description = `Following: ${relations.target.path.split("/").pop() ?? ""}`;
+        relationsView.description = `${relations.target.path.split("/").pop() ?? ""}`;
         relations.refresh();
       } else follow(vscode.window.activeTextEditor);
       await vscode.commands.executeCommand("opentide.sidebar.relations.focus");
