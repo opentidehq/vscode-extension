@@ -1,6 +1,6 @@
-// YAML in tokens, a line at a time, for an excerpt of a Tide file: keys, strings, numbers, booleans and
-// comments. An excerpt starts anywhere, so this keeps no state but the block scalar it is inside.
-// vscode-free.
+// YAML in tokens, a line at a time, for an excerpt of a Tide file: keys, strings, numbers, booleans,
+// comments and the queries inside. An excerpt starts anywhere, so this keeps no state but the block scalar
+// it is inside. vscode-free.
 import { joinTokens, type Token, type TokenKind } from "./grammar";
 
 const KEY = /^(\s*(?:- +)*)("[^"]*"|'[^']*'|[^\s#:'"[{][^:#]*?)(\s*:)(?=\s|$)/;
@@ -40,15 +40,29 @@ function comment(rest: string, before: "scalar" | "text"): Token[] {
   ];
 }
 
-export function tokenizeYaml(code: string): Token[] {
+/** The tokens of a block scalar's text, which starts on 0-based line `line0`; undefined for plain text. */
+export type Embedded = (text: string, line0: number) => readonly Token[] | undefined;
+
+export function tokenizeYaml(code: string, embedded?: Embedded): Token[] {
   const tokens: Token[] = [];
   /** The indent of the key whose block scalar (`query: |`) the lines below it belong to. */
   let block: number | undefined;
-  for (const [i, line] of code.split("\n").entries()) {
+  const lines = code.split("\n");
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i] ?? "";
     if (i > 0) tokens.push({ kind: "text", text: "\n" });
     const indent = line.length - line.trimStart().length;
     if (block !== undefined && (line.trim() === "" || indent > block)) {
-      tokens.push({ kind: "string", text: line });
+      let end = i + 1;
+      while (end < lines.length) {
+        const next = lines[end] ?? "";
+        if (next.trim() !== "" && next.length - next.trimStart().length <= block) break;
+        end += 1;
+      }
+      const text = lines.slice(i, end).join("\n");
+      tokens.push(...(embedded?.(text, i) ?? [{ kind: "string" as const, text }]));
+      block = undefined;
+      i = end - 1;
       continue;
     }
     block = undefined;

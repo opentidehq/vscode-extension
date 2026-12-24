@@ -25,21 +25,45 @@ export type QueryLanguage = (typeof QUERY_LANGUAGES)[number];
 const isQueryLanguage = (value: string | undefined): value is QueryLanguage =>
   (QUERY_LANGUAGES as readonly string[]).includes(value ?? "");
 
-/** The language a platform's queries are in, where it has one (Elastic's rule says which of four). */
-const PLATFORM_LANGUAGE: Readonly<Record<string, QueryLanguage>> = {
-  sentinel: "kql",
-  microsoft_defender: "kql",
-  splunk: "spl",
-  crowdstrike: "cql",
-  sentinel_one: "s1ql",
-  carbon_black_cloud: "lucene",
-  graylog: "lucene",
-  sysdig: "falco",
-  bitdefender: "yara",
-  exabeam: "exabeam",
-  google_secops: "yaral",
-  datadog: "datadog",
+/**
+ * The keys of a platform's block that hold a query, and its language: the regions the Tide YAML grammar
+ * embeds (syntaxes/tide.tmLanguage.json; a test compares the two). Elastic's is `elasticLanguage`'s.
+ */
+const QUERY_KEYS: Readonly<Record<string, readonly [language: QueryLanguage, ...keys: string[]]>> = {
+  sentinel: ["kql", "query"],
+  microsoft_defender: ["kql", "query"],
+  splunk: ["spl", "query", "search"],
+  crowdstrike: ["cql", "query"],
+  sentinel_one: ["s1ql", "query"],
+  carbon_black_cloud: ["lucene", "query"],
+  graylog: ["lucene", "query"],
+  sysdig: ["falco", "condition"],
+  bitdefender: ["yara", "signature"],
+  exabeam: ["exabeam", "query"],
+  google_secops: ["yaral", "setup", "events", "outcome", "condition", "export"],
+  datadog: ["datadog", "query"],
 };
+
+/** Names opentide and Markdown pages use for a language, where they are not its VS Code id. */
+const ALIASES: Readonly<Record<string, string>> = {
+  kusto: "kql",
+  yml: "yaml",
+  "es|ql": "esql",
+  "kibana kql": "kuery",
+  "yara-l": "yaral",
+  "yara-l 2.0": "yaral",
+};
+
+/** The VS Code language id of a language's name: `ES|QL` is `esql`. */
+export function languageId(name: string): string {
+  const lower = name.trim().toLowerCase();
+  return ALIASES[lower] ?? lower;
+}
+
+/** The language a platform's queries are in; undefined for a platform with several (Elastic) or none. */
+export function languageOfPlatform(platform: string): QueryLanguage | undefined {
+  return QUERY_KEYS[platform]?.[0];
+}
 
 /** The language `code` belongs to: `kql_parse_error` is about KQL. */
 export function languageOfCode(code: string | undefined): QueryLanguage | undefined {
@@ -50,9 +74,10 @@ export function languageOfCode(code: string | undefined): QueryLanguage | undefi
 const indentOf = (text: string): number => text.length - text.trimStart().length;
 const KEY = /^\s*(?:- +)*([\w.-]+)\s*:(.*)$/;
 
-/** The keys a line sits under, the nearest first, and whether the nearest opens a block scalar. */
-function parents(lines: LineSource, line0: number): { keys: string[]; block: boolean } {
+/** The keys a line sits under, the nearest first, their lines, and whether the nearest opens a block scalar. */
+function parents(lines: LineSource, line0: number): { keys: string[]; at: number[]; block: boolean } {
   const keys: string[] = [];
+  const at: number[] = [];
   let block = false;
   let from = line0;
   while (from > 0 && lines.lineText(from).trim() === "") from -= 1;
@@ -65,9 +90,33 @@ function parents(lines: LineSource, line0: number): { keys: string[]; block: boo
     if (!key) continue;
     if (keys.length === 0) block = /^\s*[|>][+-]?\d*\s*(?:#.*)?$/.test(key[2] ?? "");
     keys.push(key[1] ?? "");
+    at.push(line);
     limit = indentOf(text);
   }
-  return { keys, block };
+  return { keys, at, block };
+}
+
+/** The value of `name` in the mapping `line0` opens. */
+function valueIn(lines: LineSource, line0: number, name: string): string | undefined {
+  const outer = indentOf(lines.lineText(line0));
+  let inner: number | undefined;
+  for (let line = line0 + 1; line < lines.lineCount; line += 1) {
+    const text = lines.lineText(line);
+    if (!text.trim()) continue;
+    const indent = indentOf(text);
+    if (indent <= outer) return undefined;
+    inner ??= indent;
+    const key = indent === inner ? KEY.exec(text) : null;
+    if (key?.[1] === name) return key[2]?.replace(/\s#.*$/, "").trim();
+  }
+  return undefined;
+}
+
+/** Elastic's query is in the language its rule's `type` says, or `language` for the types with a choice. */
+function elasticLanguage(lines: LineSource, block: number): QueryLanguage {
+  const type = valueIn(lines, block, "type");
+  if (type === "esql" || type === "eql") return type;
+  return valueIn(lines, block, "language") === "lucene" ? "lucene" : "kuery";
 }
 
 /**
@@ -76,11 +125,14 @@ function parents(lines: LineSource, line0: number): { keys: string[]; block: boo
  */
 export function languageAt(lines: LineSource, line0: number, code?: string): string {
   const own = languageOfCode(code);
-  const { keys, block } = parents(lines, line0);
+  const { keys, at, block } = parents(lines, line0);
   if (own && (block || keys.length === 0)) return own;
-  if (!block || !/^(?:query|search|filter|condition|rule|content)s?$/.test(keys[0] ?? "")) return "yaml";
-  const at = keys.lastIndexOf("configurations");
-  return PLATFORM_LANGUAGE[(at > 0 ? keys[at - 1] : undefined) ?? ""] ?? "yaml";
+  const top = keys.lastIndexOf("configurations");
+  if (!block || top < 1) return "yaml";
+  const platform = keys[top - 1] ?? "";
+  if (platform === "elastic") return keys[0] === "query" ? elasticLanguage(lines, at[top - 1] ?? 0) : "yaml";
+  const [language, ...names] = QUERY_KEYS[platform] ?? [];
+  return language && names.includes(keys[0] ?? "") ? language : "yaml";
 }
 
 export interface Frame {

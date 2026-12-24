@@ -2,6 +2,7 @@
 // the panel pool, window math, column sizing, keyed updates, menus.
 import * as assert from "node:assert/strict";
 
+import { codeText, messageText } from "../../../src/core/webview/kit/code";
 import {
   gridTemplate,
   initialWidths,
@@ -60,6 +61,37 @@ const key = (k: string): UiEvent & { prevented: boolean } => {
 };
 
 const byRole = (node: VNode, role: string) => walk(node).filter((n) => n.props.attrs?.role === role);
+
+describe("panels kit: code in colour", () => {
+  const code = {
+    "T | where a": [
+      { kind: "type", text: "T" },
+      { kind: "text", text: " | " },
+      { kind: "keyword", text: "where" },
+      { kind: "text", text: " a" },
+    ],
+    a: [{ kind: "variable", text: "a" }],
+  } as const;
+
+  it("draws a query with a class per kind, and one without tokens as plain text", () => {
+    const query = codeText("T | where a", code);
+    assert.equal(textOf(query), "T | where a");
+    assert.deepEqual(
+      walk(query).map((n) => n.props.class),
+      ["ot-code", "tok-type", "tok-keyword"],
+    );
+    assert.equal(textOf(codeText("other", code)), "other");
+    assert.equal(textOf(codeText("toString", code)), "toString");
+  });
+
+  it("draws the code a message quotes, in an error's title and body too", () => {
+    const parts = messageText("unknown column `a`", code);
+    const error = errorState({ title: parts, body: "plain" });
+    assert.equal(textOf(findByClass(error, "ot-inline-code")), "a");
+    assert.ok(findByClass(error, "tok-variable"));
+    assert.match(textOf(error), /unknown column a.*plain/);
+  });
+});
 
 describe("panels kit: components", () => {
   it("icons are codicons, decorative unless labelled", () => {

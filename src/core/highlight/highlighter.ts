@@ -1,5 +1,7 @@
 // Tokens of a query or YAML excerpt, by VS Code language id: the grammars are read once each, the first time
 // their language is asked for. vscode-free; the core gives features one instance (`ctx.highlight`).
+import { linesOf } from "../positions";
+import { languageAt } from "./frame";
 import { compileGrammar, type Grammar, type GrammarSource, type Token, tokenize } from "./grammar";
 import { tokenizeYaml } from "./yaml";
 
@@ -36,7 +38,20 @@ export class Highlighter {
   /** `code` in tokens; one plain token for a language without a grammar. Their texts join to `code`. */
   tokens(code: string, language: string): Token[] {
     if (code.length > MAX_LENGTH) return [{ kind: "text", text: code }];
-    if (YAML.test(language)) return tokenizeYaml(code);
+    if (YAML.test(language)) {
+      const lines = linesOf(code);
+      return tokenizeYaml(code, (text, line0) => {
+        // From the first line with text: a blank one has no indentation to place it by.
+        const first =
+          line0 +
+          Math.max(
+            0,
+            text.split("\n").findIndex((line) => line.trim() !== ""),
+          );
+        const inside = languageAt(lines, first);
+        return inside === "yaml" ? undefined : this.tokens(text, inside);
+      });
+    }
     const grammar = this.grammar(language);
     return grammar ? tokenize(code, grammar) : code ? [{ kind: "text", text: code }] : [];
   }

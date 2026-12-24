@@ -2,15 +2,25 @@ import * as assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { frameOf, languageAt, languageOfCode, QUERY_LANGUAGES } from "../../../src/core/highlight/frame";
+import { codeTokens } from "../../../src/core/highlight/excerpts";
+import {
+  frameOf,
+  languageAt,
+  languageId,
+  languageOfCode,
+  languageOfPlatform,
+  QUERY_LANGUAGES,
+} from "../../../src/core/highlight/frame";
 import { kindOfScope, type Token, toRegExp } from "../../../src/core/highlight/grammar";
 import { Highlighter } from "../../../src/core/highlight/highlighter";
+import { frameHtml, highlightFences, messageHtml } from "../../../src/core/highlight/html";
 import {
   codeBlock,
   frameMarkdown,
   inlineCode,
   messageMarkdown,
   messageParts,
+  TOKEN_COLORS,
 } from "../../../src/core/highlight/markdown";
 import { linesOf } from "../../../src/core/positions";
 
@@ -153,6 +163,24 @@ describe("highlight: the lines a problem is about", () => {
       "configurations:\n  sentinel:\n    query: |\n      T\n        | where a\n          and b",
     );
     assert.equal(languageAt(indented, 5), "kql");
+    // Elastic's language is the rule type's, or the block's for the types with a choice.
+    const elastic = (...settings: string[]) =>
+      languageAt(
+        linesOf(
+          [
+            "configurations:",
+            "  elastic:",
+            ...settings.map((s) => `    ${s}`),
+            "    query: |",
+            "      x",
+          ].join("\n"),
+        ),
+        3 + settings.length,
+      );
+    assert.equal(elastic("type: esql"), "esql");
+    assert.equal(elastic("type: eql   # sequences", "name: x"), "eql");
+    assert.equal(elastic("type: threshold", "language: lucene"), "lucene");
+    assert.equal(elastic("type: query"), "kuery");
     // A block scalar that is no query stays YAML.
     assert.equal(languageAt(linesOf("description: |\n  some text"), 1), "yaml");
   });
@@ -184,6 +212,128 @@ describe("highlight: the lines a problem is about", () => {
     assert.deepEqual(frameOf(linesOf("abc"), range(0, 1, 1))?.mark, { line: 0, from: 1, to: 2 });
     const several = { start: { line: 0, character: 1 }, end: { line: 3, character: 0 } };
     assert.deepEqual(frameOf(linesOf("abc  \nd\ne\nf"), several)?.mark, { line: 0, from: 1, to: 3 });
+  });
+});
+
+describe("highlight: queries inside YAML", () => {
+  const kindOf = (code: string, word: string) =>
+    highlighter.tokens(code, "yaml").find((t) => t.text.trim() === word)?.kind;
+
+  it("colours the query of a rule's excerpt in its own language, and gives back the text", () => {
+    assert.equal(text(highlighter.tokens(RULE, "yaml")), RULE);
+    assert.equal(kindOf(RULE, "query"), "key");
+    assert.equal(kindOf(RULE, "where"), "keyword");
+    assert.equal(kindOf(RULE, "ago"), "function");
+    // Without the platform above it there is no telling the language: it stays a string.
+    assert.equal(kindOf("query: |\n  T\n  | where a", "where"), undefined);
+    // A blank first line, and a block that ends the excerpt.
+    assert.equal(
+      kindOf("configurations:\n  sentinel:\n    query: |\n\n      T | where a", "where"),
+      "keyword",
+    );
+  });
+
+  it("knows every query the Tide YAML grammar embeds", () => {
+    interface Rule {
+      begin?: string;
+      contentName?: string;
+      patterns?: Rule[];
+    }
+    const grammar = JSON.parse(fs.readFileSync(path.join(SYNTAXES, "tide.tmLanguage.json"), "utf8")) as {
+      patterns: Rule[];
+    };
+    const names = (rule: Rule) => /\(([a-z_|]+)\)/.exec(rule.begin ?? "")?.[1]?.split("|") ?? [];
+    const seen: string[] = [];
+    const walk = (rule: Rule, platforms: readonly string[]) => {
+      const language = /^meta\.embedded\.block\.(\w+)$/.exec(rule.contentName ?? "")?.[1];
+      for (const platform of language ? platforms : [])
+        for (const key of names(rule)) {
+          const lines = linesOf(`configurations:\n  ${platform}:\n    ${key}: |\n      x`);
+          assert.equal(languageAt(lines, 3), language, `${platform}.${key}`);
+          seen.push(platform);
+        }
+      for (const inner of rule.patterns ?? []) walk(inner, platforms);
+    };
+    const blocks =
+      grammar.patterns.find((rule) => rule.begin?.startsWith("^(configurations)"))?.patterns ?? [];
+    for (const block of blocks) if (!names(block).includes("elastic")) walk(block, names(block));
+    assert.equal(new Set(seen).size, 11, seen.join());
+  });
+});
+
+describe("highlight: excerpts for the panels", () => {
+  it("gives the tokens of the code and of the code a message quotes, by their text", () => {
+    const code = codeTokens(highlighter, "kql", ["T | where a", null], ["unknown column `ago` in 'T'", null]);
+    assert.deepEqual(Object.keys(code).sort(), ["T", "T | where a", "ago"]);
+    assert.ok(code["T | where a"]?.some((t) => t.kind === "keyword"));
+    assert.deepEqual(codeTokens(highlighter, "cobol", ["x"]), {});
+    assert.deepEqual(codeTokens(highlighter, undefined, ["x"]), {});
+  });
+
+  it("has a colour in kit.css for every kind, the one hovers use", () => {
+    const css = fs.readFileSync(path.resolve(SYNTAXES, "../webview/panels-kit/kit.css"), "utf8");
+    for (const [kind, color] of Object.entries(TOKEN_COLORS))
+      assert.match(css, new RegExp(`\\.tok-${kind} \\{\\s*color: var\\(--vscode-${color}\\);`), kind);
+  });
+
+  it("reads a language's name as opentide and Markdown write it", () => {
+    assert.equal(languageId("ES|QL"), "esql");
+    assert.equal(languageId("kusto"), "kql");
+    assert.equal(languageId("SPL"), "spl");
+    assert.equal(languageOfPlatform("splunk"), "spl");
+    assert.equal(languageOfPlatform("elastic"), undefined);
+  });
+});
+
+describe("highlight: HTML for the Markdown preview", () => {
+  it("colours the fences whose language it knows, and leaves the others to the preview", () => {
+    const page = [
+      "# x",
+      "```yaml",
+      "name: a",
+      "",
+      "id: 1",
+      "```",
+      "text",
+      "```kusto",
+      "T | where a < 1",
+      "```",
+      "```toml",
+      "a = 1",
+      "```",
+      "```text",
+      "opentide validate",
+      "```",
+      "```text",
+      "✗ broken",
+      "```",
+    ].join("\n");
+    const html = highlightFences(page, highlighter);
+    assert.match(html, /<span class="hljs-attr">name<\/span>/);
+    assert.match(html, /<span class="hljs-keyword">where<\/span>/);
+    // What a query holds is text, never markup.
+    assert.match(html, /&#60; <span class="hljs-number">1/);
+    assert.match(html, /```toml\na = 1\n```/);
+    assert.match(html, /```shell\nopentide validate\n```/);
+    assert.match(html, /```text\n✗ broken\n```/);
+    assert.equal(html.match(/<pre class="hljs">/g)?.length, 2);
+  });
+
+  it("underlines a problem's span on its line", () => {
+    const frame = frameOf(LINES, range(6, 14, 22));
+    assert.ok(frame);
+    const html = frameHtml(frame, highlighter, "warning");
+    const wave =
+      /<span style="text-decoration:underline wavy var\(--vscode-editorWarning-foreground\)[^"]*">(.*?)<\/span>/;
+    assert.equal(wave.exec(html)?.[1]?.replace(/<[^>]+>/g, ""), "FileName");
+    assert.match(html, /DeviceProcessEvents/);
+  });
+
+  it("colours the code a message quotes and escapes the rest", () => {
+    assert.equal(
+      messageHtml("a < b: `where`\nnext", highlighter, "kql"),
+      'a &#60; b: <code><span class="hljs-keyword">where</span></code><br>next',
+    );
   });
 });
 

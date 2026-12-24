@@ -867,9 +867,44 @@ body.ot-kit {
   margin: var(--ot-space-1) 0;
   padding: var(--ot-space-2) var(--ot-space-3);
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
   background: var(--vscode-textCodeBlock-background);
   border-radius: var(--ot-radius-1);
+}
+.ot-inline-code {
+  padding: 0 0.3em;
+  font-family: var(--vscode-editor-font-family);
+  background: var(--vscode-textCodeBlock-background);
+  border-radius: var(--ot-radius-1);
+}
+/* Code in colour (src/core/highlight/markdown.ts TOKEN_COLORS): a page cannot read the theme's token
+   colours, and these are the closest every theme has. */
+.tok-comment {
+  color: var(--vscode-descriptionForeground);
+}
+.tok-string {
+  color: var(--vscode-debugTokenExpression-string);
+}
+.tok-number {
+  color: var(--vscode-debugTokenExpression-number);
+}
+.tok-constant {
+  color: var(--vscode-debugTokenExpression-boolean);
+}
+.tok-keyword {
+  color: var(--vscode-debugTokenExpression-name);
+}
+.tok-function {
+  color: var(--vscode-symbolIcon-functionForeground);
+}
+.tok-type {
+  color: var(--vscode-symbolIcon-classForeground);
+}
+.tok-variable {
+  color: var(--vscode-symbolIcon-variableForeground);
+}
+.tok-key {
+  color: var(--vscode-debugTokenExpression-boolean);
 }
 .ot-command {
   display: flex;
