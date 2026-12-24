@@ -1,0 +1,131 @@
+detection:
+  s1:
+    a: b
+  condition: s1 | count(user) by host > 5
+---
+a: &x 1
+b: *x
+---
+detection:
+  s1:
+    a: b
+  s2:
+    c: d
+  condition: s1 and s2
+---
+title: a
+level: low
+---
+description: |
+  line one
+  line two
+---
+tags:
+  - a
+  - b
+---
+detection:
+  selection:
+    a: b
+  condition: selection
+---
+correlation:
+  type: event_count
+  rules:
+    - r1
+  group-by:
+    - Host
+  timespan: 1h
+  condition:
+    gte: 100
+---
+correlation:
+  type: event_count
+  condition:
+    gte: 100
+---
+title: t
+logsource:
+  product: windows
+  category: process_creation
+detection:
+  selection:
+    Image|endswith: '\cmd.exe'
+  condition: selection
+---
+---
+title: a
+...
+---
+title: b
+---
+detection:
+  selection:
+    Image|endswith|all:
+      - a
+    '|re': b
+  condition: selection
+---
+filter:
+  rules:
+    - r1
+  selection:
+    User: admin
+  condition: selection
+---
+detection: {selection: {a: b}, condition: selection}
+---
+tags: [a, b, 3]
+---
+title: a
+---
+logsource:
+  product: windows
+  category: process_creation
+---
+title: a
+---
+detection:
+  s1:
+    a: b
+  condition: s1
+---
+detection:
+  s1:
+    a: b
+  condition: not s1
+---
+detection:
+  selection_a:
+    a: b
+  condition: 1 of selection_* and all of them
+---
+detection:
+  s1:
+    a: b
+  s2:
+    c: d
+  condition: s1 or s2
+---
+detection:
+  s1:
+    a: b
+  condition: (s1)
+---
+title: a
+n: 3
+b: true
+x: ~
+t: 2024-01-02
+---
+detection:
+  selection:
+    a: b
+  condition: selection
+---
+tags:
+  - a
+  - b: 1
+---
+title: Rule
+level: low

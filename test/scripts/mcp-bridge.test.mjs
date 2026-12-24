@@ -560,6 +560,7 @@ describe("the MCP bridge (dist/mcp-wasi.js)", function () {
       let wasi;
       let workspace;
       let tenant;
+      let held;
       const seen = { requests: [], aborted: 0 };
 
       before(async function () {
@@ -580,15 +581,20 @@ describe("the MCP bridge (dist/mcp-wasi.js)", function () {
             });
             return;
           }
-          // opentide 1.3 reads a rule before it writes it: answer the read as Elastic does for a rule it
-          // does not hold, so the deploy creates it.
+          // As Elastic does: a rule the tenant does not hold is a 404, and one it was sent reads back as sent.
+          // opentide reads a rule before it writes it, and again after, until the tenant holds it.
           if (request.method === "GET") {
-            response.writeHead(404, { "content-type": "application/json" });
-            response.end(JSON.stringify({ status_code: 404, message: 'rule_id: "r1" not found' }));
+            response.writeHead(held ? 200 : 404, { "content-type": "application/json" });
+            response.end(JSON.stringify(held ?? { status_code: 404, message: 'rule_id: "r1" not found' }));
             return;
           }
-          response.writeHead(200, { "content-type": "application/json" });
-          response.end(JSON.stringify({ id: "r1", rule_id: "r1" }));
+          let body = "";
+          request.on("data", (chunk) => (body += chunk));
+          request.on("end", () => {
+            held = { id: "r1", ...JSON.parse(body) };
+            response.writeHead(200, { "content-type": "application/json" });
+            response.end(JSON.stringify(held));
+          });
         });
         await new Promise((resolve) => tenant.listen(0, "127.0.0.1", resolve));
         writeFileSync(

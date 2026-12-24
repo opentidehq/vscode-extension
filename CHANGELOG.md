@@ -13,6 +13,10 @@ those of the opentide release it ships, and every release is stable.
   query and correlation sub-queries are highlighted as S1QL 2.0. opentide 1.5.0 and later checks and
   colours them through the language server. A hunt's search is PowerQuery and stays plain
   ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
+- **Sigma.** `.sigma` files open as the `sigma` language, with comments and brackets, and opentide 1.5.0
+  and later checks, colours and completes them as you type. A HarfangLab rule's `sigma` block is checked
+  against HarfangLab's own log sources, fields and modifiers by the same opentide, with no change here
+  ([opentide#1561](https://github.com/opentidehq/opentide/issues/1561)).
 
 ## [1.4.2] - 2026-12-20
 

@@ -99,6 +99,7 @@
     "onLanguage:yaral",
     "onLanguage:datadog",
     "onLanguage:s1ql",
+    "onLanguage:sigma",
     "onMcpCollection:opentide",
     "onWebviewPanel:opentide.graph",
     "onStartupFinished",
@@ -334,6 +335,17 @@
           ".s1ql"
         ],
         "configuration": "./language-configuration/s1ql.json"
+      },
+      {
+        "id": "sigma",
+        "aliases": [
+          "Sigma",
+          "sigma"
+        ],
+        "extensions": [
+          ".sigma"
+        ],
+        "configuration": "./language-configuration/sigma.json"
       }
     ],
     "viewsContainers": {
@@ -460,6 +472,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[s1ql]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[sigma]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -3588,7 +3603,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.5",
-    "@opentide/wasi-host": "1.4.1",
+    "@opentide/wasi-host": "1.5.0",
     "@vscode/codicons": "0.0.45",
     "@vscode/wasm-wasi": "1.0.1",
     "cytoscape": "3.35.1",

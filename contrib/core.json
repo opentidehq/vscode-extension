@@ -20,7 +20,8 @@
     "onLanguage:exabeam",
     "onLanguage:yaral",
     "onLanguage:datadog",
-    "onLanguage:s1ql"
+    "onLanguage:s1ql",
+    "onLanguage:sigma"
   ],
   "contributes": {
     "languages": [
@@ -151,6 +152,12 @@
         "aliases": ["SentinelOne S1QL", "S1QL", "s1ql"],
         "extensions": [".s1ql"],
         "configuration": "./language-configuration/s1ql.json"
+      },
+      {
+        "id": "sigma",
+        "aliases": ["Sigma", "sigma"],
+        "extensions": [".sigma"],
+        "configuration": "./language-configuration/sigma.json"
       }
     ],
     "viewsContainers": {
@@ -270,6 +277,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[s1ql]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[sigma]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
