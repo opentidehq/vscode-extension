@@ -34,6 +34,10 @@ Sigma and SentinelOne S1QL support, and opentide 1.5.1 inside the extension.
 - **The opentide skills cover opentide 1.5.0.** The bundled skills move from 2.5.4 to 2.6.3, with
   HarfangLab's Sigma rules, SentinelOne's S1QL 2.0 and pull-request staging on every platform
   ([opentidehq/skills#75](https://github.com/opentidehq/skills/pull/75)).
+- **An idle window no longer asks for problems every two seconds.** With an installed opentide 1.6 or
+  later, the language server keeps the extension's request open until a problem changes. An older
+  opentide, and the runtime the extension carries, answer as before
+  ([opentidehq/opentide#4817](https://github.com/opentidehq/opentide/issues/4817)).
 
 ### Fixed
 
