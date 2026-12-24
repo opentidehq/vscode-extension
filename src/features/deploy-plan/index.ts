@@ -151,6 +151,13 @@ export default defineFeature({
       vscode.commands.registerCommand("opentide.deployPlan.copyDryRun", () => view.copy("dryRun")),
       vscode.commands.registerCommand("opentide.deployPlan.copyDeploy", () => view.copy("deploy")),
       vscode.commands.registerCommand("opentide.deployPlan.copyCiStep", () => view.copy("ci")),
+      ctx.status.addMenuItem({
+        label: "$(rocket) Preview the deploy of changed rules",
+        description: "a dry run: nothing is deployed",
+        command: "opentide.deployPlan.openChanged",
+        order: 61,
+        when: () => ctx.folders.all.length > 0 && ctx.backend.availability().available,
+      }),
     );
     // For the integration tests (ExtensionMode.Test): a plan document given instead of a dry run, and
     // what the view shows. Not contributed, so no menu or palette lists them.

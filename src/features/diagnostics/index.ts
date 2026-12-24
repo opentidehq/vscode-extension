@@ -13,6 +13,7 @@ import { defineFeature } from "../../core/feature";
 import { isFamilyFile } from "../../core/folders";
 import { DOCUMENT_SELECTOR } from "../../core/lsp";
 import { cliRange, type LineSource, linesOf } from "../../core/positions";
+import { isNote, notesSetting } from "../../core/runtime/diagnostics";
 import { explainUnavailable } from "../../core/services/unavailable";
 import { editorOnlyText } from "../../core/unavailable";
 import { dryRunFixes, explainCodes, explainMarkdown, isCode } from "./explain";
@@ -41,6 +42,7 @@ import {
   type OnSave,
   planSaveBatch,
   serverKeys,
+  hiddenNotesText,
   summaryText,
   validateArgv,
   withoutDuplicates,
@@ -150,6 +152,13 @@ class Diagnostics implements vscode.Disposable {
       vscode.languages.onDidChangeDiagnostics((event) => this.onDiagnostics(event)),
       vscode.workspace.onDidSaveTextDocument((document) => this.onSave(document)),
       vscode.workspace.onDidChangeTextDocument((event) => this.onEdit(event)),
+      // The notes of a file come with it and go with it (`opentide.diagnostics.notes`).
+      vscode.workspace.onDidOpenTextDocument((document) => this.reshow([document.uri])),
+      vscode.workspace.onDidCloseTextDocument((document) => this.reshow([document.uri])),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration("opentide.diagnostics.notes"))
+          this.reshow([...this.rendered.keys()].map((uri) => vscode.Uri.parse(uri)));
+      }),
       vscode.workspace.onDidDeleteFiles((event) => this.forget(event.files)),
       vscode.workspace.onDidRenameFiles((event) => this.forget(event.files.map((file) => file.oldUri))),
       ctx.onDidChangeFiles(({ uris }) => this.forget(uris.filter((uri) => !fs.existsSync(uri.fsPath)))),
@@ -160,11 +169,13 @@ class Diagnostics implements vscode.Disposable {
         label: "$(check-all) Validate workspace",
         command: "opentide.diagnostics.validateWorkspace",
         order: 10,
+        when: () => ctx.backend.availability().available,
       }),
       ctx.status.addMenuItem({
         label: "$(checklist) Lint workspace",
         command: "opentide.diagnostics.lintWorkspace",
         order: 11,
+        when: () => ctx.backend.availability().available,
       }),
       vscode.commands.registerCommand("opentide.diagnostics.validateWorkspace", () =>
         this.workspaceCommand("validate"),
@@ -365,15 +376,31 @@ class Diagnostics implements vscode.Disposable {
     }
     const findings = done.flatMap((outcome) => outcome.parsed.findings);
     const counts = countSeverities(findings.map((finding) => finding.severity));
-    const files = new Set(findings.map((finding) => finding.file)).size;
-    if (counts.errors === 0 && counts.warnings === 0) {
+    const isCounted = (finding: Finding): boolean =>
+      finding.severity === "error" || finding.severity === "warning";
+    const files = new Set(findings.filter(isCounted).map((finding) => finding.file)).size;
+    // Someone who asked for the lint of the workspace is told about the notes the panel leaves out.
+    const hidden = findings.filter(
+      (finding) => !isCounted(finding) && !this.listsNotes(vscode.Uri.file(finding.file)),
+    ).length;
+    if (counts.errors === 0 && counts.warnings === 0 && hidden === 0) {
       vscode.window.setStatusBarMessage(`$(check) opentide ${source}: no problems`, 5000);
       return;
     }
+    const showAll = "Show All Notes";
     void vscode.window
-      .showInformationMessage(`opentide ${source}: ${summaryText(counts, files)}.`, "Show Problems")
-      .then((choice) => {
-        if (choice) void vscode.commands.executeCommand("workbench.actions.view.problems");
+      .showInformationMessage(
+        `opentide ${source}: ${summaryText(counts, files)}.${hidden > 0 ? ` ${hiddenNotesText(hidden)}.` : ""}`,
+        ...(counts.errors + counts.warnings > 0 ? ["Show Problems"] : []),
+        ...(hidden > 0 ? [showAll] : []),
+      )
+      .then(async (choice) => {
+        if (!choice) return;
+        if (choice === showAll)
+          await vscode.workspace
+            .getConfiguration("opentide")
+            .update("diagnostics.notes", "allFiles", vscode.ConfigurationTarget.Workspace);
+        await vscode.commands.executeCommand("workbench.actions.view.problems");
       });
   }
 
@@ -636,9 +663,24 @@ class Diagnostics implements vscode.Disposable {
     }
   }
 
+  /** Whether the Problems panel lists the notes of `uri`: those of a closed file stay out unless asked for. */
+  private listsNotes(uri: vscode.Uri): boolean {
+    if (notesSetting(setting<string>("diagnostics.notes", undefined, "openFiles")) === "allFiles")
+      return true;
+    const key = uri.toString();
+    return vscode.workspace.textDocuments.some((document) => document.uri.toString() === key);
+  }
+
+  private reshow(uris: readonly vscode.Uri[]): void {
+    for (const uri of uris) if (this.rendered.has(uri.toString())) this.show(uri);
+  }
+
   /** Set the collections for `uri`: every rendered finding the language server does not already report. */
   private show(uri: vscode.Uri): void {
     const key = uri.toString();
+    const listed = this.listsNotes(uri)
+      ? () => true
+      : (item: Rendered): boolean => !isNote(item.diagnostic.severity);
     const entry = this.rendered.get(key) ?? { validate: [], lint: [] };
     const server = new Set<string>();
     for (const diagnostic of vscode.languages.getDiagnostics(uri)) {
@@ -652,7 +694,7 @@ class Diagnostics implements vscode.Disposable {
     };
     let changed = false;
     for (const source of SOURCES) {
-      const items = withoutDuplicates(entry[source], (item) => item.alternatives, server);
+      const items = withoutDuplicates(entry[source].filter(listed), (item) => item.alternatives, server);
       const signature = items.map(itemSignature).join("\u0002");
       if (previous?.[source].signature === signature && previous[source].items.length === items.length)
         continue;

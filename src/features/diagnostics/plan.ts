@@ -171,6 +171,13 @@ export function summaryText(counts: Counts, files: number): string {
   return `${parts.join(", ")} in ${files} ${files === 1 ? "file" : "files"}`;
 }
 
+/** `270 notes`: what the Problems panel leaves out for the files that are not open. */
+export function hiddenNotesText(notes: number): string {
+  return notes === 1
+    ? "1 note shows in its file when you open it"
+    : `${notes} notes show in their files when you open them`;
+}
+
 interface Pos {
   readonly line: number;
   readonly character: number;

@@ -586,6 +586,14 @@ class NewObject implements vscode.Disposable, vscode.CodeActionProvider {
 export default defineFeature({
   id: "new-object",
   activate(ctx) {
-    ctx.subscriptions.push(new NewObject(ctx));
+    ctx.subscriptions.push(
+      new NewObject(ctx),
+      ctx.status.addMenuItem({
+        label: "$(add) New rule, objective or threat…",
+        command: "opentide.newObject",
+        order: 0,
+        when: () => ctx.backend.availability().available,
+      }),
+    );
   },
 });

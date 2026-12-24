@@ -3,6 +3,7 @@ import * as assert from "node:assert/strict";
 import type { CatalogState } from "../../../src/core/catalog/store";
 import {
   buildCatalogue,
+  DEFAULT_GROUP_BY,
   folderOf,
   fromSymbols,
   isEmptyRepository,
@@ -29,13 +30,13 @@ describe("sidebar: catalogue", () => {
   it("nests threats → objectives → signals → rules, with the orphan groups", () => {
     const model = one(ready());
     assert.deepEqual(labels(model.nodes), [
+      "Files that failed to load",
       "Credential Dumping",
       "Objectives without a threat",
       "Rules without an objective",
-      "Files that failed to load",
     ]);
     const threat = find(model.nodes, "Credential Dumping");
-    assert.equal(threat.description?.startsWith("1 obj · 2 rules"), true);
+    assert.equal(threat.description, "1 objective · 2 rules");
     const objective = find(threat.children ?? [], "Detect LSASS access");
     assert.deepEqual(labels(objective.children ?? []), ["LSASS handle opened", "Suspicious LSASS Access"]);
     assert.deepEqual(labels(find(objective.children ?? [], "LSASS handle opened").children ?? []), [
@@ -74,17 +75,19 @@ describe("sidebar: catalogue", () => {
     assert.deepEqual(model.badge, { value: 1, tooltip: "1 file failed to load" });
   });
 
-  it("shows platforms, inert ones marked, and problem counts as text", () => {
+  it("shows platforms, inert ones marked, and says the problems a decoration shows", () => {
     const model = one(ready(), {
       problems: (file) =>
         file.endsWith("suspicious-lsass-access.yaml") ? { errors: 2, warnings: 1 } : undefined,
     });
     const rule = find(model.nodes, "Suspicious LSASS Access");
-    assert.equal(rule.description, "Sentinel · Splunk (inert)  ✗ 2 ! 1");
-    assert.equal(rule.iconColor, "problemsErrorIcon.foreground");
-    // The file icon gives way to the codicon in the problem's colour, so that the row stands out.
-    assert.equal(rule.iconFile, undefined);
+    assert.equal(rule.description, "Sentinel · Splunk (inert)");
+    // VS Code marks the row as it marks the file in the Explorer; a screen reader gets the counts as text.
+    assert.notEqual(rule.decorate, false);
+    assert.equal(rule.spoken, "✗ 2 ! 1");
+    assert.equal(rule.iconFile, "objects/rule");
     const clean = find(one(ready()).nodes, "Suspicious LSASS Access");
+    assert.equal(clean.spoken, undefined);
     assert.equal(clean.iconFile, "objects/rule");
     assert.equal(problemBadge({ errors: 0, warnings: 0 }), "");
     assert.equal(platformsText(object({ uuid: "x", type: "rule", name: "x" })), "");
@@ -102,30 +105,43 @@ describe("sidebar: catalogue", () => {
   });
 
   it("groups by type, platform, status and technique", () => {
-    assert.deepEqual(labels(one(ready(), { groupBy: "type" }).nodes), [
-      "Threats",
-      "Objectives",
-      "Rules",
-      "Files that failed to load",
-    ]);
+    assert.equal(DEFAULT_GROUP_BY, "type");
+    const byType = one(ready(), { groupBy: "type" });
+    assert.deepEqual(labels(byType.nodes), ["Files that failed to load", "Rules", "Objectives", "Threats"]);
+    // What cannot be read and the rules are open; the default needs no description.
+    assert.deepEqual(
+      byType.nodes.map((n) => n.collapsed),
+      ["expanded", "expanded", "collapsed", "collapsed"],
+    );
+    assert.equal(byType.description, undefined);
+    // An objective and a threat still open down the chain.
+    const threat = find(find(byType.nodes, "Threats").children ?? [], "Credential Dumping");
+    assert.deepEqual(labels(threat.children ?? []), ["Detect LSASS access"]);
+    const objective = find(find(byType.nodes, "Objectives").children ?? [], "Detect LSASS access");
+    assert.deepEqual(labels(objective.children ?? []), ["LSASS handle opened", "Suspicious LSASS Access"]);
+    // Nothing to open under one without a rule, and no "0 rules" to read.
+    assert.equal(
+      find(find(byType.nodes, "Objectives").children ?? [], "Detect DCSync").description,
+      undefined,
+    );
     const byPlatform = one(ready(), { groupBy: "platform" });
     assert.deepEqual(labels(byPlatform.nodes), [
-      "Microsoft Sentinel",
-      "Splunk",
-      "No platform",
       "Files that failed to load",
+      "Microsoft Sentinel",
+      "Splunk Enterprise Security",
+      "No platform",
     ]);
     assert.equal(byPlatform.description, "by platform");
     assert.deepEqual(labels(find(byPlatform.nodes, "Microsoft Sentinel").children ?? []), [
       "LSASS dump via comsvcs",
       "Suspicious LSASS Access",
     ]);
-    assert.deepEqual(labels(one(ready(), { groupBy: "status" }).nodes).slice(0, 3), [
+    assert.deepEqual(labels(one(ready(), { groupBy: "status" }).nodes).slice(1, 4), [
       "DESIGN",
       "PRODUCTION",
       "No status",
     ]);
-    assert.deepEqual(labels(one(ready(), { groupBy: "technique" }).nodes).slice(0, 2), [
+    assert.deepEqual(labels(one(ready(), { groupBy: "technique" }).nodes).slice(1, 3), [
       "T1003 OS Credential Dumping",
       "T1003.001 LSASS Memory",
     ]);
@@ -141,12 +157,12 @@ describe("sidebar: catalogue", () => {
     const model = one(ready({ ...doc, objects }), { groupBy: "folder" });
     assert.equal(model.description, "by folder");
     assert.deepEqual(labels(model.nodes), [
+      "Files that failed to load",
       "Workspace root",
       "detections/splunk",
       "objects/objectives",
       "objects/rules",
       "objects/threats",
-      "Files that failed to load",
     ]);
     const rules = find(model.nodes, "objects/rules");
     assert.equal(rules.description, "4");
@@ -159,7 +175,7 @@ describe("sidebar: catalogue", () => {
     ]);
     assert.equal(rules.children?.[0]?.ref?.kind, "object");
     assert.equal(find(model.nodes, "Workspace root").children?.[0]?.label, "Top threat");
-    // Threats, then objectives, then rules within a folder.
+    // Rules, then objectives, then threats within a folder.
     const mixed = one(
       ready({
         ...doc,
@@ -170,7 +186,7 @@ describe("sidebar: catalogue", () => {
       }),
       { groupBy: "folder" },
     );
-    assert.deepEqual(labels(mixed.nodes[0]?.children ?? []), ["B threat", "A rule"]);
+    assert.deepEqual(labels(mixed.nodes[0]?.children ?? []), ["A rule", "B threat"]);
     assert.equal(folderOf("a/b/c.yaml"), "a/b");
     assert.equal(folderOf("c.yaml"), "");
   });
@@ -178,7 +194,7 @@ describe("sidebar: catalogue", () => {
   it("filters by name, UUID or technique, keeping ancestors and recounting groups", () => {
     const byName = one(ready(), { filter: "comsvcs" });
     assert.deepEqual(labels(byName.nodes), ["Credential Dumping"]);
-    assert.equal(byName.description, "filter: comsvcs");
+    assert.equal(byName.description, "by threat chain · “comsvcs”");
     const byUuid = one(ready(), { filter: "R3" });
     assert.deepEqual(labels(byUuid.nodes), ["Rules without an objective"]);
     assert.equal(byUuid.nodes[0]?.description, "1");
@@ -210,19 +226,19 @@ describe("sidebar: catalogue", () => {
     };
     const model = one(state);
     // One line with the one action first: names only, and how to get the rest.
-    assert.deepEqual(labels(model.nodes), ["Names only", "Threats", "Rules"]);
+    assert.deepEqual(labels(model.nodes), ["Names only", "Rules", "Threats"]);
     assert.deepEqual(model.nodes[0]?.command, {
       command: "opentide.switchRuntime",
       title: "Switch Runtime…",
     });
-    assert.deepEqual(model.nodes[2]?.children?.[0]?.open, {
+    assert.deepEqual(model.nodes[1]?.children?.[0]?.open, {
       uri: "file:///repo/objects/rules/b.yaml",
       line: 4,
       character: 6,
     });
     assert.equal(model.message, "This opentide has no `info catalog`: names from the language server.");
     const failed = one({ ...state, unavailable: undefined, status: "error", error: "boom" });
-    assert.deepEqual(labels(failed.nodes), ["Threats", "Rules"]);
+    assert.deepEqual(labels(failed.nodes), ["Rules", "Threats"]);
     assert.equal(failed.message, "The catalogue failed: boom Showing names from the language server.");
     assert.deepEqual(
       labels(fromSymbols([{ name: "x", family: "", uri: "file:///x", line: 0, character: 0 }])),
@@ -254,7 +270,7 @@ describe("sidebar: catalogue", () => {
     assert.deepEqual(one(untrusted).nodes, []);
     // A failed refresh keeps the last catalogue and says so.
     const stale = one({ ...ready(), status: "error", error: "timeout" });
-    assert.equal(stale.nodes[0]?.label, "Credential Dumping");
+    assert.equal(stale.nodes[1]?.label, "Credential Dumping");
     assert.equal(stale.message, "The last refresh failed (timeout).");
   });
 

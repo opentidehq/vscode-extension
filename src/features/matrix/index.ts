@@ -114,6 +114,13 @@ export default defineFeature({
         },
       ),
       { dispose: () => matrix?.dispose() },
+      ctx.status.addMenuItem({
+        label: "$(table) ATT&CK matrix",
+        description: "what the rules cover, and the gaps",
+        command: "opentide.matrix.open",
+        order: 41,
+        when: () => ctx.folders.all.length > 0 && ctx.backend.availability().available,
+      }),
     );
   },
 });

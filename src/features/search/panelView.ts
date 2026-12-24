@@ -64,6 +64,8 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   private outcome: SearchOutcome | undefined;
   private readonly problems = new Stale(problemCounts);
   private box: vscode.InputBox | undefined;
+  /** The view shows once a search was opened in it, and in the next window while it holds a query. */
+  private open: boolean;
   private readonly settledWindow: SettledWindow;
   private diagnosticsTimer: NodeJS.Timeout | undefined;
 
@@ -74,6 +76,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   ) {
     const stored = ctx.extension.workspaceState.get<unknown>(PANEL_QUERY_KEY);
     this.text = typeof stored === "string" ? stored : "";
+    this.open = this.text.trim() !== "";
     this.settledWindow = new SettledWindow(parseQuery(this.text).unreviewed, 400, () => this.refresh());
     this.view = vscode.window.createTreeView(PANEL_VIEW, {
       treeDataProvider: this,
@@ -309,7 +312,10 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   }
 
   private async setContext(): Promise<void> {
-    await vscode.commands.executeCommand("setContext", "opentide.search.hasQuery", this.text.trim() !== "");
+    await Promise.all([
+      vscode.commands.executeCommand("setContext", "opentide.search.hasQuery", this.text.trim() !== ""),
+      vscode.commands.executeCommand("setContext", "opentide.search.panelOpen", this.open),
+    ]);
   }
 
   /**
@@ -350,6 +356,9 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       const query = typeof arg === "string" ? arg : (arg as { query?: unknown } | undefined)?.query;
       if (typeof query === "string") this.setQuery(query);
       this.askCatalogue();
+      this.open = true;
+      // The view is there only once the key is set, and focusing a view that is not does nothing.
+      await this.setContext();
       await vscode.commands.executeCommand(`${PANEL_VIEW}.focus`);
       if (typeof query !== "string" && !this.text.trim()) this.editQuery();
       // The query shown (integration tests read it).
@@ -357,6 +366,10 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     });
     command("opentide.search.editQuery", () => this.editQuery());
     command("opentide.search.clearQuery", () => this.setQuery(""));
+    command("opentide.search.closePanel", () => {
+      this.open = false;
+      this.setQuery("");
+    });
     command("opentide.search.refreshPanel", () => {
       this.unreviewed.clear();
       this.problems.invalidate();

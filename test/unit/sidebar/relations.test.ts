@@ -25,25 +25,28 @@ function ready(uuid: string, doc = sampleCatalog()) {
   return relationsViewModel({ kind: "ready", graph, uuid }, false);
 }
 
-describe("Relations view", () => {
-  it("heads the view with the object's type and name, then outgoing groups, then incoming", () => {
+describe("Details view: relations", () => {
+  it("heads the view with the object's name and type, then outgoing groups, then incoming", () => {
     const model = ready(UUID.objective);
     assert.deepEqual(labels(model.nodes), [
-      "Objective · Detect LSASS access",
+      "Detect LSASS access",
       "Covers 1 →",
       "Has signal 2 →",
       "Technique 1 →",
       "← Implemented by 1",
     ]);
-    assert.equal(model.description, "Following: Detect LSASS access");
+    // It follows the editor, as Outline does, and says so only when it does not.
+    assert.equal(model.description, undefined);
     assert.equal(model.message, undefined);
     const [head, covers, signals, technique, implemented] = model.nodes;
-    assert.equal(head?.description, "objects/objectives/detect-lsass-access.yaml");
+    assert.equal(head?.description, "Objective");
+    assert.match(head?.tooltipMarkdown ?? "", /objects\/objectives\/detect-lsass-access\.yaml/);
     assert.equal(head?.icon, "target");
     assert.equal(head?.iconColor, "charts.blue");
     assert.equal(covers?.icon, RELATION_WORDS.covers.icon);
     assert.deepEqual(labels(covers?.children), ["Credential Dumping"]);
-    assert.equal(covers?.children?.[0]?.description, "objects/threats/credential-dumping.yaml");
+    assert.equal(covers?.children?.[0]?.description, undefined);
+    assert.match(covers?.children?.[0]?.tooltipMarkdown ?? "", /objects\/threats\/credential-dumping\.yaml/);
     assert.equal(covers?.children?.[0]?.icon, "bug");
     assert.equal(covers?.children?.[0]?.iconFile, "objects/threat");
     assert.equal(covers?.children?.[0]?.contextValue, "object.threat");
@@ -101,13 +104,13 @@ describe("Relations view", () => {
   it("shows a signal's own relations, and a missing reference as missing", () => {
     const signal = ready(UUID.signal);
     assert.deepEqual(labels(signal.nodes), [
-      "Signal · LSASS handle opened",
+      "LSASS handle opened",
       "Uses log source 1 →",
       "← Implemented by 1",
       "← Signal of 1",
       "← Parent of 1",
     ]);
-    assert.equal(signal.nodes[0]?.description, "in Detect LSASS access");
+    assert.equal(signal.nodes[0]?.description, "Signal · in Detect LSASS access");
     assert.equal(signal.nodes[1]?.children?.[0]?.icon, "database");
 
     const broken = ready(UUID.broken);
@@ -148,25 +151,25 @@ describe("Relations view", () => {
 
   it("says when an object has no relations, and names the source when it is the language server", () => {
     const orphan = ready(UUID.orphan);
-    assert.deepEqual(labels(orphan.nodes), ["Objective · Orphan objective", "No relations"]);
+    assert.deepEqual(labels(orphan.nodes), ["Orphan objective", "No relations"]);
     const graph = graphFromServer(serverObjects(), "/w", "linux");
     const model = relationsViewModel({ kind: "ready", graph, uuid: "o1" }, true);
-    assert.equal(model.description, "Pinned: Detect LSASS access");
+    assert.equal(model.description, "pinned");
     assert.match(model.message ?? "", /language server's index/);
     assert.deepEqual(labels(model.nodes), [
-      "Objective · Detect LSASS access",
+      "Detect LSASS access",
       "Covers 1 →",
       "Has signal 2 →",
       "← Implemented by 1",
     ]);
-    assert.equal(model.nodes[0]?.description, "objects/objectives/o1.yaml");
+    assert.equal(model.nodes[0]?.description, "Objective");
     assert.deepEqual(model.nodes[2]?.children?.[0]?.command?.args, [
       { file: "/w/objects/objectives/o1.yaml", line: 20, signal: "s1" },
     ]);
     // Inverted from the rules' detection_model: what points to the signal.
     const signal = relationsViewModel({ kind: "ready", graph, uuid: "s1" }, false);
     assert.deepEqual(labels(signal.nodes), [
-      "Signal · Signal 1",
+      "Signal 1",
       "← Implemented by 1",
       "← Signal of 1",
       "← Parent of 1",
@@ -179,7 +182,7 @@ describe("Relations view", () => {
   it("puts multi-root folders in the header, and keeps ids stable and unique", () => {
     const graph = graphFromCatalog(sampleCatalog(), ROOT, "linux");
     const model = relationsViewModel({ kind: "ready", graph, uuid: UUID.objective, folderName: "ws" }, false);
-    assert.equal(model.nodes[0]?.description, "ws · objects/objectives/detect-lsass-access.yaml");
+    assert.equal(model.nodes[0]?.description, "Objective · ws");
     const ids: string[] = [];
     const visit = (nodes: readonly TreeNode[]) => {
       for (const node of nodes) {
@@ -206,15 +209,13 @@ describe("Relations view", () => {
       },
       false,
     );
-    assert.deepEqual(labels(needs.nodes), [
-      "Rule · Suspicious LSASS Access",
-      "Relations need a newer opentide",
-    ]);
+    assert.deepEqual(labels(needs.nodes), ["Suspicious LSASS Access", "Details need a newer opentide"]);
+    assert.equal(needs.nodes[0]?.description, "Rule");
     assert.deepEqual(needs.nodes[1]?.command, {
       command: "opentide.switchRuntime",
       title: "Switch Runtime…",
     });
-    assert.equal(needs.description, "Following: Suspicious LSASS Access");
+    assert.equal(needs.description, undefined);
     const failed = relationsViewModel({ kind: "unavailable", reason: "failed", detail: "timed out" }, false);
     // Retry asks the language server again; refreshing the catalogue would only redraw the failure.
     assert.deepEqual(failed.nodes[0]?.command, { command: "opentide.relations.retry", title: "Retry" });
@@ -231,7 +232,7 @@ describe("Relations view", () => {
       true,
     );
     assert.equal(fresh.nodes[0]?.description, "not in the catalogue yet");
-    assert.equal(fresh.description, "Pinned: new.yaml");
+    assert.equal(fresh.description, "pinned");
   });
 
   it("builds one graph per catalogue version and finds an object by its file", () => {

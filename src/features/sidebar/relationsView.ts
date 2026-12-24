@@ -1,4 +1,4 @@
-// The Relations view and the relations CodeLens (SPEC §9): glue only, the model is relationsModel.ts.
+// The Details view and the relations CodeLens (SPEC §9): glue only, the model is relationsModel.ts.
 // The view follows the active opentide editor (debounced, never taking focus) unless pinned, and
 // reads the cached catalogue: following an editor never runs opentide.
 import * as vscode from "vscode";
@@ -11,6 +11,8 @@ import {
 } from "../../core/catalog/serverCatalog";
 import type { FeatureContext } from "../../core/context";
 import { isObjectLanguage, objectSelector } from "../../core/lsp";
+import { type LineSource, linesOf } from "../../core/positions";
+import type { Facts, Problem, ProblemSeverity } from "./details";
 import { debounce } from "./loader";
 import type { NodeRef, TreeNode } from "./node";
 import {
@@ -38,6 +40,18 @@ export const RELATIONS_VIEW = "opentide.sidebar.relations";
 export const SHOW_RELATIONS = "opentide.relations.show";
 export const CODE_LENS_SETTING = "opentide.relations.codeLens";
 const FOLLOW_MS = 150;
+
+const SEVERITY: Readonly<Record<vscode.DiagnosticSeverity, ProblemSeverity>> = {
+  [vscode.DiagnosticSeverity.Error]: "error",
+  [vscode.DiagnosticSeverity.Warning]: "warning",
+  [vscode.DiagnosticSeverity.Information]: "info",
+  [vscode.DiagnosticSeverity.Hint]: "hint",
+};
+
+function codeOf(code: vscode.Diagnostic["code"]): string | undefined {
+  const value = typeof code === "object" ? code.value : code;
+  return value === undefined ? undefined : String(value);
+}
 
 /** What the view is about: an object by UUID, or the object a file holds (resolved per render). */
 type Target =
@@ -81,6 +95,8 @@ export class RelationsView implements vscode.Disposable {
   private readonly server = new ServerCatalogCache<unknown>();
   private readonly renders = new RenderTurns();
   private stale = false;
+  /** The file of the object the view shows: its diagnostics redraw the view. */
+  private shownFile: string | undefined;
   private readonly lensChanged = new vscode.EventEmitter<void>();
   private readonly follow = debounce(() => this.followEditor(), FOLLOW_MS);
   private readonly renderSoon = debounce(() => void this.render(), 50);
@@ -129,6 +145,10 @@ export class RelationsView implements vscode.Disposable {
         this.renderSoon();
       }),
       ctx.folders.onDidChange(() => this.renderSoon()),
+      vscode.languages.onDidChangeDiagnostics(({ uris }) => {
+        const shown = this.shownFile;
+        if (shown && uris.some((uri) => uri.fsPath === shown)) this.renderSoon();
+      }),
       ctx.onDidChangeFiles(() => {
         // The server says when its index changed; this covers a server that has no notification.
         if (this.server.held && this.isServerSourced()) {
@@ -265,7 +285,48 @@ export class RelationsView implements vscode.Disposable {
       const name = file.split(/[\\/]/).pop() ?? file;
       return { kind: "not-indexed", name, file, folder: target.folder };
     }
-    return { kind: "ready", graph, uuid, ...(folderName ? { folderName } : {}) };
+    const facts = await this.factsOf(graph, uuid);
+    return { kind: "ready", graph, uuid, ...(folderName ? { folderName } : {}), ...(facts ? { facts } : {}) };
+  }
+
+  /** The object's problems, as the Problems panel has them, and its platforms. */
+  private async factsOf(graph: RelationGraph, uuid: string): Promise<Facts | undefined> {
+    const object = graph.object(uuid);
+    this.shownFile = object?.file;
+    if (!object) return undefined;
+    const uri = vscode.Uri.file(object.file);
+    const problems = vscode.languages
+      .getDiagnostics(uri)
+      .filter((d) => d.source?.startsWith("opentide"))
+      .map((d): Problem => {
+        const code = codeOf(d.code);
+        return {
+          severity: SEVERITY[d.severity],
+          message: d.message,
+          range: d.range,
+          ...(code ? { code } : {}),
+        };
+      });
+    const lines = problems.length > 0 ? await this.linesOf(uri) : undefined;
+    return {
+      file: object.file,
+      problems,
+      ...(lines ? { lines } : {}),
+      platforms: object.platforms,
+      deployment: object.deployment,
+      tokens: (code, language) => this.ctx.highlight.tokens(code, language),
+    };
+  }
+
+  /** The text the problems are about: the editor's when the file is open, else the file's. */
+  private async linesOf(uri: vscode.Uri): Promise<LineSource | undefined> {
+    const open = vscode.workspace.textDocuments.find((d) => d.uri.toString() === uri.toString());
+    if (open) return linesOf(open.getText());
+    try {
+      return linesOf(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri)));
+    } catch {
+      return undefined;
+    }
   }
 
   private async render(): Promise<void> {
@@ -299,6 +360,11 @@ export class RelationsView implements vscode.Disposable {
     command("opentide.relations.retry", () => {
       this.dropServer();
       return this.render();
+    });
+    command("opentide.relations.explain", (arg) => {
+      const ref = refOf(arg);
+      if (ref?.kind !== "problem") return undefined;
+      return vscode.commands.executeCommand("opentide.diagnostics.explain", ref.code);
     });
     command("opentide.relations.back", () => this.go(this.history.back()));
     command("opentide.relations.forward", () => this.go(this.history.forward()));
@@ -374,21 +440,26 @@ export class RelationsView implements vscode.Disposable {
     const uri = vscode.Uri.file(open.file);
     const options = showOptions(open, this.column);
     const token = open.inPlace ? undefined : this.guard.open(uri.fsPath);
-    const position = new vscode.Position(open.line, 0);
+    const { start, end } = open.range ?? {
+      start: { line: open.line, character: 0 },
+      end: { line: open.line, character: 0 },
+    };
     const editor = await vscode.window.showTextDocument(uri, {
       ...options,
       viewColumn: options.viewColumn as vscode.ViewColumn,
-      selection: new vscode.Range(position, position),
+      selection: new vscode.Range(start.line, start.character, end.line, end.character),
     });
     if (token !== undefined) this.guard.opened(token);
     if (open.signal) this.revealText(editor, open.signal);
+    // `\n  splunk:`: the cursor goes on the key, past the line break and the indentation.
+    if (open.find) this.revealText(editor, open.find, /^\s*/.exec(open.find)?.[0].length);
   }
 
   /** Put the cursor on `text` (a signal's UUID in its objective), when the catalogue has no line. */
-  private revealText(editor: vscode.TextEditor, text: string): void {
+  private revealText(editor: vscode.TextEditor, text: string, skip = 0): void {
     const offset = editor.document.getText().indexOf(text);
     if (offset < 0) return;
-    const position = editor.document.positionAt(offset);
+    const position = editor.document.positionAt(offset + skip);
     editor.selection = new vscode.Selection(position, position);
     editor.revealRange(
       new vscode.Range(position, position),

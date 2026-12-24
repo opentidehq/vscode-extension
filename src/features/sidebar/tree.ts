@@ -39,6 +39,7 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
   if (node.description) item.description = node.description;
   if (node.tooltipMarkdown) {
     const markdown = new vscode.MarkdownString(node.tooltipMarkdown, true);
+    markdown.supportHtml = node.tooltipHtml === true;
     item.tooltip = markdown;
   } else if (node.tooltip) item.tooltip = node.tooltip;
   const icon = iconOf(node);
@@ -57,7 +58,7 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
     item.command = { command: "opentide.sidebar.open", title: "Open", arguments: [node] };
   }
   item.accessibilityInformation = {
-    label: [node.label, node.description].filter(Boolean).join(", "),
+    label: [node.label, node.description, node.spoken].filter(Boolean).join(", "),
   };
   return item;
 }

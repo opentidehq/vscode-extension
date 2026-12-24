@@ -118,7 +118,7 @@ describe("sidebar: platforms & tenants", () => {
     const nodes = platformNodes(parsePlatforms(INFO), new Set(), "/repo");
     assert.deepEqual(
       nodes.map((n) => n.label),
-      ["Microsoft Sentinel", "Splunk", "Carbon Black Cloud"],
+      ["Microsoft Sentinel", "Splunk Enterprise Security", "Carbon Black Cloud"],
     );
     const sentinel = nodes[0];
     assert.equal(sentinel?.contextValue, "platform.enabled");

@@ -41,6 +41,15 @@ export type NodeRef =
     }
   | { readonly kind: "check"; readonly folder: string; readonly check: DoctorCheck }
   | { readonly kind: "run"; readonly entry: ActivityEntry }
+  /** A problem of the open object: its code, for Explain. */
+  | { readonly kind: "problem"; readonly code: string }
+  /** A platform of the open rule. */
+  | {
+      readonly kind: "rulePlatform";
+      readonly folder: string;
+      readonly file: string;
+      readonly platform: string;
+    }
   | { readonly kind: "retry"; readonly view: string };
 
 /** A place to open: a file path (absolute) or a URI string, at a 0-based line. */
@@ -59,6 +68,10 @@ export interface TreeNode {
   readonly tooltip?: string;
   /** A Markdown tooltip (theme icons on), in place of `tooltip`. */
   readonly tooltipMarkdown?: string;
+  /** What a decoration says to the eye (the number of problems), for a screen reader. */
+  readonly spoken?: string;
+  /** `tooltipMarkdown` holds the HTML of core/highlight/markdown.ts (coloured code); never text from a file as is. */
+  readonly tooltipHtml?: boolean;
   /** A codicon id (`shield`, `loading~spin`). */
   readonly icon?: string;
   /** A theme colour id for the icon. */

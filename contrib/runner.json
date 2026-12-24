@@ -114,7 +114,7 @@
         {
           "command": "opentide.runner.openDocs",
           "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file",
-          "group": "navigation@30"
+          "group": "opentide@4"
         }
       ]
     },

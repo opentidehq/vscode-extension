@@ -312,6 +312,13 @@ export default defineFeature({
         }
         return openSearch(ctx, indexCache, unreviewed, parsed);
       }),
+      ctx.status.addMenuItem({
+        label: "$(search) Find a detection…",
+        description: "by name, technique, platform or status",
+        command: "opentide.search.open",
+        order: 30,
+        when: () => ctx.folders.all.length > 0,
+      }),
     );
   },
 });

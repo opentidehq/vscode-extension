@@ -476,6 +476,13 @@ export default defineFeature({
         }
         return graph.show(folder, id ? { ids: [id], explicit: true } : undefined, target.fsPath);
       }),
+      ctx.status.addMenuItem({
+        label: "$(type-hierarchy) Graph",
+        description: "how threats, objectives and rules connect",
+        command: "opentide.graph.open",
+        order: 40,
+        when: () => ctx.folders.all.length > 0 && ctx.backend.availability().available,
+      }),
     );
   },
 });
