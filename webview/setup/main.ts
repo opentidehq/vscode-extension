@@ -750,6 +750,7 @@ function footer(): HTMLElement {
   ]);
 }
 
+const promise = h("p", { class: "ot-hint", text: "Nothing is written until you review it and apply." });
 const stepsHost = h("div");
 const bodyHost = h("section", { class: "step-body" });
 const footerHost = h("div");
@@ -782,6 +783,8 @@ function renderChrome(): void {
       onSelect: (id) => go(Number(id)),
     }),
   );
+  // Once applied, the steps and the promise that nothing is written yet are over.
+  promise.hidden = stepsHost.hidden = Boolean(state.finished);
   replace(footerHost, footer());
 }
 
@@ -818,7 +821,7 @@ function render(): void {
               ? `Set up ${init.folderName} as a detection repository`
               : `Add to ${init.folderName}`,
         }),
-        h("p", { class: "ot-hint", text: "Nothing is written until you review it and apply." }),
+        promise,
       ]),
       stepsHost,
       bodyHost,
