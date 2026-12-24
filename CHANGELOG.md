@@ -7,13 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-12-24
+## [1.5.1] - 2026-12-24
 
-Sigma and SentinelOne S1QL support, and opentide 1.5.0 inside the extension.
+Sigma and SentinelOne S1QL support, and opentide 1.5.1 inside the extension.
 
 ### Upgrade
 
-1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.4.1 to 1.5.0
+1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.4.1 to 1.5.1
    ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
    Run `opentide validate` and follow the steps that apply to you.
 
@@ -28,12 +28,18 @@ Sigma and SentinelOne S1QL support, and opentide 1.5.0 inside the extension.
 
 ### Changed
 
-- **The extension carries opentide 1.5.0.** The editor, and the commands run with no opentide
+- **The extension carries opentide 1.5.1.** The editor, and the commands run with no opentide
   installed, get its checks, its fixes and its faster language server
-  ([opentide 1.5.0](https://github.com/opentidehq/opentide/releases/tag/v1.5.0)).
+  ([opentide 1.5.1](https://github.com/opentidehq/opentide/releases/tag/v1.5.1)).
 - **The opentide skills cover opentide 1.5.0.** The bundled skills move from 2.5.4 to 2.6.3, with
   HarfangLab's Sigma rules, SentinelOne's S1QL 2.0 and pull-request staging on every platform
   ([opentidehq/skills#75](https://github.com/opentidehq/skills/pull/75)).
+
+### Fixed
+
+- **An empty folder can be set up.** Create a Detection Repository Here and Set Up Repository said
+  "This opentide has no `setup` command" in a folder with no opentide content, so a new repository
+  could not be started from the extension.
 
 ## [1.4.2] - 2026-12-20
 
