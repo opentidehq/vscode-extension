@@ -362,7 +362,7 @@ const canvas = h("div", {
   role: "application",
   "aria-roledescription": "graph",
   "aria-label":
-    "Graph. Arrow keys move between nodes, Enter opens, Escape clears the selection, plus and minus expand or collapse the selected node (or zoom), 0 fits, Shift+F10 opens the node's menu. View as list reads it as a tree.",
+    "Graph. Arrow keys move between nodes, Enter opens, Escape clears the selection, plus and minus expand or collapse the selected node (or zoom, with none selected and in the overview), 0 fits, Shift+F10 opens the node's menu. View as list reads it as a tree.",
 });
 const list = h("ul", { id: "list", role: "tree", "aria-label": "Graph as a list", hidden: true });
 const stateBox = h("div", { class: "state", hidden: true });
@@ -1429,20 +1429,20 @@ function expandable(id: string): number {
   }).length;
 }
 
+/** The node that "+" or "−" would do something for. Placing them again must not bring dead buttons back. */
+let toolsFor: string | undefined;
+
 /** The "+" and "−" beside the selected node: what they would do (on selection and redraw). */
 function updateNodeTools(): void {
+  toolsFor = undefined;
+  nodeTools.hidden = true;
   const id = selected;
-  if (!cy || !id || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
-    nodeTools.hidden = true;
-    return;
-  }
+  // On the cards by tactic every object has its row, and the buttons would cover the rows beside it.
+  if (!cy || !id || groups.length > 0 || cy.getElementById(id).empty()) return;
   const more = expandable(id);
   const fewer = collapsibleNeighbours(viewIndex, id, new Set([...focus, id])).length;
-  // Nothing to show or hide: no two dead buttons over the names beside the node.
-  if (more === 0 && fewer === 0) {
-    nodeTools.hidden = true;
-    return;
-  }
+  if (more === 0 && fewer === 0) return;
+  toolsFor = id;
   expandButton.disabled = more === 0;
   collapseButton.disabled = fewer === 0;
   const moreLabel =
@@ -1457,7 +1457,7 @@ function updateNodeTools(): void {
 /** The "+" and "−" beside the selected node: where (on every pan and zoom, so no counting here). */
 function placeNodeTools(): void {
   const id = selected;
-  if (!cy || !id || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
+  if (!cy || !id || id !== toolsFor || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
     nodeTools.hidden = true;
     return;
   }
@@ -2330,13 +2330,13 @@ canvas.addEventListener("keydown", (event) => {
   if (direction && !event.altKey) {
     moveSelection(direction);
   } else if (event.key === "+" || event.key === "=") {
-    if (selected && nodesById.has(selected)) expand(selected);
+    if (selected && nodesById.has(selected) && groups.length === 0) expand(selected);
     else {
       autoFit = false;
       cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: center() });
     }
   } else if (event.key === "-" || event.key === "_") {
-    if (selected && nodesById.has(selected)) collapse(selected);
+    if (selected && nodesById.has(selected) && groups.length === 0) collapse(selected);
     else {
       autoFit = false;
       cy.zoom({ level: cy.zoom() / 1.25, renderedPosition: center() });
