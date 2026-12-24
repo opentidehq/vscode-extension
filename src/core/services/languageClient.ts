@@ -485,7 +485,12 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
   ): LanguageClient {
     const executable = serverExecutable(runtime, cwd);
     this.log.info(`language server: ${executable.command} ${(executable.args ?? []).join(" ")}`);
-    return new (loadLsp().LanguageClient)("opentide", "opentide Language Server", executable, clientOptions);
+    return new (loadLsp().LanguageClient)("opentide", "opentide Language Server", executable, {
+      ...clientOptions,
+      // The client asks for the workspace's problems again two seconds after every answer: with nothing new,
+      // opentide 1.6 keeps the question open instead of answering (opentidehq/opentide#4817). An older one ignores it.
+      initializationOptions: { holdWorkspaceDiagnostics: true },
+    });
   }
 
   /**

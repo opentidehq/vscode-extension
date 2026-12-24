@@ -7,6 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Changed
+
+- **An idle window no longer asks for problems every two seconds.** With an installed opentide 1.6 or
+  later, the language server keeps the extension's request open until a problem changes. An older
+  opentide, and the runtime the extension carries, answer as before
+  ([opentidehq/opentide#4817](https://github.com/opentidehq/opentide/issues/4817)).
+
 ## [1.4.2] - 2026-12-20
 
 The agent skills the extension carries now cover opentide 1.4.1.
