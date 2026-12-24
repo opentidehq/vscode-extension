@@ -50,6 +50,14 @@ describe("diagnostics (#13)", () => {
         : undefined;
     });
     assert.equal(all.length, 1, all.map((d) => `${d.source} ${codeOf(d)}:${d.range.start.line}`).join(", "));
+    // And then it rests: nothing left to show for validate must not be written again and again (20 times a second).
+    let changes = 0;
+    const listener = vscode.languages.onDidChangeDiagnostics(({ uris }) => {
+      if (uris.some((changed) => changed.toString() === uri.toString())) changes += 1;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    listener.dispose();
+    assert.ok(changes <= 5, `the file's problems were written ${changes} times in 2 s`);
   });
 
   it("explains a code in a Markdown preview, offline", async function () {

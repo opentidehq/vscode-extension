@@ -162,6 +162,20 @@ export function countSeverities(severities: Iterable<Severity>): Counts {
   return counts;
 }
 
+/**
+ * Whether a collection already shows `next` for a file; a file it was never given shows nothing. VS Code announces
+ * every write, also one that changes nothing, and each announcement compares again: a write of nothing over nothing
+ * would go round for ever.
+ */
+export function showsSame(
+  previous: { readonly items: readonly unknown[]; readonly signature: string } | undefined,
+  next: { readonly items: readonly unknown[]; readonly signature: string },
+): boolean {
+  return (
+    (previous?.signature ?? "") === next.signature && (previous?.items.length ?? 0) === next.items.length
+  );
+}
+
 /** `✗ 2 errors · ! 1 warning in 1 file`, or `No problems`. */
 export function summaryText(counts: Counts, files: number): string {
   if (counts.errors === 0 && counts.warnings === 0) return "No problems";
