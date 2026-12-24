@@ -950,7 +950,7 @@ function measure(text: string): number {
 /** Each name on the canvas, by the name and its lines: a redraw measures only the names that are new. */
 const labels = new Map<string, string>();
 function displayOf(node: GraphNode, error: boolean, lines: number): string {
-  const key = `${lines}${error ? "!" : ""}${node.label}`;
+  const key = `${lines} ${error} ${node.label}`;
   let display = labels.get(key);
   if (display === undefined) {
     display = fitLabel(`${error ? "✗ " : ""}${node.label}`, TEXT_WIDTH, lines, measure);

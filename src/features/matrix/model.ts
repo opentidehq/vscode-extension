@@ -1,7 +1,7 @@
-import { type LoadedObject, loadedObjects } from "../../core/catalog/rows";
-import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
 // The ATT&CK matrix (SPEC §10.2) from `info catalog`: the `attack` skeleton's tactics and techniques,
 // and which objects name each technique. vscode-free.
+import { type LoadedObject, loadedObjects } from "../../core/catalog/rows";
+import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
 import { platformName } from "../../core/platformNames";
 
 export type Layer = "rules" | "planned" | "unaddressed";

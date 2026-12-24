@@ -1,7 +1,7 @@
-import { codeText, messageText } from "../../src/core/webview/kit/code";
 // The query results panel (SPEC §10.4): what runs where in the toolbar, progress per tenant, one tab per
 // tenant, a virtual table. The page's regions are built once; a state update patches them (the table
 // keeps its rows, scroll and focus unless the rows changed).
+import { codeText, messageText } from "../../src/core/webview/kit/code";
 import {
   button,
   callout,

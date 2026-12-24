@@ -1,6 +1,6 @@
-import { platformName, platformToml } from "../../core/platformNames";
 // The Platforms & tenants view (SPEC §9): `opentide --json info`'s platforms, and with opentide#754 their
 // tenants and the credential variables each needs, with where each one is set. vscode-free.
+import { platformName, platformToml } from "../../core/platformNames";
 import type { DoctorCheck } from "./health";
 import { branch, messageNode, type TreeNode } from "./node";
 

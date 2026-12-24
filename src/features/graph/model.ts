@@ -1,8 +1,8 @@
-import { isLoaded, type LoadedObject, rowKey } from "../../core/catalog/rows";
-import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
 // The graph's nodes and edges, built from one `info catalog` document (CONTRACTS.md). No YAML is read
 // here: every edge is one opentide reported, plus three it implies (objective → its signals, threat →
 // its actors, rule → its platforms). vscode-free and DOM-free: the webview imports it too.
+import { isLoaded, type LoadedObject, rowKey } from "../../core/catalog/rows";
+import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
 import { platformName } from "../../core/platformNames";
 import { graphRelationWords } from "./words";
 
