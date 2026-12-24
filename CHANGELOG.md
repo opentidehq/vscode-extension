@@ -14,6 +14,12 @@ those of the opentide release it ships, and every release is stable.
   opentide, and the runtime the extension carries, answer as before
   ([opentidehq/opentide#4817](https://github.com/opentidehq/opentide/issues/4817)).
 
+### Fixed
+
+- **A saved rule with a problem no longer keeps VS Code busy.** When the language server had already
+  reported everything `opentide validate` found in an open file, the extension wrote the same empty
+  list to the Problems panel 20 times a second until the next edit.
+
 ## [1.4.2] - 2026-12-20
 
 The agent skills the extension carries now cover opentide 1.4.1.
