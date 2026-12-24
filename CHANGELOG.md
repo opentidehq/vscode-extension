@@ -25,6 +25,8 @@ Queries and YAML are in colour wherever a problem quotes them.
 
 ### Changed
 
+- **New icons.** A threat is a flame, an objective a flag and a rule a shield, drawn as outlines like VS Code's
+  own icons. The sidebar, the Explorer, tabs, Find Detection, the graph and its exports all use them.
 - **The Catalogue opens on your rules**, then objectives and threats. Threat chains and the other groupings are
   under **Group Catalogue By…**.
 - **The sidebar shows two views, and the rest when you ask.** Coverage, Platforms & Tenants and Health start

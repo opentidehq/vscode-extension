@@ -51,6 +51,9 @@ describe("object icons", () => {
         const svg = readFileSync(join(root, "images", `objects/${kind}-${theme}.svg`), "utf8");
         assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16"/, `${kind}-${theme}`);
         assert.doesNotMatch(svg, /<script|href=/, `${kind}-${theme}`);
+        // An outline like VS Code's own icons, not a badge; one colour, which the graph replaces with the theme's.
+        assert.doesNotMatch(svg, /<(circle|ellipse|rect)\b/, `${kind}-${theme}`);
+        assert.equal(new Set(svg.match(/#[0-9A-F]{6}/g)).size, 1, `${kind}-${theme}`);
       }
     }
     for (const kind of ["signal", "technique", "logsource"] as const)

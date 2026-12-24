@@ -36,7 +36,7 @@ export function activateWeb(context: vscode.ExtensionContext, host: EngineHost):
   const packageJSON: unknown = context.extension.packageJSON;
   const docs = vscode.Uri.parse(WEB_DOCS_URL);
   const session = new EngineSession(host);
-  context.subscriptions.push(session, registerViews(session));
+  context.subscriptions.push(session, registerViews(session, context.extensionUri));
 
   const status = vscode.languages.createLanguageStatusItem(
     "opentide.web",
@@ -49,7 +49,7 @@ export function activateWeb(context: vscode.ExtensionContext, host: EngineHost):
   status.command = { title: STATUS.learnMore, command: "vscode.open", arguments: [docs] };
   const item = vscode.window.createStatusBarItem("opentide.status", vscode.StatusBarAlignment.Left, 50);
   item.name = "opentide";
-  item.text = `$(shield) ${ENGINE_STATUS}`;
+  item.text = ENGINE_STATUS;
   item.tooltip = new vscode.MarkdownString(
     `**${ENGINE_STATUS}**\n\n${STATUS.tooltip}.\n\n[Output](command:opentide.showOutput) · [Learn More](${WEB_DOCS_URL})`,
   );
@@ -68,7 +68,7 @@ export function activateWeb(context: vscode.ExtensionContext, host: EngineHost):
     status.command = state.restart
       ? { title: "Restart", command: "opentide.restartServer" }
       : { title: STATUS.learnMore, command: "vscode.open", arguments: [docs] };
-    item.text = state.restart ? `$(warning) ${ENGINE_STATUS}` : `$(shield) ${ENGINE_STATUS}`;
+    item.text = state.restart ? `$(warning) ${ENGINE_STATUS}` : ENGINE_STATUS;
     item.command = state.restart ? "opentide.restartServer" : "opentide.showOutput";
   };
   context.subscriptions.push(

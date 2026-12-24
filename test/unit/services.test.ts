@@ -262,7 +262,7 @@ describe("status text", () => {
     assert.equal(
       statusText({ runtime, resolving: false, pin: undefined, counts, trusted: true }),
       // VS Code counts the problems itself, beside it.
-      "$(shield) opentide",
+      "opentide",
     );
     assert.equal(
       statusText({
@@ -272,7 +272,7 @@ describe("status text", () => {
         counts: sumCounts([]),
         trusted: true,
       }),
-      "$(shield) opentide 0.21.0 · repo pins 0.20.1",
+      "opentide 0.21.0 · repo pins 0.20.1",
     );
     assert.equal(
       statusText({ runtime: undefined, resolving: false, pin: undefined, counts, trusted: true }),
@@ -296,8 +296,8 @@ describe("status text: where the opentide in use comes from", () => {
       counts: { errors: 0, warnings: 0 },
       trusted: true,
     };
-    assert.equal(statusText(model), "$(shield) opentide");
-    assert.equal(statusText({ ...model, serve: true }), "$(shield) opentide");
+    assert.equal(statusText(model), "opentide");
+    assert.equal(statusText({ ...model, serve: true }), "opentide");
     assert.equal(statusLabel(model), "opentide 1.0.0-rc.3, bundled with the extension");
     // An opentide of the user's says which one it is.
     const native = fakeRuntime({ version: "0.21.0", source: "venv" });
@@ -321,7 +321,7 @@ describe("status item: the engine (WASM)", () => {
 
   it("reads 'opentide engine (WASM): editor features only', and says there is no backend", () => {
     const model = { runtime: engine, resolving: false, pin: undefined, counts, trusted: true };
-    assert.equal(statusText(model), "$(shield) opentide engine (WASM): editor features only");
+    assert.equal(statusText(model), "opentide engine (WASM): editor features only");
     assert.equal(statusLabel(model), "opentide engine (WASM): editor features only, engine 0.10.0, 1 error");
     assert.match(serveText(model), /need opentide/);
     assert.match(serveText({ ...model, trusted: false }), /Restricted Mode/);
@@ -332,7 +332,7 @@ describe("status item: the engine (WASM)", () => {
         counts: { errors: 0, warnings: 0 },
         pin: { version: "0.20.1", source: "uv.lock" },
       }),
-      "$(shield) opentide engine (WASM): editor features only",
+      "opentide engine (WASM): editor features only",
     );
   });
 
@@ -357,7 +357,7 @@ describe("status item: one clear opentide item", () => {
 
   it("says the version, its origin and the problems to screen readers", () => {
     const model = { runtime, resolving: false, pin: undefined, counts, trusted: true, serve: true };
-    assert.equal(statusText(model), "$(shield) opentide");
+    assert.equal(statusText(model), "opentide");
     assert.equal(
       statusLabel(model),
       `opentide 0.21.0, ${runtimeOrigin(model.runtime)}, 2 errors, 5 warnings`,

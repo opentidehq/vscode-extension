@@ -25,17 +25,15 @@ export function pinMismatch(model: Pick<StatusModel, "pin" | "runtime">): RepoPi
 }
 
 /**
- * `$(shield) opentide`, and more only when there is something to act on: `$(shield) opentide 0.21.0 · repo
- * pins 0.20.1`. VS Code counts the problems itself, a few pixels away; the version is in the tooltip.
+ * `opentide`, and more only when there is something to act on: `opentide 0.21.0 · repo pins 0.20.1`. VS Code
+ * counts the problems itself, a few pixels away; the version is in the tooltip.
  */
 export function statusText(model: StatusModel): string {
   if (!model.runtime)
     return model.resolving ? "$(loading~spin) opentide" : "$(error) opentide is not running";
-  if (model.runtime.kind === "engine") return `$(shield) ${ENGINE_STATUS}`;
+  if (model.runtime.kind === "engine") return ENGINE_STATUS;
   const pin = pinMismatch(model);
-  return pin
-    ? `$(shield) opentide ${model.runtime.version} · repo pins ${pin.version}`
-    : "$(shield) opentide";
+  return pin ? `opentide ${model.runtime.version} · repo pins ${pin.version}` : "opentide";
 }
 
 export function sumCounts(sources: Iterable<ProblemCounts>): ProblemCounts {

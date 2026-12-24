@@ -1,4 +1,4 @@
-// The status bar item (`$(shield) opentide`, with a word more when something needs attention) with its menu,
+// The status bar item (`opentide`, with a word more when something needs attention) with its menu,
 // and the language status item that shows `capabilities.experimental.opentide` from initialize, inferring
 // nothing (#3).
 import * as vscode from "vscode";
