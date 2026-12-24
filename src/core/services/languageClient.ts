@@ -238,7 +238,8 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
 
   /**
    * `workspace/diagnostic` answered with nothing, for a server older than the fix (diagnostics.ts) or when
-   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart.
+   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart: a pull the
+   * server holds until something changes (`holdWorkspaceDiagnostics`) is answered once more first.
    */
   private diagnosticsMiddleware(runtime: Runtime): LanguageClientOptions["middleware"] {
     let said = false;
@@ -504,7 +505,12 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
   ): LanguageClient {
     const executable = serverExecutable(runtime, cwd);
     this.log.info(`language server: ${executable.command} ${(executable.args ?? []).join(" ")}`);
-    return new (loadLsp().LanguageClient)("opentide", "opentide Language Server", executable, clientOptions);
+    return new (loadLsp().LanguageClient)("opentide", "opentide Language Server", executable, {
+      ...clientOptions,
+      // The client asks for the workspace's problems again two seconds after every answer: with nothing new,
+      // opentide 1.6 keeps the question open instead of answering (opentidehq/opentide#4817). An older one ignores it.
+      initializationOptions: { holdWorkspaceDiagnostics: true },
+    });
   }
 
   /**
