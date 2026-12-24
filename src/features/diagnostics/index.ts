@@ -52,6 +52,7 @@ import {
   planSaveBatch,
   serverKeys,
   hiddenNotesText,
+  showsSame,
   summaryText,
   validateArgv,
   withoutDuplicates,
@@ -787,8 +788,7 @@ class Diagnostics implements vscode.Disposable {
     for (const source of SOURCES) {
       const items = withoutDuplicates(entry[source].filter(listed), (item) => item.alternatives, server);
       const signature = items.map(itemSignature).join("\u0002");
-      if (previous?.[source].signature === signature && previous[source].items.length === items.length)
-        continue;
+      if (showsSame(previous?.[source], { items, signature })) continue;
       this.collections[source].set(
         uri,
         items.map((item) => item.diagnostic),

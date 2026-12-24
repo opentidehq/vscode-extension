@@ -56,6 +56,9 @@ Queries and YAML are in colour wherever a problem quotes them.
   missing from its options.
 - **Query results show whole timestamps.** Columns are as wide as their text in your editor's font.
 - **Screen readers say the rows of the deploy plan and the Search view by name**, not by their tooltip.
+- **A saved rule with a problem no longer keeps VS Code busy.** When the language server had already
+  reported everything `opentide validate` found in an open file, the extension wrote the same empty
+  list to the Problems panel 20 times a second until the next edit.
 
 ## [1.5.0] - 2026-12-24
 

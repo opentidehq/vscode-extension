@@ -18,6 +18,7 @@ import {
   planSaveBatch,
   serverKeys,
   hiddenNotesText,
+  showsSame,
   summaryText,
   validateArgv,
   withoutDuplicates,
@@ -165,6 +166,20 @@ describe("diagnostics: plan", () => {
     assert.equal(summaryText({ errors: 0, warnings: 0 }, 0), "No problems");
     assert.equal(hiddenNotesText(1), "1 note shows in its file when you open it");
     assert.equal(hiddenNotesText(270), "270 notes show in their files when you open them");
+  });
+});
+
+describe("diagnostics: writing to the Problems panel", () => {
+  it("writes nothing for a file that shows nothing and has nothing to show", () => {
+    const empty = { items: [], signature: "" };
+    const one = { items: [1], signature: "a" };
+    // Every finding of the file is one the language server reports: not writing it is what ends the loop.
+    assert.equal(showsSame(undefined, empty), true);
+    assert.equal(showsSame(empty, empty), true);
+    assert.equal(showsSame(one, one), true);
+    assert.equal(showsSame(undefined, one), false);
+    assert.equal(showsSame(one, empty), false);
+    assert.equal(showsSame(one, { items: [1], signature: "b" }), false);
   });
 });
 
