@@ -87,6 +87,10 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   deploy: (a) => (a.has("--dry-run") ? READ_SPAWN : DEPLOYS),
   "deploy migrate-state": always(DEPLOYS),
   "deploy replay-state": always(DEPLOYS),
+  // Deletes the staging copies of closed pull requests on their tenants, and rewrites the records.
+  "deploy retire-staging": always(DEPLOYS),
+  // Asks the forge, not a tenant, and writes the answer to a file.
+  "deploy change-states": always(WRITE_SPAWN),
   // Reads a tenant with GET requests only and writes its snapshot under .opentide/catalogs/; --check writes nothing.
   sync: (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
   "sync sysdig": (a) => (a.has("--check") ? TENANT_SPAWN : c("contacts-tenant", true, true, true)),
