@@ -10,8 +10,11 @@ export interface ServeProcess {
   readonly pid?: number | undefined;
   /** Write text to the process's stdin. */
   write(text: string): void;
-  /** Text from its stdout, as it arrives (UTF-8, any chunking). */
-  onStdout(listener: (chunk: string) => void): void;
+  /**
+   * What it prints on stdout, as it arrives: text (UTF-8, any chunking), or a whole message when it had to be read
+   * on the way (the WASI module's wire), so that a document of several MB is not written out and read again.
+   */
+  onStdout(listener: (output: string | object) => void): void;
   /** Text from its stderr. */
   onStderr(listener: (chunk: string) => void): void;
   /** The process could not run (spawn failed). */

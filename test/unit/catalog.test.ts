@@ -71,6 +71,25 @@ describe("catalogue store", () => {
     instance.dispose();
   });
 
+  it("keeps the document it holds when a refresh says the same, so that nothing built from it is built again", async () => {
+    let objects = 2;
+    const { instance } = store({
+      runCatalog: async () => ({
+        document: { ...catalogDocument(objects), message: `run ${Math.random()}` },
+        exitCode: 0,
+      }),
+    });
+    const first = await instance.refresh("/r", { immediate: true });
+    const again = await instance.refresh("/r", { immediate: true });
+    assert.ok(first.catalog);
+    assert.equal(again.catalog, first.catalog);
+    objects = 3;
+    const changed = await instance.refresh("/r", { immediate: true });
+    assert.notEqual(changed.catalog, first.catalog);
+    assert.equal(changed.catalog?.objects.length, 3);
+    instance.dispose();
+  });
+
   it("falls back to workspace/symbol names when the opentide has no `info catalog`, and says what it needs", async () => {
     const { instance, calls } = store({ hasInfoCatalog: async () => false });
     const state = await instance.refresh("/r", { immediate: true });

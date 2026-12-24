@@ -130,21 +130,20 @@ function isKind(kind: string): kind is RelationKind {
 
 const key = (id: string): string => id.toLowerCase();
 
-/** What `id`, at the far end of an edge of `kind`, is. */
+/** What `id` (in lower case), at the far end of an edge of `kind`, is. */
 function endKind(kind: string, id: string, signals: ReadonlySet<string>): EndKind {
   if (kind === "technique") return "technique";
   if (kind === "logsource") return "logsource";
-  return signals.has(key(id)) ? "signal" : "object";
+  return signals.has(id) ? "signal" : "object";
 }
 
-const identity = (r: Relation): string =>
-  `${r.kind}\u0000${key(r.other)}\u0000${r.fieldPath}\u0000${r.relation ?? ""}`;
+const byName = new Intl.Collator().compare;
 
 function byKind(a: Relation, b: Relation): number {
   return (
     RELATION_ORDER.indexOf(a.kind) - RELATION_ORDER.indexOf(b.kind) ||
     Number(a.missing) - Number(b.missing) ||
-    a.other.localeCompare(b.other)
+    byName(a.other, b.other)
   );
 }
 
@@ -155,46 +154,64 @@ export class RelationIndex {
   constructor(catalog: Pick<CatalogDocument, "edges" | "signals">) {
     const signals = new Set(catalog.signals.map((signal) => key(signal.uuid)));
     const seen = new Set<string>();
-    const add = (id: string, relation: Relation) => {
-      const k = key(id);
-      // The same reference twice (a field listing an id twice) is one relation.
-      const unique = `${k}\u0000${relation.direction}\u0000${identity(relation)}`;
-      if (seen.has(unique)) return;
-      seen.add(unique);
-      let entry = this.byId.get(k);
-      if (!entry) {
-        entry = { outgoing: [], incoming: [] };
-        this.byId.set(k, entry);
-      }
-      (relation.direction === "out" ? entry.outgoing : entry.incoming).push(relation);
-    };
     for (const edge of catalog.edges) {
-      if (!isKind(edge.kind)) continue;
-      const base = { kind: edge.kind, fieldPath: edge.field_path, relation: edge.relation ?? null };
-      const target = endKind(edge.kind, edge.to, signals);
-      add(edge.from, { ...base, direction: "out", other: edge.to, otherKind: target, missing: edge.missing });
+      const { kind, field_path: fieldPath, missing } = edge;
+      if (!isKind(kind)) continue;
+      const from = key(edge.from);
+      const to = key(edge.to);
+      const relation = edge.relation ?? null;
+      // The same reference twice (a field listing an id twice) is one relation.
+      const unique = `${from}\u0000${kind}\u0000${to}\u0000${fieldPath}\u0000${relation ?? ""}`;
+      if (seen.has(unique)) continue;
+      seen.add(unique);
+      const otherKind = endKind(kind, to, signals);
+      this.entry(from).outgoing.push({
+        kind,
+        direction: "out",
+        other: edge.to,
+        otherKind,
+        fieldPath,
+        relation,
+        missing,
+      });
       // Techniques and log sources are listed from the object's side only; a dangling target has no
       // object to list the reference on.
-      if ((target === "object" || target === "signal") && !edge.missing) {
-        add(edge.to, {
-          ...base,
-          direction: "in",
-          other: edge.from,
-          otherKind: endKind(edge.kind, edge.from, signals),
-          missing: false,
-        });
-      }
+      if (missing || otherKind === "technique" || otherKind === "logsource") continue;
+      this.entry(to).incoming.push({
+        kind,
+        direction: "in",
+        other: edge.from,
+        otherKind: endKind(kind, from, signals),
+        fieldPath,
+        relation,
+        missing: false,
+      });
     }
-    for (const signal of catalog.signals) {
-      if (!signal.objective) continue;
+    const listed = new Set<string>();
+    for (const { uuid, objective } of catalog.signals) {
+      if (!objective) continue;
+      const from = key(objective);
+      const to = key(uuid);
+      if (listed.has(`${from}\u0000${to}`)) continue;
+      listed.add(`${from}\u0000${to}`);
       const base = { kind: "signal" as const, fieldPath: "", relation: null, missing: false };
-      add(signal.objective, { ...base, direction: "out", other: signal.uuid, otherKind: "signal" });
-      add(signal.uuid, { ...base, direction: "in", other: signal.objective, otherKind: "object" });
+      this.entry(from).outgoing.push({ ...base, direction: "out", other: uuid, otherKind: "signal" });
+      this.entry(to).incoming.push({ ...base, direction: "in", other: objective, otherKind: "object" });
     }
-    for (const entry of this.byId.values()) {
-      entry.outgoing.sort(byKind);
-      entry.incoming.sort(byKind);
+    for (const { outgoing, incoming } of this.byId.values()) {
+      if (outgoing.length > 1) outgoing.sort(byKind);
+      if (incoming.length > 1) incoming.sort(byKind);
     }
+  }
+
+  /** The lists of the object or signal whose id, in lower case, is `id`. */
+  private entry(id: string): { outgoing: Relation[]; incoming: Relation[] } {
+    let entry = this.byId.get(id);
+    if (!entry) {
+      entry = { outgoing: [], incoming: [] };
+      this.byId.set(id, entry);
+    }
+    return entry;
   }
 
   /** The relations of the object or signal `id` (compared without case). */

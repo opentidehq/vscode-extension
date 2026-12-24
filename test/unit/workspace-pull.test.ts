@@ -2,9 +2,11 @@ import * as assert from "node:assert/strict";
 
 import {
   FIXED_WORKSPACE_PULL_VERSION,
+  holdsWorkspacePull,
   skipWorkspacePull,
   isNote,
   notesSetting,
+  withoutEmptyWrites,
   withoutNotes,
   workspacePullIsSlow,
   workspacePullSetting,
@@ -73,5 +75,38 @@ describe("the notes of closed files (opentide.diagnostics.notes)", () => {
   it("reads the setting, with openFiles for anything else", () => {
     assert.equal(notesSetting("allFiles"), "allFiles");
     for (const other of ["openFiles", undefined, 3, "no"]) assert.equal(notesSetting(other), "openFiles");
+  });
+
+  it("an installed opentide holds the question itself from 1.6 on", () => {
+    for (const holds of ["1.6.0", "1.7.0rc1", "2.0.0", "0.1.dev3+g8b55d0c"])
+      assert.equal(holdsWorkspacePull(holds), true, holds);
+    for (const answers of ["1.5.0", "1.5.1", "1.6.0rc1"])
+      assert.equal(holdsWorkspacePull(answers), false, answers);
+  });
+
+  it("writes no empty list for a file that shows no problem, and keeps the file's result", () => {
+    const report = (uri: string, items: { severity: number }[]) => ({
+      kind: "full",
+      uri,
+      resultId: `id-${uri}`,
+      version: null,
+      items,
+    });
+    const problem = { severity: 0 };
+    const chunk = {
+      items: [
+        report("clean", []),
+        report("fixed", []),
+        report("broken", [problem]),
+        { kind: "unChanged", uri: "same", resultId: "id-same", version: null },
+      ],
+    };
+    assert.deepEqual(withoutEmptyWrites(chunk, (uri) => uri === "fixed").items, [
+      { kind: "unChanged", uri: "clean", resultId: "id-clean", version: null },
+      // Its problems show: the empty list is what takes them away.
+      report("fixed", []),
+      report("broken", [problem]),
+      { kind: "unChanged", uri: "same", resultId: "id-same", version: null },
+    ]);
   });
 });

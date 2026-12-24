@@ -33,22 +33,31 @@ export interface SpawnRunResult {
 
 export { killTree } from "./terminate";
 
-/** Split a stream into lines, calling `onLine` for each complete one. */
+/**
+ * Split a stream into lines, calling `onLine` for each complete one. A line's pieces are joined once, when it ends:
+ * a catalogue is one line of several MB in chunks of 64 KB, and joining at each chunk is quadratic.
+ */
 export function lineSplitter(onLine: (line: string) => void): { push(chunk: string): void; end(): void } {
-  let buffer = "";
+  let pieces: string[] = [];
+  const finish = (): void => {
+    const line = pieces.join("");
+    pieces = [];
+    onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
+  };
   return {
     push(chunk) {
-      buffer += chunk;
-      let index = buffer.indexOf("\n");
+      let start = 0;
+      let index = chunk.indexOf("\n");
       while (index >= 0) {
-        onLine(buffer.slice(0, index).replace(/\r$/, ""));
-        buffer = buffer.slice(index + 1);
-        index = buffer.indexOf("\n");
+        pieces.push(chunk.slice(start, index));
+        finish();
+        start = index + 1;
+        index = chunk.indexOf("\n", start);
       }
+      if (start < chunk.length) pieces.push(chunk.slice(start));
     },
     end() {
-      if (buffer.length > 0) onLine(buffer.replace(/\r$/, ""));
-      buffer = "";
+      if (pieces.length > 0) finish();
     },
   };
 }

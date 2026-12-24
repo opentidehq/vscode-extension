@@ -35,9 +35,11 @@ import { CrashSupervisor } from "../lsp/crashSupervisor";
 import { type LspModule, loadLsp } from "../lsp/load";
 import { connectionErrorAction, CRASH_WINDOW_MS } from "../lsp/restartPolicy";
 import {
+  holdsWorkspacePull,
   type NotesSetting,
   notesSetting,
   skipWorkspacePull,
+  withoutEmptyWrites,
   withoutNotes,
   workspacePullSetting,
 } from "../runtime/diagnostics";
@@ -49,6 +51,7 @@ import { SerialQueue } from "../util/serial";
 import { startEngineWorker } from "./engine";
 import { RecentFileEvents } from "./fileEventDedupe";
 import { FirstPullGuard } from "./firstPull";
+import { PullHold } from "./pullHold";
 import { TraceChannel } from "./traceChannel";
 import type { WasiHost, WasiLanguageServer } from "./wasi";
 import { SERVER_WATCH_GLOBS } from "./watchGlobs";
@@ -72,6 +75,8 @@ export function serverExecutable(
     },
   };
 }
+
+const showsProblems = (uri: vscode.Uri): boolean => vscode.languages.getDiagnostics(uri).length > 0;
 
 /** One start of a server: `givenUp` once the manager has abandoned it or its time ran out. */
 interface Attempt {
@@ -114,6 +119,8 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
   private engineTimer: NodeJS.Timeout | undefined;
   /** Files whose new text the engine lacks, open in an editor: the server reads the buffer until closed. */
   private readonly staleWhileOpen = new Set<string>();
+  /** The running server's question for the problems of closed files, held while nothing changes (pullHold.ts). */
+  private pulls = new PullHold(false);
 
   private lastFallback: Fallback | undefined;
   /** The WASI module's language server, while it runs. */
@@ -153,6 +160,11 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
       vscode.workspace.onDidCloseTextDocument((document) => {
         if (this.staleWhileOpen.delete(document.uri.toString()))
           this.scheduleEngineRestart("a file the engine had an older text of was closed");
+      }),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        // Whether and which problems of closed files show: the answer a server holds back would come too late.
+        if (event.affectsConfiguration("opentide.diagnostics")) this.pulls.askAgain();
+        else if (event.affectsConfiguration("opentide")) this.pulls.changed();
       }),
     );
   }
@@ -238,10 +250,9 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
 
   /**
    * `workspace/diagnostic` answered with nothing, for a server older than the fix (diagnostics.ts) or when
-   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart: a pull the
-   * server holds until something changes (`holdWorkspaceDiagnostics`) is answered once more first.
+   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart.
    */
-  private diagnosticsMiddleware(runtime: Runtime): LanguageClientOptions["middleware"] {
+  private diagnosticsMiddleware(runtime: Runtime, pulls: PullHold): LanguageClientOptions["middleware"] {
     let said = false;
     let notesShown: NotesSetting | undefined;
     const recent = new RecentFileEvents();
@@ -252,10 +263,16 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
       didOpen: async (document, next) => {
         await next(document);
         firstPull.opened(document.uri.toString());
+        pulls.changed();
+      },
+      didChange: async (event, next) => {
+        await next(event);
+        pulls.changed();
       },
       didClose: async (document, next) => {
         await next(document);
         firstPull.closed(document.uri.toString());
+        pulls.changed();
       },
       provideDiagnostics: (document, previousResultId, token, next) =>
         firstPull.provide(
@@ -267,39 +284,49 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
         ),
       // The client's own watchers and any the server registers can cover the same file: one event reaches the server.
       workspace: {
-        didChangeWatchedFile: (event, next) =>
-          recent.isDuplicate(event.uri, event.type) ? Promise.resolve() : next(event),
+        didChangeWatchedFile: async (event, next) => {
+          if (recent.isDuplicate(event.uri, event.type)) return;
+          // The client gathers the events of 250 ms: this ends once the server was sent them.
+          await next(event);
+          pulls.changed();
+        },
       },
-      provideWorkspaceDiagnostics: (resultIds, token, reporter, next) => {
-        const setting = workspacePullSetting(
-          vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("workspacePull"),
-        );
-        if (!skipWorkspacePull(setting, runtime.version)) {
-          const notes = notesSetting(
-            vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("notes"),
-          );
-          // Another setting than at the last pull: "unchanged" would keep what that one showed.
-          const known = notesShown === undefined || notesShown === notes ? resultIds : [];
-          notesShown = notes;
-          return next(
-            known,
-            token,
-            notes === "allFiles" ? reporter : (chunk) => reporter(chunk && withoutNotes(chunk)),
-          );
-        }
-        if (!said) {
-          said = true;
-          this.log.info(
-            `language server: not pulling the diagnostics of closed files (opentide ${runtime.version}, ` +
-              `opentide.diagnostics.workspacePull ${setting}): ${
-                setting === "never"
-                  ? "the setting is never"
-                  : "that version re-analyses every closed file on each pull; fixed in 1.0.0rc3"
-              }`,
-          );
-        }
-        return { items: [] };
-      },
+      provideWorkspaceDiagnostics: (resultIds, outer, reporter, next) =>
+        pulls.pull<{ items: [] }>(
+          outer,
+          async (token) => {
+            const setting = workspacePullSetting(
+              vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("workspacePull"),
+            );
+            if (!skipWorkspacePull(setting, runtime.version)) {
+              const notes = notesSetting(
+                vscode.workspace.getConfiguration("opentide.diagnostics").get<string>("notes"),
+              );
+              // Another setting than at the last pull: "unchanged" would keep what that one showed.
+              const known = notesShown === undefined || notesShown === notes ? resultIds : [];
+              notesShown = notes;
+              await next(known, token, (chunk) => {
+                const listed = chunk && notes !== "allFiles" ? withoutNotes(chunk) : chunk;
+                reporter(listed && withoutEmptyWrites(listed, showsProblems));
+              });
+              // Everything went through the reporter.
+              return { items: [] };
+            }
+            if (!said) {
+              said = true;
+              this.log.info(
+                `language server: not pulling the diagnostics of closed files (opentide ${runtime.version}, ` +
+                  `opentide.diagnostics.workspacePull ${setting}): ${
+                    setting === "never"
+                      ? "the setting is never"
+                      : "that version re-analyses every closed file on each pull; fixed in 1.0.0rc3"
+                  }`,
+              );
+            }
+            return { items: [] };
+          },
+          { items: [] },
+        ),
     };
   }
 
@@ -324,6 +351,10 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
     const started: { client?: LanguageClient } = {};
     // Set when this start is given up on: a server that comes up after that (the WASI host starts asynchronously) is ended.
     const attempt: Attempt = { givenUp: false };
+    // The server of an installed opentide is a process of its own, and from 1.6 holds the question itself.
+    const native = runtime.kind !== "engine" && !(runtime.wasi && this.wasi);
+    const pulls = new PullHold(!(native && holdsWorkspacePull(runtime.version)));
+    this.pulls = pulls;
     const clientOptions: LanguageClientOptions = {
       documentSelector: DOCUMENT_SELECTOR,
       errorHandler: this.errorHandler(lsp, runtime, cwd, supervisor, started),
@@ -331,7 +362,7 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
       traceOutputChannel: this.traceChannel,
       revealOutputChannelOn: lsp.RevealOutputChannelOn.Never,
       synchronize: { fileEvents: this.watcher() },
-      middleware: this.diagnosticsMiddleware(runtime),
+      middleware: this.diagnosticsMiddleware(runtime, pulls),
     };
     const began = Date.now();
     const client =
@@ -367,11 +398,14 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
       } else if (newState === lsp.State.Running && this.client === client && !this.running) {
         this.running = true;
         this.log.info("language server: running again");
+        this.followRefreshes(client, pulls);
+        pulls.restarted();
         if (this.engine) void this.apply(this.sync.ready(this.engine.updates));
         this.emitter.fire(client);
       }
     });
     this.running = true;
+    this.followRefreshes(client, pulls);
     if (this.engine) {
       this.engine.updates = takesWorkspaceUpdates(client.initializeResult?.capabilities.experimental);
       this.log.info(
@@ -391,6 +425,17 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
         : "language server: started (it reports no capabilities.experimental.opentide)",
     );
     return { ok: true };
+  }
+
+  /**
+   * The server asks for its diagnostics to be pulled again: the client does so for the open files, and the held
+   * question for the closed ones goes too. The client sets its own handler at each of the server's starts.
+   */
+  private followRefreshes(client: LanguageClient, pulls: PullHold): void {
+    client.onRequest("workspace/diagnostic/refresh", () => {
+      pulls.changed();
+      client.getFeature("textDocument/diagnostic").refresh();
+    });
   }
 
   /** The server is not answering: the status says so, and what changed while it was away is kept for its return. */
@@ -612,10 +657,13 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
   }
 
   private async notify(delta: WorkspaceDelta): Promise<void> {
-    await this.client?.sendNotification(DID_CHANGE_WORKSPACE, delta).catch((error: unknown) => {
+    try {
+      await this.client?.sendNotification(DID_CHANGE_WORKSPACE, delta);
+      this.pulls.changed();
+    } catch (error) {
       this.log.warn(`engine: opentide/didChangeWorkspace: ${String(error)}`);
       this.scheduleEngineRestart("a workspace change could not be sent");
-    });
+    }
   }
 
   private scheduleEngineRestart(reason: string): void {

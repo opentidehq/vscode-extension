@@ -69,6 +69,8 @@ describe("runtime, backend and language server (#3, #5, #12)", () => {
       await new Promise((resolve) => setTimeout(resolve, 5000));
       // A copy whose file name does not match its object: the server has something to say of it.
       await vscode.workspace.fs.copy(objective, closed);
+      // `waitFor` gives up after 20 s: the question the client holds back while nothing changes (30 s) goes out with
+      // the change, not when its time is up.
       await waitFor(() => reported() || undefined);
       await new Promise((resolve) => setTimeout(resolve, 5000));
     } finally {

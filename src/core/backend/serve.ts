@@ -101,7 +101,10 @@ export class ServeClient {
       if (this.stderrTail.length > 40) this.stderrTail.shift();
       this.options.log?.("debug", `serve: ${line}`);
     });
-    proc.onStdout((chunk) => stdout.push(chunk));
+    proc.onStdout((output) => {
+      if (typeof output === "string") stdout.push(output);
+      else this.onMessage(output);
+    });
     proc.onStderr((chunk) => stderr.push(chunk));
     const startError = new Promise<never>((_, reject) => {
       proc.onError((error) => {
@@ -261,9 +264,13 @@ export class ServeClient {
       this.options.log?.("warn", `serve: not JSON on stdout: ${line.slice(0, 200)}`);
       return;
     }
+    this.onMessage(parsed);
+  }
+
+  private onMessage(parsed: unknown): void {
     const checked = serveMessage(parsed);
     if ("problem" in checked) {
-      this.options.log?.("warn", `serve: ${checked.problem}: ${line.slice(0, 200)}`);
+      this.options.log?.("warn", `serve: ${checked.problem}: ${JSON.stringify(parsed).slice(0, 200)}`);
       return;
     }
     const message = checked.message;
