@@ -9,6 +9,8 @@ export interface MenuItem {
   readonly icon?: string;
   readonly description?: string;
   readonly disabled?: boolean;
+  /** A setting, on or off: a check mark in place of an icon. */
+  readonly checked?: boolean;
   readonly run: () => void;
 }
 
@@ -42,7 +44,12 @@ export function showMenu(
       "div",
       {
         class: "ot-menu-item",
-        attrs: { role: "menuitem", tabindex: -1, "aria-disabled": entry.disabled ? "true" : undefined },
+        attrs: {
+          role: entry.checked === undefined ? "menuitem" : "menuitemcheckbox",
+          tabindex: -1,
+          "aria-disabled": entry.disabled ? "true" : undefined,
+          "aria-checked": entry.checked === undefined ? undefined : String(entry.checked),
+        },
         on: {
           click: (event) => {
             event.stopPropagation();
@@ -54,7 +61,10 @@ export function showMenu(
         },
       },
       [
-        h("span", { class: `codicon codicon-${entry.icon ?? "blank"}`, attrs: { "aria-hidden": "true" } }),
+        h("span", {
+          class: `codicon codicon-${entry.checked ? "check" : (entry.icon ?? "blank")}`,
+          attrs: { "aria-hidden": "true" },
+        }),
         h("span", { class: "ot-menu-label", text: entry.label }),
         entry.description ? h("span", { class: "ot-menu-description", text: entry.description }) : null,
       ],

@@ -101,7 +101,9 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
         ...node.platforms.map((platform) =>
           h("span", {
             class: `chip${platform.enabled ? "" : " off"}`,
-            text: [platformName(platform.id).short, platform.status].filter(Boolean).join(" · "),
+            text: [platformName(platform.id).short, platform.status?.toLowerCase()]
+              .filter(Boolean)
+              .join(" · "),
             title: `${platformName(platform.id).long}${platform.enabled ? "" : " (disabled)"}`,
           }),
         ),

@@ -8,6 +8,7 @@ describe("matrix panel state", () => {
       expanded: ["T1003", "T1059"],
       find: "lsass",
       hideEmpty: true,
+      ids: true,
       scroll: { left: 420, top: 36 },
       focused: "2:T1003",
     };
@@ -19,6 +20,7 @@ describe("matrix panel state", () => {
       expanded: [],
       find: "",
       hideEmpty: false,
+      ids: false,
       scroll: { left: 0, top: 0 },
       focused: undefined,
     };
@@ -43,6 +45,7 @@ describe("matrix panel state", () => {
       expanded: ["T1003"],
       find: "",
       hideEmpty: false,
+      ids: false,
       scroll: { left: 0, top: 0 },
       focused: undefined,
     });

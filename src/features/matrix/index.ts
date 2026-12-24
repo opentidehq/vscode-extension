@@ -335,9 +335,10 @@ class MatrixPanel implements vscode.Disposable {
     if (this.selected) this.postDetail(this.selected);
   }
 
-  private select(technique: string): void {
-    this.selected = technique;
-    this.postDetail(technique);
+  private select(technique: string | null): void {
+    this.selected = technique ?? undefined;
+    if (technique === null) void this.view.channel.post("detail", null);
+    else this.postDetail(technique);
   }
 
   private postDetail(technique: string): void {

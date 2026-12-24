@@ -27,7 +27,8 @@ export interface MatrixProtocol extends Protocol {
   toHost: {
     ready: undefined;
     filters: MatrixFilters;
-    select: string;
+    /** The technique to list; null closes the list. */
+    select: string | null;
     open: string;
     search: string;
     newObjective: string;
@@ -57,7 +58,7 @@ const technique = (value: unknown): value is string => is.string(value) && /^T\d
 export const hostValidators: Validators<MatrixProtocol["toHost"]> = {
   ready: is.nothing,
   filters: isFilters,
-  select: technique,
+  select: (value): value is string | null => value === null || technique(value),
   open: is.string,
   search: technique,
   newObjective: technique,

@@ -251,7 +251,7 @@ describe("ATT&CK matrix (#20)", () => {
       ],
     );
     assert.equal(detail.name, "OS Credential Dumping");
-    assert.deepEqual(detail.rules.find((r) => r.uuid === "r-1")?.statuses, ["sentinel: PRODUCTION"]);
+    assert.deepEqual(detail.rules.find((r) => r.uuid === "r-1")?.statuses, ["Sentinel production"]);
     assert.deepEqual(
       cellDetail(CATALOG, "T1003.002", { ...DEFAULT_FILTERS, layer: "planned" }).planned.map((o) => o.uuid),
       ["ob-2"],
