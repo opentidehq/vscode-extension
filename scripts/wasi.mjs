@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fetchRetrying } from "./fetch-lib.mjs";
 import { sha256 } from "./grammars-lib.mjs";
 import { prepareWasi, WASI_ASSET, WASI_LICENCES, wasiCachePath } from "./wasi-lib.mjs";
 
@@ -32,7 +33,7 @@ try {
     ];
     for (const [name, url] of urls) {
       if (!url) throw new Error(`pins.json wasi has no url for ${name}`);
-      const response = await fetch(url, { redirect: "follow" });
+      const response = await fetchRetrying(url, { redirect: "follow" });
       if (!response.ok) throw new Error(`GET ${url}: HTTP ${response.status}`);
       console.log(`${sha256(Buffer.from(await response.arrayBuffer()))}  ${name}`);
     }

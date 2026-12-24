@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fetchRetrying } from "./fetch-lib.mjs";
 import { GrammarError, readZip, transformHighlights, transformToml, verifySha256 } from "./grammars-lib.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +25,7 @@ async function fetchCached(url, name) {
   const cache = join(root, ".cache");
   const path = join(cache, name);
   if (existsSync(path)) return readFileSync(path);
-  const response = await fetch(url, { redirect: "follow" });
+  const response = await fetchRetrying(url, { redirect: "follow" });
   if (!response.ok) throw new GrammarError(`GET ${url}: HTTP ${response.status}`);
   const buffer = Buffer.from(await response.arrayBuffer());
   mkdirSync(cache, { recursive: true });
