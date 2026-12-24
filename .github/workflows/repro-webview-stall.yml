@@ -7,6 +7,7 @@
 # rate per OS × version × arm.
 #
 # Actions are pinned by commit SHA with the version in a comment, as in ci.yml.
+# By hand only: a run is 204 machine-minutes, and a Dependabot bump of an action here started one.
 name: Repro webview first-load stall
 
 on:
@@ -18,16 +19,12 @@ on:
       arms:
         description: Arms, comma-separated (cut, control, cut-inline, cut-delay, cut-recreate, cut-recreate-5s, cut-recreate-3s)
         default: cut,control,cut-inline,cut-delay,cut-recreate,cut-recreate-5s,cut-recreate-3s
-  pull_request:
-    paths:
-      - repro/webview-first-load-stall/**
-      - .github/workflows/repro-webview-stall.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: repro-webview-stall-${{ github.event.pull_request.number || github.ref }}
+  group: repro-webview-stall-${{ github.ref }}
   cancel-in-progress: true
 
 env:

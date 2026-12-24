@@ -16,8 +16,7 @@
 # The default ref is integration/unified-core, which has the module's `mcp start` delegation of tenant requests and
 # McpFetchBridge (opentide#1742). Run it from the Actions tab ("Run workflow"), picking that, feat/mcp-wasi-fetch (an
 # option until that branch is deleted) or feat/release-wasi-cli-npm-candidates (the opentide PR that adds the asset).
-# It also runs on a pull request that changes this file, so the workflow tests itself (touch it to make a build of the
-# branch's head).
+# By hand only: to try a change to this file, run it from the branch.
 name: Test VSIX
 
 on:
@@ -31,15 +30,12 @@ on:
           - integration/unified-core
           - feat/mcp-wasi-fetch
           - feat/release-wasi-cli-npm-candidates
-  pull_request:
-    paths:
-      - ".github/workflows/test-vsix.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: test-vsix-${{ github.event.pull_request.number || github.ref }}-${{ inputs.opentide_ref || 'default' }}
+  group: test-vsix-${{ github.ref }}-${{ inputs.opentide_ref || 'default' }}
   cancel-in-progress: true
 
 env:
