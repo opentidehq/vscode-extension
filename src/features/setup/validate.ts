@@ -2,13 +2,21 @@
 // to do). Shared by the host and webview/setup: no vscode, no DOM, no node.
 import type { SetupAnswers, SetupMode } from "./protocol";
 
-/** Problems that stop Review, per step (1-based, as the stepper numbers them). */
+export interface Problem {
+  /** The step to fix it on, from 1 (Repository) to 6 (Review), whichever steps the wizard shows. */
+  readonly step: number;
+  readonly message: string;
+  /** Of the answers together, not of that step: nothing to say about it before Review. */
+  readonly overall?: boolean;
+}
+
+/** Problems that stop Review. */
 export function validateAnswers(
   answers: SetupAnswers,
   mode: SetupMode,
   enabled: readonly string[] = [],
-): { step: number; message: string }[] {
-  const problems: { step: number; message: string }[] = [];
+): Problem[] {
+  const problems: Problem[] = [];
   if (mode === "new" && !answers.name.trim())
     problems.push({ step: 1, message: "Give the repository a name." });
   if (mode === "new" && answers.platforms.length === 0)
@@ -18,7 +26,11 @@ export function validateAnswers(
   if (answers.defaultBranch.trim() && /[\s~^:?*[\\]/.test(answers.defaultBranch.trim()))
     problems.push({ step: 3, message: "That is not a valid branch name." });
   if (mode === "existing" && nothingToDo(answers, enabled))
-    problems.push({ step: 2, message: "Pick something to add: a platform, CI, an agent or an extra." });
+    problems.push({
+      step: 2,
+      message: "Pick something to add: a platform, CI, an agent or an extra.",
+      overall: true,
+    });
   return problems;
 }
 
@@ -58,8 +70,10 @@ export function stepStates(options: {
   return options.steps.map((step) => {
     if (options.applied) return { step, state: "done" };
     if (step === options.current) return { step, state: "current" };
-    const invalid = problems.some((p) => p.step - 1 === step);
-    if (invalid && (options.visited.has(step) || reviewed)) return { step, state: "invalid" };
+    const invalid = problems.some(
+      (p) => p.step - 1 === step && (reviewed || (!p.overall && options.visited.has(step))),
+    );
+    if (invalid) return { step, state: "invalid" };
     if (options.visited.has(step) && step !== 5) return { step, state: "done" };
     return { step, state: "todo" };
   });

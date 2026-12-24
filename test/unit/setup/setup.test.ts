@@ -644,6 +644,24 @@ describe("setup wizard: stepper states and inline validation", () => {
     );
   });
 
+  it("does not mark the platforms step for having picked nothing yet, until Review", () => {
+    const nothing: SetupAnswers = { ...defaultAnswers("repo"), ci: "none", hooks: false, env: false };
+    const states = (current: number, visited: number[]) =>
+      stepStates({
+        answers: nothing,
+        mode: "existing",
+        steps: [1, 2, 5],
+        current,
+        visited: new Set(visited),
+      }).map((s) => s.state);
+    assert.ok(
+      validateAnswers(nothing, "existing").some((p) => p.overall),
+      "nothing to add is a problem of all the answers",
+    );
+    assert.deepEqual(states(2, [1, 2]), ["done", "current", "todo"], "CI or an agent may still be picked");
+    assert.deepEqual(states(5, [1, 2, 5]), ["invalid", "done", "current"]);
+  });
+
   it("gives each field its own message", () => {
     assert.equal(fieldError("name", { ...base(), name: " " }, "new"), "Give the repository a name.");
     assert.equal(
