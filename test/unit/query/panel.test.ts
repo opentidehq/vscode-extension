@@ -4,6 +4,7 @@ import * as assert from "node:assert/strict";
 
 import type { RunResult } from "../../../src/core/backend/backend";
 import type { FeatureContext, OpentideFolder } from "../../../src/core/context";
+import { Highlighter } from "../../../src/core/highlight/highlighter";
 import { type PanelHooks, QueryPanels, type RunSpec } from "../../../src/features/query/panel";
 import type { QueryPanelState } from "../../../src/features/query/protocol";
 import { stubState } from "../../stubs/vscode";
@@ -121,6 +122,7 @@ function harness(runs: Promise<RunResult>[], overrides: Partial<PanelHooks> = {}
         };
       },
     },
+    highlight: new Highlighter(() => undefined),
     backend: {
       run(_folder: string, argv: string[]) {
         argvs.push(argv);

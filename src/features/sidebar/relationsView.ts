@@ -364,7 +364,10 @@ export class RelationsView implements vscode.Disposable {
     command("opentide.relations.explain", (arg) => {
       const ref = refOf(arg);
       if (ref?.kind !== "problem") return undefined;
-      return vscode.commands.executeCommand("opentide.diagnostics.explain", ref.code);
+      return vscode.commands.executeCommand("opentide.diagnostics.explain", ref.code, {
+        uri: vscode.Uri.file(ref.file).toString(),
+        ...ref.problem,
+      });
     });
     command("opentide.relations.back", () => this.go(this.history.back()));
     command("opentide.relations.forward", () => this.go(this.history.forward()));

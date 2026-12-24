@@ -2,6 +2,7 @@
 // into TreeItems. vscode-free.
 import type { ActivityEntry } from "../../core/activity";
 import type { ObjectType } from "../../core/catalog/types";
+import type { Problem } from "./details";
 import type { DoctorCheck } from "./health";
 
 /** What a node is about; commands on a node read it. */
@@ -41,8 +42,8 @@ export type NodeRef =
     }
   | { readonly kind: "check"; readonly folder: string; readonly check: DoctorCheck }
   | { readonly kind: "run"; readonly entry: ActivityEntry }
-  /** A problem of the open object: its code, for Explain. */
-  | { readonly kind: "problem"; readonly code: string }
+  /** A problem of the open object, for Explain. */
+  | { readonly kind: "problem"; readonly code: string; readonly file: string; readonly problem: Problem }
   /** A platform of the open rule. */
   | {
       readonly kind: "rulePlatform";

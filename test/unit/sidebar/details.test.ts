@@ -82,7 +82,8 @@ describe("Details view: problems and platforms", () => {
         range: { start: { line: 5, character: 30 }, end: { line: 5, character: 37 } },
       },
     ]);
-    assert.deepEqual(warning?.ref, { kind: "problem", code: "kql_unknown_column" });
+    assert.equal(warning?.ref?.kind === "problem" ? warning.ref.code : undefined, "kql_unknown_column");
+    assert.equal(warning?.ref?.kind === "problem" ? warning.ref.file : undefined, FILE);
     assert.equal(problemsNode(facts(), "rel:x"), undefined);
   });
 

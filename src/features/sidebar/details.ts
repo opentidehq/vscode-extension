@@ -102,7 +102,9 @@ export function problemsNode(facts: Facts, prefix: string): TreeNode | undefined
             { file: facts.file, line: start.line, inPlace: true, takeFocus: true, range: { start, end } },
           ],
         },
-        ...(problem.code ? { ref: { kind: "problem", code: problem.code } as const } : {}),
+        ...(problem.code
+          ? { ref: { kind: "problem", code: problem.code, file: facts.file, problem } as const }
+          : {}),
       };
     }),
     "expanded",
