@@ -103,6 +103,7 @@ describe("capabilities", () => {
     const stored = new Map<string, unknown>();
     let fetches = 0;
     const capabilities = new Capabilities({
+      runtime: async () => undefined,
       fetch: async () => {
         fetches++;
         return fixture();
@@ -124,6 +125,7 @@ describe("capabilities", () => {
   it("has no tree for a restricted or editor-only runtime, and never fetches one", async () => {
     let fetches = 0;
     const capabilities = new Capabilities({
+      runtime: async () => undefined,
       fetch: async () => {
         fetches++;
         return fixture();
@@ -135,6 +137,50 @@ describe("capabilities", () => {
     assert.equal(await capabilities.load(fakeRuntime({ kind: "opentide-lsp" })), undefined);
     assert.equal(fetches, 0);
     assert.ok(!capabilities.hasCommand("validate"));
+  });
+
+  it("loads the tree for the first command of a window that started no runtime", async () => {
+    // An empty folder: nothing calls `load`, and setup would say that opentide has no `setup`.
+    let fetches = 0;
+    let resolved = 0;
+    const runtime = fakeRuntime({ version: "0.20.1" });
+    const capabilities = new Capabilities({
+      runtime: async () => {
+        resolved++;
+        return runtime;
+      },
+      fetch: async () => {
+        fetches++;
+        return fixture();
+      },
+      cache: { read: async () => undefined, write: async () => {} },
+      log: () => {},
+    });
+    assert.equal(resolved, 0, "nothing is resolved before a command asks");
+    const [first, second] = await Promise.all([capabilities.ready(), capabilities.ready()]);
+    assert.ok(first?.hasCommand("validate"));
+    assert.equal(second, first);
+    assert.equal(await capabilities.ready(), first);
+    assert.deepEqual([resolved, fetches], [1, 1]);
+  });
+
+  it("reads the tree once when a command and the start of the runtime ask together", async () => {
+    let fetches = 0;
+    const runtime = fakeRuntime({ version: "0.20.1" });
+    const capabilities = new Capabilities({
+      runtime: async () => runtime,
+      fetch: async () => {
+        fetches++;
+        return fixture();
+      },
+      cache: { read: async () => undefined, write: async () => {} },
+      log: () => {},
+    });
+    const command = capabilities.ready();
+    const started = capabilities.load(runtime);
+    assert.ok((await command)?.hasCommand("validate"));
+    assert.equal(await started, await command);
+    assert.equal(fetches, 1);
   });
 
   it("does not cache development versions on disk", () => {
@@ -150,6 +196,7 @@ describe("reading the command tree again after a failed read", () => {
   const make = (answers: (() => unknown)[], logs: string[]) => {
     let calls = 0;
     const capabilities = new Capabilities({
+      runtime: async () => undefined,
       fetch: async () => {
         const answer = answers[Math.min(calls, answers.length - 1)];
         calls += 1;

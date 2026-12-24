@@ -114,6 +114,7 @@ export function createCore(context: vscode.ExtensionContext): Core {
   subscriptions.push(runtime);
 
   const capabilities = new Capabilities({
+    runtime: () => runtime.ready(),
     cache: commandsCache(context.globalStorageUri),
     log: (level, message) => log[level](message),
     fetch: async (rt) => {

@@ -206,6 +206,7 @@ describe("real opentide (OPENTIDE_TEST_BIN)", function () {
 
   it("gates the catalogue on `info catalog` in the tree", async () => {
     const capabilities = new Capabilities({
+      runtime: async () => undefined,
       fetch: async () => tree.document,
       cache: { read: async () => undefined, write: async () => {} },
       log: () => {},

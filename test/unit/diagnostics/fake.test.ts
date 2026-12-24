@@ -19,6 +19,7 @@ import { fakeRuntime } from "../helpers";
 async function setup(env: Record<string, string>) {
   const runtime: Runtime = fakeRuntime({ env });
   const capabilities = new Capabilities({
+    runtime: async () => undefined,
     fetch: async (rt) =>
       (
         await spawnRun({
