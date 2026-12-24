@@ -4,6 +4,7 @@ import * as path from "node:path";
 
 import { loadedObjects } from "../../core/catalog/rows";
 import type { CatalogObject } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import { folderSpelling } from "../../core/util/paths";
 
 export type ObjectKind = "threat" | "objective" | "rule";
@@ -115,20 +116,8 @@ export interface PlatformItem {
   readonly picked: boolean;
 }
 
-const PLATFORM_NAMES: Record<string, string> = {
-  sentinel: "Microsoft Sentinel",
-  microsoft_defender: "Microsoft Defender",
-  splunk: "Splunk",
-  elastic: "Elastic",
-  crowdstrike: "CrowdStrike",
-  sentinel_one: "SentinelOne",
-  carbon_black_cloud: "Carbon Black Cloud",
-  harfanglab: "HarfangLab",
-  sysdig: "Sysdig Secure",
-};
-
 export function platformLabel(id: string): string {
-  return PLATFORM_NAMES[id] ?? id;
+  return platformName(id).long;
 }
 
 /**

@@ -10,6 +10,7 @@ import type { RunResult } from "../../core/backend/backend";
 import { BackendError } from "../../core/backend/types";
 import type { FeatureContext } from "../../core/context";
 import { defineFeature } from "../../core/feature";
+import { platformFlag, platformName, platformToml } from "../../core/platformNames";
 import {
   type Handover,
   newObjectHandover,
@@ -42,7 +43,6 @@ import {
 } from "./health";
 import { debounce, Loader } from "./loader";
 import type { NodeRef, TreeNode } from "./node";
-import { platformFlag, platformName, platformToml } from "./platformNames";
 import {
   type PlatformInfo,
   parsePlatforms,

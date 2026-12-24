@@ -2,7 +2,7 @@
 // `platforms[]` and `deployment[]` (opentide reads `.opentide/states/deployment/`). For the Catalogue
 // tooltip and the language status item of the active rule. vscode-free.
 import type { CatalogDeployment, CatalogPlatform } from "../../core/catalog/types";
-import { platformName } from "./platformNames";
+import { platformName } from "../../core/platformNames";
 
 export interface DeploymentSubject {
   readonly platforms: readonly CatalogPlatform[];

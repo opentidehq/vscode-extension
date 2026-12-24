@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { ActivityEntry } from "../../../src/core/activity";
 import { classify } from "../../../src/core/capabilities/classification";
 import { CommandTree } from "../../../src/core/capabilities/tree";
+import { platformFlag, platformName, platformToml } from "../../../src/core/platformNames";
 import { newObjectHandover, ruleHandover } from "../../../src/features/sidebar/actions";
 import {
   activityNodes,
@@ -27,7 +28,6 @@ import {
 } from "../../../src/features/sidebar/health";
 import { debounce, Loader } from "../../../src/features/sidebar/loader";
 import { uniqueIds, walk } from "../../../src/features/sidebar/node";
-import { platformFlag, platformName, platformToml } from "../../../src/features/sidebar/platformNames";
 import {
   PRESENCE_PLACEHOLDER,
   parsePlatforms,

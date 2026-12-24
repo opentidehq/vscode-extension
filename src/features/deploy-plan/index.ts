@@ -10,9 +10,9 @@ import { findByUuid } from "../../core/catalog/rows";
 import type { FeatureContext, OpentideFolder } from "../../core/context";
 import { defineFeature } from "../../core/feature";
 import { isObjectLanguage } from "../../core/lsp";
+import { PLATFORM_IDS, platformName } from "../../core/platformNames";
 import { displayArgv } from "../../core/runtime/env";
 import { ensureSaved } from "../../core/util/saved";
-import { platformName } from "../sidebar/platformNames";
 import { parsePlatforms } from "../sidebar/platforms";
 import {
   ciStep,
@@ -31,17 +31,6 @@ import { filterChoices, type PlanFilter, type PlanTree, planMessage, planTree, t
 
 const PAYLOAD_SCHEME = "opentide-payload";
 const VIEW_ID = "opentide.deployPlan.view";
-const PLATFORMS = [
-  "sentinel",
-  "microsoft_defender",
-  "elastic",
-  "splunk",
-  "sentinel_one",
-  "carbon_black_cloud",
-  "crowdstrike",
-  "harfanglab",
-  "sysdig",
-];
 const LAST_KEY = "opentide.deployPlan.last";
 /** The payload documents' namespace: the view holds one plan at a time. */
 const PLAN_ID = 1;
@@ -648,7 +637,7 @@ class DeployPlanView implements vscode.TreeDataProvider<TreeNode>, vscode.Dispos
     const platform = await vscode.window.showQuickPick<Plat>(
       [
         { label: "All platforms", platform: null },
-        ...PLATFORMS.map((p) => ({ label: platformName(p).long, description: p, platform: p })),
+        ...PLATFORM_IDS.map((p) => ({ label: platformName(p).long, description: p, platform: p })),
       ],
       { title: "Deploy plan: platform", placeHolder: "Plan one platform, or all of them" },
     );

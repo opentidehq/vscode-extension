@@ -20,10 +20,10 @@ import { isLoaded } from "../../core/catalog/rows";
 import { type ServerObject, serverRelations } from "../../core/catalog/serverCatalog";
 import { fileUriPath } from "../../core/catalog/symbols";
 import type { CatalogDeployment, CatalogDocument, CatalogPlatform } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import type { Range0 } from "../../core/positions";
 import { type Facts, platformsNode, problemsNode } from "./details";
 import { messageNode, type TreeNode, type ViewModel } from "./node";
-import { platformName } from "./platformNames";
 
 /** An object as the Relations view shows it, from either source. */
 export interface RelObject {

@@ -3,7 +3,7 @@
 interface PlatformName {
   /** In trees and badges. */
   readonly short: string;
-  /** In the Platforms view and the wizard. */
+  /** The product's name, in the Platforms view and the pickers. */
   readonly long: string;
   /** The query languages opentide checks offline or on a tenant, for the wizard's badges. */
   readonly languages?: string;
@@ -25,6 +25,9 @@ const NAMES: Readonly<Record<string, PlatformName>> = {
   google_secops: { short: "Google SecOps", long: "Google Security Operations", languages: "YARA-L" },
   datadog: { short: "Datadog", long: "Datadog Cloud SIEM", languages: "Datadog search" },
 };
+
+/** Every platform opentide has, in the order the pickers list them. */
+export const PLATFORM_IDS: readonly string[] = Object.keys(NAMES);
 
 export function platformName(id: string): PlatformName {
   return NAMES[id] ?? { short: id, long: id };

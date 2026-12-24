@@ -1,4 +1,5 @@
 // The lenses above a query: what each says and runs. vscode-free; index.ts turns them into CodeLenses.
+import { platformName } from "../../core/platformNames";
 import type { PlatformCaps } from "./platforms";
 import { compiledMethod, type LspRange, writesPreviewAlerts } from "./targets";
 
@@ -33,20 +34,8 @@ export interface LensContext {
   readonly caps?: PlatformCaps;
 }
 
-const LABELS: Readonly<Record<string, string>> = {
-  sentinel: "Sentinel",
-  microsoft_defender: "Defender",
-  elastic: "Elastic",
-  splunk: "Splunk",
-  sentinel_one: "SentinelOne",
-  carbon_black_cloud: "Carbon Black",
-  crowdstrike: "CrowdStrike",
-  harfanglab: "HarfangLab",
-  sysdig: "Sysdig",
-};
-
 export function platformLabel(id: string): string {
-  return LABELS[id] ?? id;
+  return platformName(id).short;
 }
 
 /** "prod", "prod and dev", "3 tenants". */

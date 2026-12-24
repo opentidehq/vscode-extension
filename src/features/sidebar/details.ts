@@ -4,10 +4,10 @@ import type { CatalogDeployment, CatalogPlatform } from "../../core/catalog/type
 import { type Frame, frameOf } from "../../core/highlight/frame";
 import type { Token } from "../../core/highlight/grammar";
 import { frameMarkdown, messageMarkdown } from "../../core/highlight/markdown";
+import { platformName } from "../../core/platformNames";
 import type { LineSource, Range0 } from "../../core/positions";
 import { platformDeployments } from "./deploymentState";
 import { branch, type TreeNode } from "./node";
-import { platformName } from "./platformNames";
 
 export type ProblemSeverity = "error" | "warning" | "info" | "hint";
 

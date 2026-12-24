@@ -1,5 +1,6 @@
 // The setup wizard's answers, and the `opentide setup` commands they become (SPEC §8, #16). The wizard
 // is a form over these flags (D3): it writes nothing itself. vscode-free.
+import { PLATFORM_IDS } from "../../core/platformNames";
 import { displayArgv } from "../../core/runtime/env";
 import {
   type CiProvider,
@@ -45,18 +46,6 @@ export interface SetupSupport {
   readonly promotion: boolean;
 }
 
-export const DEFAULT_PLATFORMS = [
-  "sentinel",
-  "microsoft_defender",
-  "splunk",
-  "elastic",
-  "crowdstrike",
-  "sentinel_one",
-  "carbon_black_cloud",
-  "harfanglab",
-  "sysdig",
-];
-
 /** The wizard's choices, read from the command tree (never from a version number). */
 export function setupSupport(tree: OptionSource): SetupSupport {
   const ci = tree
@@ -72,7 +61,7 @@ export function setupSupport(tree: OptionSource): SetupSupport {
       hooks: tree.hasOption("setup", "--hooks"),
       env: tree.hasOption("setup", "--env"),
     },
-    platforms: tree.choices("setup", "--platform") ?? DEFAULT_PLATFORMS,
+    platforms: tree.choices("setup", "--platform") ?? PLATFORM_IDS,
     ciProviders: ci && ci.length > 0 ? ci : ["github", "gitlab", "azure", "none"],
     mcpHosts: MCP_HOSTS.filter((host) => tree.hasOption("setup mcp", `--${host}`)),
     skillsHosts: SKILLS_HOSTS.filter((host) => tree.hasOption("setup skills", `--${host}`)),

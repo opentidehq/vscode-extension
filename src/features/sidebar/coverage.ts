@@ -7,8 +7,8 @@ import { type RelationIndex, relationIndexOf } from "../../core/catalog/relation
 import { type LoadedObject, loadedObjects } from "../../core/catalog/rows";
 import type { CatalogState } from "../../core/catalog/store";
 import type { CatalogDocument } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import { branch, filterNodes, messageNode, type TreeNode, type ViewModel } from "./node";
-import { platformName } from "./platformNames";
 import { objectTooltip } from "./relationsModel";
 
 export interface TechniqueCount {

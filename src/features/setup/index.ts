@@ -9,10 +9,10 @@ import type { RunResult } from "../../core/backend/backend";
 import { BackendError } from "../../core/backend/types";
 import type { FeatureContext } from "../../core/context";
 import { defineFeature } from "../../core/feature";
+import { platformName } from "../../core/platformNames";
 import { explainUnavailable } from "../../core/services/unavailable";
 import { editorOnlyText } from "../../core/unavailable";
 import type { OpentidePanel } from "../../core/webview/panel";
-import { platformName } from "../sidebar/platformNames";
 import { parsePlatforms } from "../sidebar/platforms";
 import {
   defaultAnswers,
