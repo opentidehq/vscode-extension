@@ -3,7 +3,7 @@
 The opentide workbench for detection engineers, in VS Code and its forks (Cursor, Windsurf, VSCodium
 and others through Open VSX).
 
-- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L and Datadog queries.
+- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L, Datadog and SentinelOne S1QL queries.
 - New objects from templates.
 - A catalogue, a graph and the ATT&CK coverage of how detections connect.
 - Query results and deploy previews.
@@ -90,9 +90,11 @@ extension runs `python -m opentide` with the same interpreter.
 | Exabeam Query Language | `.exabeam` | `exabeam` |
 | YARA-L | `.yaral`, `.yl2` | `yaral` |
 | Datadog search syntax | `.datadog` | `datadog` |
+| SentinelOne S1QL 2.0 (STAR rule bodies) | `.s1ql` | `s1ql` |
 
 The queries of Sentinel, Defender, Splunk, Carbon Black, Graylog, Sysdig, CrowdStrike and Google SecOps in a rule
-(`configurations.<platform>.query`), and Exabeam's and Datadog's list-item queries, are highlighted, commented and bracket-matched in their own
+(`configurations.<platform>.query`), Exabeam's and Datadog's list-item queries, and SentinelOne's single-event and
+correlation sub-queries (`configurations.sentinel_one.condition`), are highlighted, commented and bracket-matched in their own
 language. An Elastic query's language depends on its `type` and `language` keys: when `type` (`esql`, `eql`)
 or `language` (`kuery`, `lucene`) is written before `query`, the query is highlighted in that language at
 once; otherwise it gets the language server's semantic highlighting only, and comment toggling and bracket

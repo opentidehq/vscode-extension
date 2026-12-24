@@ -98,6 +98,7 @@
     "onLanguage:exabeam",
     "onLanguage:yaral",
     "onLanguage:datadog",
+    "onLanguage:s1ql",
     "onMcpCollection:opentide",
     "onWebviewPanel:opentide.graph",
     "onStartupFinished",
@@ -321,6 +322,18 @@
           ".datadog"
         ],
         "configuration": "./language-configuration/datadog.json"
+      },
+      {
+        "id": "s1ql",
+        "aliases": [
+          "SentinelOne S1QL",
+          "S1QL",
+          "s1ql"
+        ],
+        "extensions": [
+          ".s1ql"
+        ],
+        "configuration": "./language-configuration/s1ql.json"
       }
     ],
     "viewsContainers": {
@@ -444,6 +457,9 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[datadog]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[s1ql]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -2488,6 +2504,11 @@
         "path": "./syntaxes/lucene.tmLanguage.json"
       },
       {
+        "language": "s1ql",
+        "scopeName": "source.s1ql",
+        "path": "./syntaxes/s1ql.tmLanguage.json"
+      },
+      {
         "language": "spl",
         "scopeName": "source.spl",
         "path": "./syntaxes/spl.tmLanguage.json"
@@ -2506,6 +2527,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2524,6 +2546,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2542,6 +2565,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2560,6 +2584,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }

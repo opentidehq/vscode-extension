@@ -7,6 +7,13 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+### Added
+
+- **SentinelOne S1QL.** `.s1ql` files are the `s1ql` language, and a SentinelOne rule's single-event
+  query and correlation sub-queries are highlighted as S1QL 2.0. opentide 1.5.0 and later checks and
+  colours them through the language server. A hunt's search is PowerQuery and stays plain
+  ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
+
 ## [1.4.2] - 2026-12-20
 
 The agent skills the extension carries now cover opentide 1.4.1.

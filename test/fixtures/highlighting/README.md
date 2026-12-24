@@ -3,7 +3,7 @@
 The data of `test/scripts/highlighting-contrast.test.mjs`. `scripts/highlighting-contrast.mjs` writes what is generated.
 
 - `samples/query/corpus.<language>`: the `*__valid` files of opentide's `crates/testdata/corpus/<language>` at
-  v1.0.0 (`corpus.datadog` at v1.2.0), one after the other, without their `prod:` header lines (EUPL-1.2, opentidehq/opentide).
+  v1.0.0 (`corpus.datadog` at v1.2.0, `corpus.s1ql` at opentide's branch for #1562, until the 1.5.0 pin), one after the other, without their `prod:` header lines (EUPL-1.2, opentidehq/opentide).
 - `samples/yaml/`: opentide's golden rules (`tests/golden/payloads/corpus/objects/rules`: sentinel-full,
   splunk-full, elastic-*, crowdstrike-full, sysdig-full, carbon-black-full, s1-single, harfanglab-yara),
   `microsoft-defender.yaml` (`tests/golden/fixtures/deploy-tenants/objects/rules/microsoft-defender-a-create.yaml`)
@@ -11,7 +11,7 @@ The data of `test/scripts/highlighting-contrast.test.mjs`. `scripts/highlighting
   repository's `suspicious-lsass-access.yaml` and `coretide-rule.yaml`; `markdown-rich.yaml`, a description in
   Markdown and inline queries, written for this test.
 - `semantic-tokens.json`: the semantic tokens `opentide lsp start` gives each sample, `[line, character, length,
-  type]`. `node scripts/highlighting-contrast.mjs capture <opentide>` rewrites it; the test fails when its version is
+  type]`. `node scripts/highlighting-contrast.mjs capture <opentide>` rewrites it (the `query/corpus.s1ql` and `yaml/s1-single.yaml` entries come from `opentide-lsp` built from opentide's branch for #1562, which reports 1.3.1: recapture every entry with the 1.5.0 release when `pins.json` moves to it); the test fails when its version is
   not `pins.json`'s `highlights.version`.
 - `baseline.json`: the most of a language's meaningful tokens the grammars alone may leave in the default foreground.
   `node scripts/highlighting-contrast.mjs baseline` rewrites it; lower it when opentide's grammars improve.
