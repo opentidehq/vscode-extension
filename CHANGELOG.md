@@ -49,6 +49,7 @@ Queries and YAML are in colour wherever a problem quotes them.
 - **Preview Deploy offers every platform.** Graylog, Exabeam, Google SecOps, Datadog and Bitdefender were
   missing from its options.
 - **Query results show whole timestamps.** Columns are as wide as their text in your editor's font.
+- **Screen readers say the rows of the deploy plan and the Search view by name**, not by their tooltip.
 
 ## [1.5.0] - 2026-12-24
 
