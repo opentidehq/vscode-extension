@@ -26,6 +26,11 @@ updates:
       # still come; raise the major by hand, with engines.vscode.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # @vscode/test-cli 0.0.16 runs the integration tests on mocha 12, which require()s an ES module: the
+      # Node 20 of the engines.vscode floor (^1.91.0) refuses that (ERR_REQUIRE_ESM), so no test runs there.
+      # Raise it by hand, with engines.vscode.
+      - dependency-name: "@vscode/test-cli"
+        versions: [">=0.0.16"]
 
   # The store CLIs publish.yml runs (tools/publish). Before merging, check that
   # `tools/publish/node_modules/.bin/vsce publish --help` still lists --oidc and `ovsx publish --help`
