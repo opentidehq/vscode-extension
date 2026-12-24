@@ -43,6 +43,8 @@ Queries and YAML are in colour wherever a problem quotes them.
 
 ### Fixed
 
+- **An empty folder can be set up.** Create a Detection Repository Here said that this opentide has no `setup`
+  command, in a window with no detection repository open.
 - **Show in Graph opens on the object you asked for.** It could open on the whole repository instead.
 - **Preview Deploy offers every platform.** Graylog, Exabeam, Google SecOps, Datadog and Bitdefender were
   missing from its options.
