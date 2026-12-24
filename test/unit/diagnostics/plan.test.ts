@@ -12,6 +12,7 @@ import {
   countSeverities,
   dedupeKey,
   droppedFixFor,
+  FileCounts,
   lintArgv,
   nonOverlapping,
   planSave,
@@ -166,6 +167,39 @@ describe("diagnostics: plan", () => {
     assert.equal(summaryText({ errors: 0, warnings: 0 }, 0), "No problems");
     assert.equal(hiddenNotesText(1), "1 note shows in its file when you open it");
     assert.equal(hiddenNotesText(270), "270 notes show in their files when you open them");
+  });
+});
+
+describe("diagnostics: the counts of the status bar", () => {
+  it("counts every file once, then only the ones a change names", () => {
+    const files = new Map([
+      ["a", { errors: 2, warnings: 0 }],
+      ["b", { errors: 0, warnings: 1 }],
+      ["c", { errors: 1, warnings: 1 }],
+    ]);
+    const counted: string[] = [];
+    const count = (uri: string) => {
+      counted.push(uri);
+      return files.get(uri) ?? { errors: 0, warnings: 0 };
+    };
+    const counts = new FileCounts();
+    // What changed before the first total is in it.
+    counts.stale(["a"]);
+    assert.deepEqual(
+      counts.total(count, () => files),
+      { errors: 3, warnings: 2 },
+    );
+    assert.deepEqual(counted, []);
+    files.set("b", { errors: 1, warnings: 0 });
+    files.delete("c");
+    files.set("d", { errors: 0, warnings: 4 });
+    counts.stale(["b", "c"]);
+    counts.stale(["c", "d"]);
+    const never = () => assert.fail("every file is counted again");
+    assert.deepEqual(counts.total(count, never), { errors: 3, warnings: 4 });
+    assert.deepEqual(counted, ["b", "c", "d"]);
+    assert.deepEqual(counts.total(count, never), { errors: 3, warnings: 4 });
+    assert.equal(counted.length, 3);
   });
 });
 

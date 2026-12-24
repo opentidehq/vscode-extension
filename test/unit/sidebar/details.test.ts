@@ -9,6 +9,7 @@ import {
   problemMarkdown,
   problemsNode,
 } from "../../../src/features/sidebar/details";
+import { textOf } from "../../../src/features/sidebar/node";
 import { graphFromCatalog, relationsViewModel } from "../../../src/features/sidebar/relationsModel";
 import { catalog, ROOT } from "./fixtures";
 
@@ -100,8 +101,13 @@ describe("Details view: problems and platforms", () => {
       "p",
     );
     const [yaml, kql] = node?.children ?? [];
-    assert.match(kql?.tooltipMarkdown ?? "", /```kql\nDeviceEvents \| where FileNam == "x"\n {21}‾{7}\n```/);
-    assert.match(yaml?.tooltipMarkdown ?? "", /```yaml\n/);
+    // Made at a hover, one row at a time.
+    assert.deepEqual(seen, []);
+    assert.match(textOf(yaml?.tooltipMarkdown) ?? "", /```yaml\n/);
+    assert.match(
+      textOf(kql?.tooltipMarkdown) ?? "",
+      /```kql\nDeviceEvents \| where FileNam == "x"\n {21}‾{7}\n```/,
+    );
     assert.equal(kql?.tooltipHtml, true);
     assert.deepEqual(seen, [
       ["FileNam", "yaml"],

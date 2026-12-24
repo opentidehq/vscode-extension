@@ -63,11 +63,18 @@ export function computeCoverage(doc: CatalogDocument): Coverage {
       parents.set(parent, (parents.get(parent) ?? new Set()).add(id));
     }
   }
-  const sets = new Map(rules.map((rule) => [rule.uuid, ruleTechniques(rule)]));
-  const rulesFor = (ids: readonly string[]) =>
-    rules
-      .filter((rule) => ids.some((id) => sets.get(rule.uuid)?.has(id)))
-      .sort((a, b) => a.name.localeCompare(b.name));
+  const byTechnique = new Map<string, LoadedObject[]>();
+  for (const rule of [...rules].sort((a, b) => a.name.localeCompare(b.name)))
+    for (const id of ruleTechniques(rule)) {
+      const list = byTechnique.get(id);
+      if (list) list.push(rule);
+      else byTechnique.set(id, [rule]);
+    }
+  /** The rules of any of `ids`, each once, by name. */
+  const rulesFor = (ids: readonly string[]): readonly LoadedObject[] => {
+    const lists = ids.flatMap((id) => byTechnique.get(id) ?? []);
+    return ids.length === 1 ? lists : [...new Set(lists)].sort((a, b) => a.name.localeCompare(b.name));
+  };
   const count = (id: string): TechniqueCount => {
     const subs = [...(parents.get(id) ?? [])].map(count).sort(order);
     return {
@@ -114,7 +121,7 @@ export function coverageNodes(
   coverage: Coverage,
   folder: string,
   prefix = "",
-  index?: RelationIndex,
+  index?: () => RelationIndex,
 ): TreeNode[] {
   const techniqueNode = (t: TechniqueCount, parentId: string): TreeNode => {
     const id = `${parentId}/${t.id}`;
@@ -127,7 +134,7 @@ export function coverageNodes(
         ...(rule.platforms.length
           ? { description: rule.platforms.map((p) => platformName(p.id).short).join(" · ") }
           : {}),
-        tooltipMarkdown: objectTooltip(rule, index),
+        tooltipMarkdown: () => objectTooltip(rule, index?.()),
         icon: objectIcon("rule").codicon,
         iconColor: objectIcon("rule").themeColor,
         contextValue: "object.rule",
@@ -206,11 +213,12 @@ export function buildCoverageView(
     // A catalogue from the language server's index has no techniques: coverage needs opentide.
     if (state.catalog && state.source !== "server") {
       ready++;
-      const coverage = computeCoverage(state.catalog);
+      const { catalog } = state;
+      const coverage = computeCoverage(catalog);
       techniques += coverage.summary.techniques;
       covered += coverage.summary.covered;
       named += coverage.summary.named;
-      inner = coverageNodes(coverage, folder.path, prefix, relationIndexOf(state.catalog));
+      inner = coverageNodes(coverage, folder.path, prefix, () => relationIndexOf(catalog));
     } else if (state.status === "empty" || state.status === "loading") {
       inner = [messageNode(`${prefix}coverage:loading`, "Loading coverage…", "loading~spin")];
     } else if (state.status === "error") {

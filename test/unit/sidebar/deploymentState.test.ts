@@ -9,7 +9,7 @@ import {
   isDeployed,
   platformDeployments,
 } from "../../../src/features/sidebar/deploymentState";
-import { type TreeNode, walk } from "../../../src/features/sidebar/node";
+import { textOf, type TreeNode, walk } from "../../../src/features/sidebar/node";
 import { catalog, object, ROOT } from "./fixtures";
 
 const block = (id: string): CatalogPlatform => ({
@@ -155,8 +155,8 @@ describe("sidebar: deployment state", () => {
     let tooltip: string | undefined;
     let threatTooltip: string | undefined;
     walk(model.nodes, (node: TreeNode) => {
-      if (node.label === "Suspicious LSASS Access") tooltip ??= node.tooltipMarkdown;
-      if (node.label === "Credential Dumping") threatTooltip ??= node.tooltipMarkdown;
+      if (node.label === "Suspicious LSASS Access") tooltip ??= textOf(node.tooltipMarkdown);
+      if (node.label === "Credential Dumping") threatTooltip ??= textOf(node.tooltipMarkdown);
     });
     assert.ok(tooltip?.includes("Deployed: Sentinel ✓ prod · Splunk —"), tooltip);
     assert.ok(threatTooltip !== undefined && !threatTooltip.includes("Deployed:"), threatTooltip);

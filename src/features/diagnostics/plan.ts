@@ -163,6 +163,40 @@ export function countSeverities(severities: Iterable<Severity>): Counts {
 }
 
 /**
+ * The problems of every file, by URI, and their sum. An edit changes one file's, and a repository has thousands: only
+ * the files a change names are counted again.
+ */
+export class FileCounts {
+  private readonly files = new Map<string, Counts>();
+  /** Undefined until the first `total`, which counts every file. */
+  private changed: Set<string> | undefined;
+  private sum: Counts = { errors: 0, warnings: 0 };
+
+  /** The problems of these files changed. */
+  stale(uris: Iterable<string>): void {
+    for (const uri of uris) this.changed?.add(uri);
+  }
+
+  /** The sum now. `count` counts a file, `all` every file that has problems. */
+  total(count: (uri: string) => Counts, all: () => Iterable<readonly [string, Counts]>): Counts {
+    if (this.changed) for (const uri of this.changed) this.set(uri, count(uri));
+    else for (const [uri, counts] of all()) this.set(uri, counts);
+    this.changed = new Set();
+    return { ...this.sum };
+  }
+
+  private set(uri: string, next: Counts): void {
+    const old = this.files.get(uri);
+    this.sum = {
+      errors: this.sum.errors - (old?.errors ?? 0) + next.errors,
+      warnings: this.sum.warnings - (old?.warnings ?? 0) + next.warnings,
+    };
+    if (next.errors + next.warnings > 0) this.files.set(uri, next);
+    else this.files.delete(uri);
+  }
+}
+
+/**
  * Whether a collection already shows `next` for a file; a file it was never given shows nothing. VS Code announces
  * every write, also one that changes nothing, and each announcement compares again: a write of nothing over nothing
  * would go round for ever.

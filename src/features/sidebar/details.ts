@@ -85,12 +85,16 @@ export function problemsNode(facts: Facts, prefix: string): TreeNode | undefined
     sorted.slice(0, MAX_PROBLEMS).map((problem, index): TreeNode => {
       const { icon, color } = SEVERITY[problem.severity];
       const { start, end } = problem.range;
-      const frame = facts.lines ? frameOf(facts.lines, problem.range, problem.code) : undefined;
       return {
         id: `${id}/${index}`,
         label: headline(problem.message),
         description: `line ${start.line + 1}`,
-        tooltipMarkdown: problemMarkdown(problem, frame, facts.tokens),
+        tooltipMarkdown: () =>
+          problemMarkdown(
+            problem,
+            facts.lines ? frameOf(facts.lines, problem.range, problem.code) : undefined,
+            facts.tokens,
+          ),
         tooltipHtml: true,
         icon,
         iconColor: color,

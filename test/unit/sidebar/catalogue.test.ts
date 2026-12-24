@@ -10,7 +10,7 @@ import {
   platformsText,
   problemBadge,
 } from "../../../src/features/sidebar/catalogue";
-import { filterNodes, type TreeNode, walk } from "../../../src/features/sidebar/node";
+import { filterNodes, textOf, type TreeNode, walk } from "../../../src/features/sidebar/node";
 import { catalog, object, ROOT, ready } from "./fixtures";
 
 const one = (state: CatalogState, extra: Partial<Parameters<typeof buildCatalogue>[0]> = {}) =>
@@ -84,13 +84,33 @@ describe("sidebar: catalogue", () => {
     assert.equal(rule.description, "Sentinel · Splunk (inert)");
     // VS Code marks the row as it marks the file in the Explorer; a screen reader gets the counts as text.
     assert.notEqual(rule.decorate, false);
-    assert.equal(rule.spoken, "✗ 2 ! 1");
+    assert.equal(textOf(rule.spoken), "✗ 2 ! 1");
     assert.equal(rule.iconFile, "objects/rule");
     const clean = find(one(ready()).nodes, "Suspicious LSASS Access");
-    assert.equal(clean.spoken, undefined);
+    assert.equal(textOf(clean.spoken), undefined);
     assert.equal(clean.iconFile, "objects/rule");
     assert.equal(problemBadge({ errors: 0, warnings: 0 }), "");
     assert.equal(platformsText(object({ uuid: "x", type: "rule", name: "x" })), "");
+  });
+
+  it("asks for a file's problems and makes a tooltip only when a row is drawn or hovered", () => {
+    const asked: string[] = [];
+    let errors = 0;
+    const model = one(ready(), {
+      groupBy: "type",
+      problems: (file) => {
+        asked.push(file);
+        return { errors, warnings: 0 };
+      },
+    });
+    assert.deepEqual(asked, []);
+    const rule = find(model.nodes, "Suspicious LSASS Access");
+    assert.doesNotMatch(textOf(rule.tooltipMarkdown) ?? "", /error/);
+    assert.equal(asked.length, 1);
+    // The same node says the numbers of now: a problem that comes or goes needs no new model.
+    errors = 1;
+    assert.match(textOf(rule.tooltipMarkdown) ?? "", /1 error, 0 warnings/);
+    assert.equal(textOf(rule.spoken), "✗ 1");
   });
 
   it("keeps ids stable and unique (expansion survives refreshes)", () => {
