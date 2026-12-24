@@ -1,10 +1,11 @@
 // Exports of the drawn graph: SVG (from the laid-out positions) and Mermaid (the flowchart syntax
 // opentide's generated docs use, documentation/diagram/). vscode-free and DOM-free.
 
-import { bounds, type Point } from "./layout";
+import { type BoardGroup, ROW } from "./board";
+import { bounds, CARD, type Point } from "./layout";
 import { edgeLabel, type GraphEdge, type GraphNode, type NodeKind } from "./model";
 
-/** One shape per kind, so colour is never the only signal (SPEC §14). Cytoscape names. */
+/** One shape per kind, so colour is never the only signal (SPEC §14): an SVG has no icon font. */
 export const KIND_SHAPES: Readonly<Record<NodeKind, string>> = {
   threat: "diamond",
   objective: "ellipse",
@@ -20,6 +21,10 @@ export const KIND_SHAPES: Readonly<Record<NodeKind, string>> = {
 export interface ExportPalette {
   readonly background: string;
   readonly foreground: string;
+  readonly muted: string;
+  /** A node's card, and the line around it. */
+  readonly card: string;
+  readonly border: string;
   readonly edge: string;
   readonly error: string;
   readonly font: string;
@@ -32,9 +37,17 @@ export interface ExportGraph {
   readonly positions: ReadonlyMap<string, Point>;
   /** Nodes drawn with the error outline. */
   readonly errors: ReadonlySet<string>;
+  /** A node's name as drawn, its lines apart. */
+  readonly label: (node: GraphNode) => string;
+  /** The overview's cards, each with the title as drawn: its rows have no outline, and no links between. */
+  readonly groups?: readonly (Omit<BoardGroup, "titles"> & { readonly title: string })[];
 }
 
-const SIZE = 22;
+const SIZE = 14;
+/** Where a card's shape and its text start. */
+const SHAPE_X = 18;
+const TEXT_X = 32;
+const LINE = 14;
 const R = SIZE / 2;
 
 export function escapeXml(text: string): string {
@@ -75,26 +88,51 @@ function shape(kind: NodeKind, cx: number, cy: number, attributes: string): stri
   }
 }
 
-/** A self-contained SVG of the graph as laid out, in the given (theme) colours. */
+/** The point where the line from the centre of a card towards (`dx`, `dy`) leaves the card. */
+function edgeOfCard(from: Point, dx: number, dy: number): Point {
+  const across = dx === 0 ? Number.POSITIVE_INFINITY : CARD.width / 2 / Math.abs(dx);
+  const down = dy === 0 ? Number.POSITIVE_INFINITY : CARD.height / 2 / Math.abs(dy);
+  const scale = Math.min(across, down, 0.5);
+  return { x: from.x + dx * scale, y: from.y + dy * scale };
+}
+
+/** A self-contained SVG of the graph as drawn, in the given (theme) colours. */
 export function toSvg(graph: ExportGraph, palette: ExportPalette, title: string): string {
-  const box = bounds(graph.positions.values());
+  const groups = graph.groups ?? [];
+  const board = groups.length > 0;
+  const box = bounds([
+    ...graph.positions.values(),
+    // The corners of the cards, less the padding `bounds` puts around a node.
+    ...groups.flatMap(({ x, y, width, height }) =>
+      [-1, 1].map((side) => ({
+        x: x + side * (width / 2 - CARD.width / 2),
+        y: y + side * (height / 2 - CARD.height / 2),
+      })),
+    ),
+  ]);
   const parts: string[] = [
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(box.x)} ${fmt(box.y)} ${fmt(box.width)} ${fmt(box.height)}" width="${fmt(box.width)}" height="${fmt(box.height)}" font-family="${escapeXml(palette.font)}" font-size="11">`,
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${fmt(box.x)} ${fmt(box.y)} ${fmt(box.width)} ${fmt(box.height)}" width="${fmt(box.width)}" height="${fmt(box.height)}" font-family="${escapeXml(palette.font)}" font-size="12">`,
     `<title>${escapeXml(title)}</title>`,
     `<defs><marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${escapeXml(palette.edge)}"/></marker></defs>`,
     `<rect x="${fmt(box.x)}" y="${fmt(box.y)}" width="${fmt(box.width)}" height="${fmt(box.height)}" fill="${escapeXml(palette.background)}"/>`,
   ];
-  for (const edge of graph.edges) {
+  const card = (at: Point, width: number, height: number, stroke: string, extra = ""): string =>
+    `<rect x="${fmt(at.x - width / 2)}" y="${fmt(at.y - height / 2)}" width="${fmt(width)}" height="${fmt(height)}" rx="6" fill="${escapeXml(palette.card)}" stroke="${escapeXml(stroke)}"${extra}/>`;
+  for (const group of groups)
+    parts.push(
+      card(group, group.width, group.height, palette.border),
+      `<text x="${fmt(group.x - group.width / 2 + 14)}" y="${fmt(group.y - group.height / 2 + 24)}" font-size="15" font-weight="bold" fill="${escapeXml(palette.foreground)}">${escapeXml(group.title)}</text>`,
+    );
+  for (const edge of board ? [] : graph.edges) {
     const from = graph.positions.get(edge.source);
     const to = graph.positions.get(edge.target);
     if (!from || !to) continue;
-    const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
-    const ux = (to.x - from.x) / length;
-    const uy = (to.y - from.y) / length;
+    const start = edgeOfCard(from, to.x - from.x, to.y - from.y);
+    const end = edgeOfCard(to, from.x - to.x, from.y - to.y);
     const dash = edge.missing ? ` stroke-dasharray="5 4"` : "";
     const stroke = edge.missing ? palette.error : palette.edge;
     parts.push(
-      `<line x1="${fmt(from.x + ux * R)}" y1="${fmt(from.y + uy * R)}" x2="${fmt(to.x - ux * (R + 2))}" y2="${fmt(to.y - uy * (R + 2))}" stroke="${escapeXml(stroke)}" stroke-width="1.2"${dash} marker-end="url(#arrow)"><title>${escapeXml(edgeLabel(edge))}</title></line>`,
+      `<line x1="${fmt(start.x)}" y1="${fmt(start.y)}" x2="${fmt(end.x)}" y2="${fmt(end.y)}" stroke="${escapeXml(stroke)}" stroke-width="1.2"${dash} marker-end="url(#arrow)"><title>${escapeXml(edgeLabel(edge))}</title></line>`,
     );
   }
   for (const node of graph.nodes) {
@@ -102,20 +140,32 @@ export function toSvg(graph: ExportGraph, palette: ExportPalette, title: string)
     if (!at) continue;
     const error = graph.errors.has(node.id);
     const missing = node.kind === "missing";
-    const stroke = error || missing ? palette.error : palette.foreground;
-    const attributes = `fill="${escapeXml(missing ? palette.background : palette.kinds[node.kind])}" stroke="${escapeXml(stroke)}" stroke-width="${error ? 2.5 : 1}"${missing ? ` stroke-dasharray="4 3"` : ""}`;
-    const label = `${error ? "✗ " : ""}${node.label}`;
+    const left = at.x - (board ? ROW.width : CARD.width) / 2;
+    const outline = board
+      ? ""
+      : card(
+          at,
+          CARD.width,
+          CARD.height,
+          error || missing ? palette.error : palette.border,
+          `${error ? ` stroke-width="2"` : ""}${missing ? ` stroke-dasharray="4 3"` : ""}`,
+        );
+    const attributes = missing
+      ? `fill="none" stroke="${escapeXml(palette.error)}"`
+      : `fill="${escapeXml(palette.kinds[node.kind])}"`;
+    const lines = graph.label(node).split("\n");
+    const text = lines
+      .map((line, i) => {
+        const y = at.y + (i - (lines.length - 1) / 2) * LINE + 4;
+        return `<tspan x="${fmt(left + TEXT_X)}" y="${fmt(y)}">${escapeXml(line)}</tspan>`;
+      })
+      .join("");
     parts.push(
-      `<g><title>${escapeXml(`${node.kind}: ${node.label}${node.uuid ? ` (${node.uuid})` : ""}`)}</title>${shape(node.kind, at.x, at.y, attributes)}<text x="${fmt(at.x)}" y="${fmt(at.y + R + 12)}" text-anchor="middle" fill="${escapeXml(palette.foreground)}">${escapeXml(truncate(label, 30))}</text></g>`,
+      `<g><title>${escapeXml(`${node.kind}: ${node.label}${node.uuid ? ` (${node.uuid})` : ""}`)}</title>${outline}${shape(node.kind, left + SHAPE_X, at.y, attributes)}<text fill="${escapeXml(palette.foreground)}">${text}</text></g>`,
     );
   }
   parts.push("</svg>");
   return `${parts.join("\n")}\n`;
-}
-
-export function truncate(text: string, max: number): string {
-  const chars = [...text];
-  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("")}…`;
 }
 
 // Mermaid, as opentide's documentation/diagram/sanitize.py and graph.py write it.

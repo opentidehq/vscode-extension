@@ -6,7 +6,7 @@
 import { type Direction, type Relation, RelationIndex } from "../../core/catalog/relations";
 import type { CatalogEdge, CatalogSignal } from "../../core/catalog/types";
 import { type GraphEdge, type GraphModel, type GraphNode, KIND_LABELS, type NodeKind } from "./model";
-import { GRAPH_RELATION_ORDER, graphRelationLabel, NODE_ICONS, wordsOf } from "./words";
+import { GRAPH_RELATION_ORDER, graphRelationLabel, graphRelationWords, NODE_ICONS, wordsOf } from "./words";
 
 export interface DetailItem {
   /** The graph node id at the other end. */
@@ -24,6 +24,8 @@ export interface DetailGroup {
   readonly relation: string | null;
   /** `relationLabel(kind, direction, count)`: "Implements 1 →", "← Implemented by 3". */
   readonly header: string;
+  /** The header without its count and arrow, for a place that shows the direction already. */
+  readonly words: string;
   /** The relation's codicon. */
   readonly icon: string;
   readonly items: readonly DetailItem[];
@@ -163,6 +165,7 @@ export class DetailsIndex {
           direction,
           relation,
           header: graphRelationLabel(kind, direction, sorted.length, relation),
+          words: graphRelationWords(kind, direction, relation),
           icon: wordsOf(kind).icon,
           items: sorted,
         };

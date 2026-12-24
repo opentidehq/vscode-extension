@@ -6,6 +6,7 @@ import {
   Debounced,
   EditorFollow,
   openColumn,
+  PendingFocus,
   showPlan,
   type Timers,
 } from "../../../src/features/graph/placement";
@@ -30,6 +31,18 @@ describe("graph placement", () => {
     assert.equal(openColumn(2, [2, 3]), 3);
     assert.equal(openColumn(1, [1]), BESIDE);
     assert.equal(openColumn(undefined, []), BESIDE);
+  });
+
+  it("opens on the object asked for, whatever editor it follows meanwhile", () => {
+    const pending = new PendingFocus<{ id: string; explicit: boolean }>();
+    assert.equal(pending.set({ id: "the open file", explicit: false }), true);
+    assert.equal(pending.set({ id: "asked for", explicit: true }), true, "Show in Graph wins");
+    assert.equal(pending.set({ id: "the open file", explicit: false }), false, "a follow does not");
+    assert.equal(pending.value?.id, "asked for");
+    assert.equal(pending.set({ id: "asked for next", explicit: true }), true);
+    assert.equal(pending.take()?.id, "asked for next");
+    assert.equal(pending.take(), undefined, "once");
+    assert.equal(pending.set({ id: "the next file", explicit: false }), true, "then it follows again");
   });
 
   it("follows the editor once a switch storm settles", () => {

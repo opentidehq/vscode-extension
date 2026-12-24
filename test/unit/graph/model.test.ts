@@ -129,6 +129,19 @@ describe("graph model", () => {
     );
   });
 
+  it("names a platform as its vendor does", () => {
+    assert.equal(node("platform:sentinel")?.label, "Sentinel");
+  });
+
+  it("gives an object the first tactic it serves, a signal its objective's, a technique its parent's", () => {
+    const credentialAccess = { name: "Credential Access", order: 0 };
+    assert.deepEqual(node(UUID.threat)?.tactic, credentialAccess);
+    assert.deepEqual(node(UUID.lateral)?.tactic, { name: "Lateral Movement", order: 1 });
+    assert.deepEqual(node(UUID.signal)?.tactic, credentialAccess);
+    assert.deepEqual(node(techniqueId("T1003.001"))?.tactic, credentialAccess);
+    assert.equal(node("platform:sentinel")?.tactic, undefined);
+  });
+
   it("draws a dangling reference to a missing node", () => {
     const dangling = model.edges.find((e) => e.source === UUID.broken && e.kind === "implements");
     assert.equal(dangling?.target, missingId(UUID.missing));

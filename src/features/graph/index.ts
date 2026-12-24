@@ -10,7 +10,7 @@ import { defineFeature } from "../../core/feature";
 import type { OpentidePanel } from "../../core/webview/panel";
 import { NODE_ACTION_COMMANDS, NODE_ACTIONS, type NodeAction, nodeCommand } from "./actions";
 import { ModelSender } from "./diff";
-import { EditorFollow, FOLLOW_DELAY_MS, openColumn, showPlan } from "./placement";
+import { EditorFollow, FOLLOW_DELAY_MS, openColumn, PendingFocus, showPlan } from "./placement";
 import {
   type ExportRequest,
   type GraphAction,
@@ -54,7 +54,7 @@ class GraphPanel implements vscode.Disposable {
   private folder: OpentideFolder | undefined;
   private readonly cache = new ModelCache();
   private ready = false;
-  private pendingFocus: GraphProtocol["toWebview"]["focus"] | undefined;
+  private readonly pendingFocus = new PendingFocus<GraphProtocol["toWebview"]["focus"]>();
   private problemsTimer: NodeJS.Timeout | undefined;
   /** The problem map last posted to this webview, so an unchanged one is not posted again. */
   private readonly problemsSent = new ChangedOnly();
@@ -124,19 +124,18 @@ class GraphPanel implements vscode.Disposable {
     // and a follow still waiting for its delay must not move it on.
     if (focus) this.follower.explicitRequest();
     if (focus?.ids[0]) this.target = focus.ids[0];
-    if (focus) this.pendingFocus = focus;
-    else if (!this.pendingFocus && this.follower.following)
-      this.pendingFocus = this.editorFocus(vscode.window.activeTextEditor, false);
+    if (focus) this.pendingFocus.set(focus);
+    else if (!this.pendingFocus.value && this.follower.following) this.awaitEditor();
     const editorFile = vscode.window.activeTextEditor?.document.uri;
     const wanted = file ?? (editorFile?.scheme === "file" ? editorFile.fsPath : undefined);
     this.follower.awaitFile(
-      !this.pendingFocus && !this.state()?.catalog && wanted
+      !this.pendingFocus.value && !this.state()?.catalog && wanted
         ? { path: wanted, explicit: file !== undefined }
         : undefined,
     );
     const awaited = this.follower.awaiting;
     if (awaited) this.target = awaited.path;
-    else if (this.pendingFocus?.ids[0]) this.target = this.pendingFocus.ids[0];
+    else if (this.pendingFocus.value?.ids[0]) this.target = this.pendingFocus.value.ids[0];
     if (this.ready) {
       if (switched) {
         this.modelSent.reset();
@@ -163,7 +162,7 @@ class GraphPanel implements vscode.Disposable {
     this.ready = false;
     this.opened = opened;
     opened.panel.title = this.title();
-    if (this.follower.following) this.pendingFocus = this.editorFocus(vscode.window.activeTextEditor, false);
+    if (this.follower.following) this.awaitEditor();
     this.wire(opened);
   }
 
@@ -179,10 +178,11 @@ class GraphPanel implements vscode.Disposable {
         this.ready = true;
         this.problemsSent.reset();
         this.modelSent.reset();
+        // Before the objects: the page opens on the one asked for, not on all of them first.
+        this.flushFocus();
         this.postData();
         this.postProblems();
         void opened.channel.post("follow", { following: this.follower.following });
-        this.flushFocus();
         void this.postActions(opened);
       }),
       channel.on("resync", () => {
@@ -217,7 +217,7 @@ class GraphPanel implements vscode.Disposable {
       this.follower.reset();
       this.opened = undefined;
       this.ready = false;
-      this.pendingFocus = undefined;
+      this.pendingFocus.take();
       this.target = undefined;
     });
   }
@@ -246,24 +246,30 @@ class GraphPanel implements vscode.Disposable {
   }
 
   private flushFocus(): void {
-    if (!this.opened || !this.ready || !this.pendingFocus) return;
-    void this.opened.channel.post("focus", this.pendingFocus);
-    this.pendingFocus = undefined;
+    if (!this.opened || !this.ready) return;
+    const focus = this.pendingFocus.take();
+    if (focus) void this.opened.channel.post("focus", focus);
+  }
+
+  /** The active editor's object is what the graph opens on. */
+  private awaitEditor(): void {
+    const focus = this.editorFocus(vscode.window.activeTextEditor, false);
+    if (focus) this.pendingFocus.set(focus);
   }
 
   private onCatalog(state: CatalogState): void {
     if (!this.opened || state.folder !== this.folder?.path) return;
-    this.postData();
-    this.postProblems();
     const awaited = state.catalog ? this.follower.takeAwaited() : undefined;
     if (awaited && state.catalog) {
       const { path, explicit } = awaited;
       const id = objectAtPath(state.catalog, path, process.platform);
       if (id) {
-        this.pendingFocus = { ids: [id], explicit };
+        this.pendingFocus.set({ ids: [id], explicit });
         this.flushFocus();
       }
     }
+    this.postData();
+    this.postProblems();
   }
 
   /** The node of the object open in `editor`, as a focus request. */
@@ -283,8 +289,7 @@ class GraphPanel implements vscode.Disposable {
     if (folder?.path !== this.folder.path) return;
     const focus = this.editorFocus(editor, false);
     if (focus) {
-      this.target = focus.ids[0];
-      this.pendingFocus = focus;
+      if (this.pendingFocus.set(focus)) this.target = focus.ids[0];
       this.flushFocus();
     } else if (!this.state()?.catalog && editor.document.uri.scheme === "file") {
       // Before the catalogue loads: the file, focused once it arrives.

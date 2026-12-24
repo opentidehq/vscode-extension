@@ -1,5 +1,6 @@
 // The details pane's DOM, from the vscode-free NodeDetails (src/features/graph/details.ts). main.ts
 // handles its events: a related item's click selects it, a double-click or Enter opens its file.
+import { platformName } from "../../src/core/platformNames";
 import type { DetailGroup, NodeDetails } from "../../src/features/graph/details";
 import type { NodeProblems } from "../../src/features/graph/model";
 import { NODE_ICONS, themeVar } from "../../src/features/graph/words";
@@ -12,7 +13,7 @@ export interface PaneContext {
   /** Commands the pane may offer. */
   readonly canOpen: boolean;
   readonly canFocus: boolean;
-  /** The sidebar's Relations view is there (opentide.relations.show) and the node is an object. */
+  /** The sidebar's Details view is there (opentide.relations.show) and the node is an object. */
   readonly canShowRelations: boolean;
   /** Why the node is not drawn (a filtered-out kind), when it is not. */
   readonly hiddenBy?: string;
@@ -48,7 +49,12 @@ function group(details: NodeDetails, entry: DetailGroup, context: PaneContext): 
   return h(
     "div",
     { class: "relation", "data-node": details.node.id },
-    h("h4", {}, icon(entry.icon, entry.direction === "out" ? "out-color" : "in-color"), entry.header),
+    h(
+      "h4",
+      {},
+      icon(entry.icon, entry.direction === "out" ? "out-color" : "in-color"),
+      entry.items.length > 1 ? `${entry.words} · ${entry.items.length}` : entry.words,
+    ),
     list,
   );
 }
@@ -70,7 +76,7 @@ function section(
       : [
           h("p", {
             class: "none",
-            text: direction === "out" ? "Points to nothing." : "Nothing points here.",
+            text: direction === "out" ? "Links to nothing." : "Nothing links here.",
           }),
         ]),
   );
@@ -79,21 +85,13 @@ function section(
 /** The pane for `details`, or the empty state when no node is selected. */
 export function paneContent(details: NodeDetails | undefined, context: PaneContext): HTMLElement[] {
   if (!details) {
-    return [
-      h(
-        "p",
-        { class: "empty" },
-        "Select a node to see what it points to (→ outgoing) and what points to it (← incoming).",
-      ),
-    ];
+    return [h("p", { class: "empty" }, "Select an object to see what it links to, and what links to it.")];
   }
   const { node } = details;
   const meta = h("dl", { class: "meta" });
   const row = (term: string, value: Node | string): void => {
     meta.append(h("dt", { text: term }), h("dd", {}, value));
   };
-  if (node.path) row("Path", h("span", { class: "mono", text: node.path }));
-  if (node.uuid) row("UUID", h("span", { class: "mono", text: node.uuid }));
   if (node.platforms.length > 0) {
     row(
       "Platforms",
@@ -103,8 +101,8 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
         ...node.platforms.map((platform) =>
           h("span", {
             class: `chip${platform.enabled ? "" : " off"}`,
-            text: platform.status ? `${platform.id} · ${platform.status}` : platform.id,
-            title: platform.enabled ? platform.id : `${platform.id} (disabled)`,
+            text: [platformName(platform.id).short, platform.status].filter(Boolean).join(" · "),
+            title: `${platformName(platform.id).long}${platform.enabled ? "" : " (disabled)"}`,
           }),
         ),
       ),
@@ -128,6 +126,12 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
     );
   if (node.kind === "missing") row("Missing", "No object has this UUID: the references to it dangle.");
   if (context.hiddenBy) row("Not drawn", context.hiddenBy);
+  // Where it is: last, what the object is and links to matters more.
+  if (node.path) {
+    const file = node.path.split(/[\\/]/).pop() ?? node.path;
+    row("File", h("span", { class: "mono", text: file, title: node.path }));
+  }
+  if (node.uuid) row("UUID", h("span", { class: "mono", text: node.uuid }));
   const button = (name: string, text: string, action: string, primary = false): HTMLButtonElement =>
     h(
       "button",
@@ -140,7 +144,7 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
     { class: "actions", role: "group", "aria-label": "Actions" },
     context.canOpen ? button("go-to-file", "Open file", "open", true) : undefined,
     context.canFocus ? button("location", "Focus here", "focus") : undefined,
-    context.canShowRelations ? button("references", "Show Relations", "relations") : undefined,
+    context.canShowRelations ? button("references", "Show Details", "relations") : undefined,
     node.uuid ? button("copy", "Copy UUID", "copyUuid") : undefined,
   );
   return [
@@ -152,10 +156,10 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
       h("span", {}),
       h("span", { class: "kind", text: details.kindLabel }),
     ),
-    meta,
     actions,
-    section("Outgoing", "out", details.outgoing, details, context),
-    section("Incoming", "in", details.incoming, details, context),
+    section("Links to", "out", details.outgoing, details, context),
+    section("Linked from", "in", details.incoming, details, context),
+    meta,
   ];
 }
 

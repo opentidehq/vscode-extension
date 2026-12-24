@@ -86,6 +86,31 @@ export class Debounced<T> {
 /** The editor-follow delay: an editor switch storm (Ctrl+Tab held) posts once. */
 export const FOLLOW_DELAY_MS = 150;
 
+/**
+ * What the graph is to show next, until its page is ready for it. What was asked for (Show in Graph) is
+ * not replaced by the editor the graph happens to follow meanwhile.
+ */
+export class PendingFocus<F extends { readonly explicit: boolean }> {
+  private waiting: F | undefined;
+
+  get value(): F | undefined {
+    return this.waiting;
+  }
+
+  /** False when what waits already was asked for and `focus` only follows the editor. */
+  set(focus: F): boolean {
+    if (this.waiting?.explicit && !focus.explicit) return false;
+    this.waiting = focus;
+    return true;
+  }
+
+  take(): F | undefined {
+    const focus = this.waiting;
+    this.waiting = undefined;
+    return focus;
+  }
+}
+
 /** A file whose object the graph goes to once the catalogue arrives (asked for before it loaded). */
 export interface AwaitedFile {
   readonly path: string;

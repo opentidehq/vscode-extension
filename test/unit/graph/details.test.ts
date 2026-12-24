@@ -36,6 +36,7 @@ describe("graph details pane", () => {
     assert.deepEqual(headers(techniqueId("T1003.001"), "incoming"), ["← Used by 2"]);
     const chain = index.details(UUID.threat)?.outgoing.find((g) => g.kind === "chains");
     assert.equal(chain?.header, "Precedes 1 →");
+    assert.equal(chain?.words, "Precedes", "for the pane, which says the direction above it");
     assert.equal(chain?.relation, "sequence::preceeds");
     assert.deepEqual(headers(UUID.lateral, "incoming"), ["← Preceded by 1"]);
   });

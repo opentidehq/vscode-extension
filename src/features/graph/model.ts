@@ -1,8 +1,9 @@
+import { isLoaded, type LoadedObject, rowKey } from "../../core/catalog/rows";
+import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
 // The graph's nodes and edges, built from one `info catalog` document (CONTRACTS.md). No YAML is read
 // here: every edge is one opentide reported, plus three it implies (objective → its signals, threat →
 // its actors, rule → its platforms). vscode-free and DOM-free: the webview imports it too.
-import { isLoaded, type LoadedObject, rowKey } from "../../core/catalog/rows";
-import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import { graphRelationWords } from "./words";
 
 export type NodeKind =
@@ -69,6 +70,8 @@ export interface GraphNode {
   readonly platforms: readonly GraphPlatform[];
   /** Own and inherited ATT&CK ids. */
   readonly techniques: readonly string[];
+  /** The first ATT&CK tactic it serves, and that tactic's place in the matrix. */
+  readonly tactic?: { readonly name: string; readonly order: number };
   /** The file did not load (`load_error.message`). */
   readonly loadError?: string;
   /** A signal's objective. */
@@ -154,6 +157,22 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
   const edges: GraphEdge[] = [];
   const edgeIds = new Set<string>();
   const techniques = catalog.attack?.techniques ?? {};
+  const tactics = new Map(
+    (catalog.attack?.tactics ?? []).map((t, order) => [t.shortname, { name: t.name, order }]),
+  );
+  /** The earliest in the matrix: an object serves several, and has one place on the board. */
+  const firstTactic = (names: readonly string[] | undefined): Pick<GraphNode, "tactic"> => {
+    const known = (names ?? []).flatMap((name) => tactics.get(name) ?? []);
+    const [tactic] = known.sort((a, b) => a.order - b.order);
+    return tactic ? { tactic } : {};
+  };
+
+  const tacticsOf = (technique: string): string[] => {
+    const parent = techniques[technique]?.parent ?? technique;
+    return (catalog.attack?.tactics ?? [])
+      .filter((t) => t.techniques.includes(parent))
+      .map((t) => t.shortname);
+  };
 
   const addEdge = (edge: Omit<GraphEdge, "id">): void => {
     const base = `${edge.kind}|${edge.source}|${edge.target}`;
@@ -181,6 +200,7 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
         enabled: p.enabled,
       })),
       techniques: [...new Set([...(object.techniques?.own ?? []), ...(object.techniques?.inherited ?? [])])],
+      ...firstTactic(object.tactics),
       ...(object.load_error ? { loadError: object.load_error.message } : {}),
     });
   }
@@ -197,6 +217,7 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
         : {}),
       platforms: [],
       techniques: objective ? (nodes.get(objective.uuid)?.techniques ?? []) : [],
+      ...firstTactic(objective?.tactics),
       ...(signal.objective ? { objective: signal.objective } : {}),
     });
     if (signal.objective && objective) {
@@ -236,6 +257,7 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
           label: name ? `${edge.to} ${name}` : edge.to,
           platforms: [],
           techniques: [edge.to],
+          ...firstTactic(tacticsOf(edge.to)),
         };
       });
     } else if (edge.kind === "logsource") {
@@ -295,7 +317,7 @@ export function buildModel(catalog: CatalogDocument): GraphModel {
         const platformNode = ensure(`${KIND_PREFIX.platform}${platform.id}`, () => ({
           id: `${KIND_PREFIX.platform}${platform.id}`,
           kind: "platform",
-          label: platform.id,
+          label: platformName(platform.id).short,
           platforms: [],
           techniques: [],
         }));
