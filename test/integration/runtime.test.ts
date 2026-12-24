@@ -57,6 +57,26 @@ describe("runtime, backend and language server (#3, #5, #12)", () => {
     assert.equal(entry?.status, "ok");
   });
 
+  it("shows a problem of a file no editor has open once it is on disk, and clears it", async () => {
+    const api = await activated();
+    await api.ctx.runtime.restart("test: closed file");
+    assert.ok(await api.ctx.client.ready());
+    const objective = fixture("objects", "objectives", "detect-lsass-access.yaml");
+    const closed = fixture("objects", "objectives", "closed-file-test.yaml");
+    const reported = () => vscode.languages.getDiagnostics(closed).some((d) => d.source === "opentide");
+    try {
+      // Long enough for the server to be asked again with nothing new to say.
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      // A copy whose file name does not match its object: the server has something to say of it.
+      await vscode.workspace.fs.copy(objective, closed);
+      await waitFor(() => reported() || undefined);
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    } finally {
+      await vscode.workspace.fs.delete(closed);
+    }
+    await waitFor(() => !reported() || undefined);
+  });
+
   it("shows each diagnostic of an open rule once (pulled diagnostics)", async () => {
     await activated();
     const uri = fixture("objects", "rules", "suspicious-lsass-access.yaml");
