@@ -60,6 +60,12 @@ Licence: CC-BY-4.0 AND MIT: the icon font (codicon.ttf) is under CC BY 4.0, "Cod
          Corporation (https://creativecommons.org/licenses/by/4.0/); the stylesheet (codicon.css) is MIT,
          Copyright (c) Microsoft Corporation. Both licence texts are in dist/THIRD-PARTY-NOTICES.txt.
 
+images/tabs/*.svg
+-----------------
+Source:  the type-hierarchy, table, globe and tools icons of @vscode/codicons (above), given a fill colour
+         for light and for dark themes.
+Licence: CC-BY-4.0, "Codicons" by Microsoft Corporation (https://creativecommons.org/licenses/by/4.0/).
+
 images/activity.svg, images/icon.png, images/languages/*.svg, images/objects/*.svg
 ----------------------------------------------------------------------------------
 Source:  opentidehq/.github assets/svg/icon-normal.svg and assets/png/icon-normal-256px.png, built on

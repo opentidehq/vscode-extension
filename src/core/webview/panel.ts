@@ -146,6 +146,11 @@ export function createWebviewHelpers(
   silentPageMs = SILENT_PAGE_MS,
 ): WebviewHelpers {
   const root = vscode.Uri.joinPath(extensionUri, "dist", "webview");
+  /** The page's own icon on its tab (images/tabs/), so the graph and the matrix do not look like text files. */
+  const tabIcon = (entry: string) => ({
+    light: vscode.Uri.joinPath(extensionUri, "images", "tabs", `${entry}-light.svg`),
+    dark: vscode.Uri.joinPath(extensionUri, "images", "tabs", `${entry}-dark.svg`),
+  });
   const restorers = new Map<string, (panel: vscode.WebviewPanel, saved: SavedState) => Thenable<void>>();
   const pages = new Map<vscode.WebviewPanel, { -readonly [K in keyof PageState]: PageState[K] }>();
   const lifecycle: PageEvent[] = [];
@@ -216,6 +221,7 @@ export function createWebviewHelpers(
       const wire = (current: vscode.WebviewPanel): void => {
         // A revived panel has no options of its own: scripts and resource roots are set again, as for a new one.
         current.webview.options = helpers.webviewOptions();
+        current.iconPath = tabIcon(options.entry);
         current.webview.html = helpers.html(current.webview, options.entry, options.title, {
           kit: options.kit ?? false,
         });
@@ -267,7 +273,6 @@ export function createWebviewHelpers(
           log(`webview: could not open ${options.viewType} again: ${String(error)}`);
           return;
         }
-        if (silent.iconPath) next.iconPath = silent.iconPath;
         const was = page;
         unwire(silent);
         live.current = next;
