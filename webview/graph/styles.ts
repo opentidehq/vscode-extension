@@ -6,6 +6,9 @@ html, body { height: 100%; }
 body { padding: 0; overflow: hidden; }
 #root { height: 100%; display: flex; flex-direction: column; container-type: inline-size; }
 .codicon { font-size: 16px; line-height: 16px; vertical-align: text-bottom; }
+/* An object type's own drawing, at the size of the codicons beside it. */
+.codicon.drawing { display: inline-block; flex: 0 0 auto; width: 1em; height: 1em; }
+.codicon.drawing svg { display: block; width: 100%; height: 100%; }
 
 /* ---------------------------------------------------------------- toolbar */
 /* One row at any width: the search gives way first, then the words on the buttons. */

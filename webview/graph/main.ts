@@ -84,7 +84,7 @@ import { PickButton } from "../panels-kit/pick";
 import { createChannel, vscodeApi } from "../shared/channel";
 import { paneContent, paneSkeleton } from "./detailsPane";
 import { CSS_ESCAPE, h, icon, iconButton, reducedMotion } from "./dom";
-import { glyphUri } from "./glyphs";
+import { kindIcon, kindSvg, kindUri } from "./glyphs";
 import { CSS } from "./styles";
 
 // ---------------------------------------------------------------------------------------------- setup
@@ -188,7 +188,7 @@ root.removeAttribute("role");
 
 const backButton = iconButton("arrow-left", "Back (Alt+Left)");
 const forwardButton = iconButton("arrow-right", "Forward (Alt+Right)");
-const targetIcon = icon("circle-large-outline");
+const targetIcon = h("span", { class: "target-icon" });
 const targetName = h("span", { class: "name", text: "—", role: "button", tabindex: "0" });
 const pinButton = iconButton("pin", "Pin: stay on this object instead of following the editor", {
   pressed: false,
@@ -398,10 +398,7 @@ function renderLegend(): void {
   const errors = view.nodes.some((node) => node.kind !== "missing" && hasErrors(node, problems));
   legend.replaceChildren(
     ...ALL_KINDS.filter((kind) => kind !== "missing" && kinds.has(kind)).map((kind) => {
-      const visual = NODE_ICONS[kind];
-      const glyph = icon(visual.codicon);
-      glyph.style.color = `var(${themeVar(visual.themeColor)})`;
-      return entry(glyph, KIND_LABELS[kind]);
+      return entry(kindIcon(kind), KIND_LABELS[kind]);
     }),
     ...(view.nodes.some((node) => gaps.has(node.id))
       ? [entry(h("span", { class: "gap-mark", "aria-hidden": "true" }), "Threat with no rule")]
@@ -438,10 +435,7 @@ function renderKinds(): void {
         save();
         render();
       });
-      const visual = NODE_ICONS[kind];
-      const glyph = icon(visual.codicon);
-      glyph.style.color = `var(${themeVar(visual.themeColor)})`;
-      return h("label", {}, box, glyph, KIND_LABELS[kind]);
+      return h("label", {}, box, kindIcon(kind), KIND_LABELS[kind]);
     }),
   );
 }
@@ -552,9 +546,7 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
     },
     ...ALL_KINDS.map((kind) => {
       // Above 1,500 nodes the glyphs cost a draw each per frame and are too small to see: shapes only.
-      const glyph = large
-        ? undefined
-        : glyphUri(NODE_ICONS[kind].codicon, kind === "missing" ? colors.error : colors.kinds[kind]);
+      const glyph = large ? undefined : kindUri(kind, kind === "missing" ? colors.error : colors.kinds[kind]);
       return {
         selector: `node[kind = "${kind}"]`,
         style: glyph
@@ -1783,14 +1775,8 @@ function renderList(): void {
     items.push(li);
     return li;
   };
-  const glyph = (kind: NodeKind): HTMLSpanElement => {
-    const visual = NODE_ICONS[kind];
-    const element = icon(visual.codicon);
-    element.style.color = `var(${themeVar(visual.themeColor)})`;
-    return element;
-  };
   const top = groups.map((group) =>
-    treeitem(listKey.group(group.kind), 1, [glyph(group.kind), group.label], group.label, "", () =>
+    treeitem(listKey.group(group.kind), 1, [kindIcon(group.kind), group.label], group.label, "", () =>
       group.nodes.map((entry) => {
         const { node } = entry;
         const problem = hasErrors(node, problems);
@@ -1798,7 +1784,7 @@ function renderList(): void {
         return treeitem(
           listKey.node(node.id),
           2,
-          [glyph(node.kind), h("span", { text: label })],
+          [kindIcon(node.kind), h("span", { text: label })],
           label,
           entry.description,
           entry.relations.length > 0
@@ -1819,7 +1805,7 @@ function renderList(): void {
                           listKey.link(node.id, relation, index),
                           4,
                           [
-                            glyph(item.missing ? "missing" : item.kind),
+                            kindIcon(item.missing ? "missing" : item.kind),
                             h("span", { class: item.missing ? "missing" : "", text: item.label }),
                           ],
                           item.label,
@@ -2157,8 +2143,7 @@ function updateTarget(): void {
   targetName.title = node
     ? `${node.label}${node.path ? `\n${node.path}` : ""}\nClick to select it.`
     : "Open a Tide object in the editor to follow it.";
-  const visual = node ? NODE_ICONS[node.kind] : undefined;
-  targetIcon.className = `codicon codicon-${visual?.codicon ?? "type-hierarchy"}`;
+  targetIcon.replaceChildren(node ? kindIcon(node.kind) : icon("type-hierarchy"));
   pinButton.setAttribute("aria-pressed", String(!following));
   pinButton
     .querySelector(".codicon")
@@ -2439,6 +2424,7 @@ function exportGraph(format: ExportFormat): void {
         label: (node) =>
           displayOf(node, errors.has(node.id) && node.kind !== "missing", groups.length > 0 ? 1 : 2),
         groups: groups.map((group) => ({ ...group, title: titleOf(group) })),
+        icon: kindSvg,
       },
       colors,
       `opentide graph: ${data?.folder ?? ""}`,

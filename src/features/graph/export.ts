@@ -5,19 +5,6 @@ import { type BoardGroup, ROW } from "./board";
 import { bounds, CARD, type Point } from "./layout";
 import { edgeLabel, type GraphEdge, type GraphNode, type NodeKind } from "./model";
 
-/** One shape per kind, so colour is never the only signal (SPEC §14): an SVG has no icon font. */
-export const KIND_SHAPES: Readonly<Record<NodeKind, string>> = {
-  threat: "diamond",
-  objective: "ellipse",
-  signal: "triangle",
-  rule: "round-rectangle",
-  technique: "rectangle",
-  actor: "hexagon",
-  logsource: "barrel",
-  platform: "octagon",
-  missing: "rectangle",
-};
-
 export interface ExportPalette {
   readonly background: string;
   readonly foreground: string;
@@ -41,14 +28,15 @@ export interface ExportGraph {
   readonly label: (node: GraphNode) => string;
   /** The overview's cards, each with the title as drawn: its rows have no outline, and no links between. */
   readonly groups?: readonly (Omit<BoardGroup, "titles"> & { readonly title: string })[];
+  /** The 16-pixel SVG of a kind's icon in a colour: one drawing per kind, so colour is not the only signal. */
+  readonly icon: (kind: NodeKind, color: string) => string;
 }
 
 const SIZE = 14;
-/** Where a card's shape and its text start. */
-const SHAPE_X = 18;
+/** Where a card's icon and its text start. */
+const ICON_X = 11;
 const TEXT_X = 32;
 const LINE = 14;
-const R = SIZE / 2;
 
 export function escapeXml(text: string): string {
   return text.replace(
@@ -59,33 +47,12 @@ export function escapeXml(text: string): string {
 
 const fmt = (value: number): string => String(Math.round(value * 10) / 10);
 
-function polygon(cx: number, cy: number, sides: number, rotation: number): string {
-  const points: string[] = [];
-  for (let i = 0; i < sides; i += 1) {
-    const angle = rotation + (2 * Math.PI * i) / sides;
-    points.push(`${fmt(cx + R * Math.cos(angle))},${fmt(cy + R * Math.sin(angle))}`);
-  }
-  return points.join(" ");
-}
-
-function shape(kind: NodeKind, cx: number, cy: number, attributes: string): string {
-  switch (KIND_SHAPES[kind]) {
-    case "ellipse":
-      return `<ellipse cx="${fmt(cx)}" cy="${fmt(cy)}" rx="${R}" ry="${R}" ${attributes}/>`;
-    case "diamond":
-      return `<polygon points="${polygon(cx, cy, 4, 0)}" ${attributes}/>`;
-    case "triangle":
-      return `<polygon points="${polygon(cx, cy, 3, -Math.PI / 2)}" ${attributes}/>`;
-    case "hexagon":
-      return `<polygon points="${polygon(cx, cy, 6, 0)}" ${attributes}/>`;
-    case "octagon":
-      return `<polygon points="${polygon(cx, cy, 8, Math.PI / 8)}" ${attributes}/>`;
-    case "round-rectangle":
-    case "barrel":
-      return `<rect x="${fmt(cx - R)}" y="${fmt(cy - R)}" width="${SIZE}" height="${SIZE}" rx="5" ${attributes}/>`;
-    default:
-      return `<rect x="${fmt(cx - R)}" y="${fmt(cy - R)}" width="${SIZE}" height="${SIZE}" ${attributes}/>`;
-  }
+/** An icon's SVG text at a place of its own: its top left corner, and its size. */
+function placed(svg: string, x: number, y: number): string {
+  return svg
+    .trim()
+    .replace(/^<svg /, `<svg x="${fmt(x)}" y="${fmt(y)}" `)
+    .replace(' width="16" height="16"', ` width="${SIZE}" height="${SIZE}"`);
 }
 
 /** The point where the line from the centre of a card towards (`dx`, `dy`) leaves the card. */
@@ -150,9 +117,7 @@ export function toSvg(graph: ExportGraph, palette: ExportPalette, title: string)
           error || missing ? palette.error : palette.border,
           `${error ? ` stroke-width="2"` : ""}${missing ? ` stroke-dasharray="4 3"` : ""}`,
         );
-    const attributes = missing
-      ? `fill="none" stroke="${escapeXml(palette.error)}"`
-      : `fill="${escapeXml(palette.kinds[node.kind])}"`;
+    const icon = graph.icon(node.kind, escapeXml(missing ? palette.error : palette.kinds[node.kind]));
     const lines = graph.label(node).split("\n");
     const text = lines
       .map((line, i) => {
@@ -161,7 +126,7 @@ export function toSvg(graph: ExportGraph, palette: ExportPalette, title: string)
       })
       .join("");
     parts.push(
-      `<g><title>${escapeXml(`${node.kind}: ${node.label}${node.uuid ? ` (${node.uuid})` : ""}`)}</title>${outline}${shape(node.kind, left + SHAPE_X, at.y, attributes)}<text fill="${escapeXml(palette.foreground)}">${text}</text></g>`,
+      `<g><title>${escapeXml(`${node.kind}: ${node.label}${node.uuid ? ` (${node.uuid})` : ""}`)}</title>${outline}${placed(icon, left + ICON_X, at.y - SIZE / 2)}<text fill="${escapeXml(palette.foreground)}">${text}</text></g>`,
     );
   }
   parts.push("</svg>");

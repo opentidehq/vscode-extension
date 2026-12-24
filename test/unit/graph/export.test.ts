@@ -27,6 +27,10 @@ const palette: ExportPalette = {
   ) as Record<NodeKind, string>,
 };
 
+/** Codicons and the object drawings are 16-pixel SVGs. */
+const icon = (kind: NodeKind, color: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><path id="${kind}" fill="${color}"/></svg>\n`;
+
 describe("graph export", () => {
   const model = buildModel(sampleCatalog());
   const positions = layout(model.nodes, model.edges);
@@ -39,6 +43,7 @@ describe("graph export", () => {
         positions,
         errors: new Set([UUID.comsvcs]),
         label: (node) => (node.id === UUID.comsvcs ? "✗ LSASS dump\nvia comsvcs" : node.label),
+        icon,
       },
       palette,
       "opentide graph: ws",
@@ -49,6 +54,11 @@ describe("graph export", () => {
     assert.match(svg, /stroke="rgb\(241, 76, 76\)" stroke-width="1\.2" stroke-dasharray="5 4"/);
     assert.match(svg, /<tspan [^>]+>✗ LSASS dump<\/tspan><tspan [^>]+>via comsvcs<\/tspan>/, "its lines");
     assert.equal((svg.match(/<line /g) ?? []).length, model.edges.length);
+    assert.match(
+      svg,
+      /<svg x="[-\d.]+" y="[-\d.]+" xmlns="[^"]+" width="14" height="14" viewBox="0 0 16 16"><path id="rule" fill="rgb\(1, 2, \d\)"\/><\/svg><text/,
+      "the kind's own icon, in its colour",
+    );
     assert.match(svg, /font-family="&quot;Segoe UI&quot;, sans-serif"/);
     assert.ok(!/<script/i.test(svg));
   });
@@ -63,6 +73,7 @@ describe("graph export", () => {
         errors: new Set(),
         label: (node) => node.label,
         groups: groups.map((group) => ({ ...group, title: group.titles[1] ?? "" })),
+        icon,
       },
       palette,
       "t",
@@ -86,6 +97,7 @@ describe("graph export", () => {
         positions: layout(built.nodes, []),
         errors: new Set(),
         label: (node) => node.label,
+        icon,
       },
       palette,
       "t",

@@ -230,8 +230,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       case "group": {
         const item = new vscode.TreeItem(node.label, Expanded);
         item.description = node.items.length.toLocaleString("en-US");
-        const icon = objectIcon(node.type);
-        item.iconPath = new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+        item.iconPath = this.typeIcon(node.type);
         item.contextValue = `group.${node.type}`;
         return item;
       }
@@ -256,11 +255,21 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     }
   }
 
+  /** The type's own drawing, or its codicon for a type without one. */
+  private typeIcon(type: string): vscode.TreeItem["iconPath"] {
+    const icon = objectIcon(type);
+    if (!icon.file) return new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+    const images = vscode.Uri.joinPath(this.ctx.extension.extensionUri, "images");
+    return {
+      light: vscode.Uri.joinPath(images, `${icon.file}-light.svg`),
+      dark: vscode.Uri.joinPath(images, `${icon.file}-dark.svg`),
+    };
+  }
+
   private resultItem(node: Extract<PanelNode, { kind: "result" }>): vscode.TreeItem {
     const { item: result, problems } = node;
     const item = new vscode.TreeItem(result.name, vscode.TreeItemCollapsibleState.None);
     item.description = node.description;
-    const icon = objectIcon(result.type);
     if (result.loadError || problems?.errors)
       item.iconPath = new vscode.ThemeIcon("error", new vscode.ThemeColor("problemsErrorIcon.foreground"));
     else if (problems?.warnings)
@@ -268,13 +277,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
         "warning",
         new vscode.ThemeColor("problemsWarningIcon.foreground"),
       );
-    else if (icon.file) {
-      const images = vscode.Uri.joinPath(this.ctx.extension.extensionUri, "images");
-      item.iconPath = {
-        light: vscode.Uri.joinPath(images, `${icon.file}-light.svg`),
-        dark: vscode.Uri.joinPath(images, `${icon.file}-dark.svg`),
-      };
-    } else item.iconPath = new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+    else item.iconPath = this.typeIcon(result.type);
     const lines = [`**${result.name}** (${result.type})`, "", `\`${result.path}\``];
     if (result.techniques.length > 0) lines.push("", `Techniques: ${result.techniques.join(", ")}`);
     if (result.platforms.length > 0)

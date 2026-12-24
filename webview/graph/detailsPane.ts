@@ -3,8 +3,8 @@
 import { platformName } from "../../src/core/platformNames";
 import type { DetailGroup, NodeDetails } from "../../src/features/graph/details";
 import type { NodeProblems } from "../../src/features/graph/model";
-import { NODE_ICONS, themeVar } from "../../src/features/graph/words";
 import { h, icon } from "./dom";
+import { kindIcon } from "./glyphs";
 
 export interface PaneContext {
   /** Whether the node is drawn on the canvas now. */
@@ -19,16 +19,9 @@ export interface PaneContext {
   readonly hiddenBy?: string;
 }
 
-function coloured(name: string, themeColor: string): HTMLSpanElement {
-  const glyph = icon(name);
-  glyph.style.color = `var(${themeVar(themeColor)})`;
-  return glyph;
-}
-
 function group(details: NodeDetails, entry: DetailGroup, context: PaneContext): HTMLElement {
   const list = h("ul", { role: "list" });
   for (const item of entry.items) {
-    const visual = NODE_ICONS[item.missing ? "missing" : item.kind];
     const drawn = context.drawn(item.id);
     const link = h(
       "a",
@@ -41,7 +34,7 @@ function group(details: NodeDetails, entry: DetailGroup, context: PaneContext): 
           : `${item.label}. Click to select, double-click or Enter to open.`,
         "aria-label": `${item.missing ? "missing reference " : ""}${item.label}`,
       },
-      coloured(visual.codicon, visual.themeColor),
+      kindIcon(item.missing ? "missing" : item.kind),
       h("span", { class: "label", text: item.label }),
     );
     list.append(h("li", {}, link));
@@ -153,7 +146,7 @@ export function paneContent(details: NodeDetails | undefined, context: PaneConte
     h(
       "header",
       {},
-      coloured(details.icon, details.themeColor),
+      kindIcon(details.node.kind),
       h("h2", { text: node.label, title: node.label, tabindex: "-1" }),
       h("span", {}),
       h("span", { class: "kind", text: details.kindLabel }),

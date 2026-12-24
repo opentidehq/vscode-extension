@@ -837,7 +837,7 @@ function renderDetail(): void {
       ]),
       mount(button({ label: "Close", variant: "icon", icon: "close", onClick: closeDetail })),
     ]),
-    refList("Rules", d.rules, "No rule covers it: a gap.", "bell"),
+    refList("Rules", d.rules, "No rule covers it: a gap.", "shield"),
     f.layer !== "rules"
       ? refList("Planned objectives", d.planned, "No objective without rules names it.", "clock")
       : null,
