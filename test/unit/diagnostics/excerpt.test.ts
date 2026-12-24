@@ -11,6 +11,7 @@ import {
   type ExplainedProblem,
   explanationPage,
   isExplainedProblem,
+  serverSuggestion,
   suggestedText,
 } from "../../../src/features/diagnostics/excerpt";
 import type { Finding, FixEdit } from "../../../src/features/diagnostics/findings";
@@ -76,6 +77,28 @@ describe("diagnostics: the corrected line in a problem's hover", () => {
     assert.equal(correctionOf(LINES, problem, finding({ ...edit, replacement: "" })), undefined);
     assert.equal(correctionOf(LINES, problem, finding({ ...edit, replacement: "a\nb" })), undefined);
     assert.equal(correctionOf(LINES, { message: "m", range: range(99, 0, 1) }), undefined);
+  });
+
+  it("puts the server's suggestion where the message's name is, in a wider mark", () => {
+    const query = linesOf("| where projcted\n| projct Timestamp, projct\n");
+    const problem = { message: "unknown tabular operator 'projct'", range: range(1, 2, 18) };
+    const correction = correctionOf(query, problem, undefined, "project");
+    assert.deepEqual(correction, { range: range(1, 2, 8), text: "project" });
+    // A part of a longer name is not that name, and what the text says already is no correction.
+    assert.equal(
+      correctionOf(query, { ...problem, range: range(0, 0, 16) }, undefined, "project"),
+      undefined,
+    );
+    assert.equal(correctionOf(query, problem, undefined, "projct"), undefined);
+    assert.equal(correctionOf(query, { ...problem, message: "m" }, undefined, "project"), undefined);
+  });
+
+  it("reads the server's suggestion from the diagnostic's data, unless it is a step in words", () => {
+    assert.equal(serverSuggestion({ data: { suggestion: "project" } }), "project");
+    assert.equal(serverSuggestion({ data: { suggestion: "declare it in visibility.toml" } }), undefined);
+    assert.equal(serverSuggestion({ data: { suggestion: null } }), undefined);
+    assert.equal(serverSuggestion({ data: "project" }), undefined);
+    assert.equal(serverSuggestion({}), undefined);
   });
 });
 

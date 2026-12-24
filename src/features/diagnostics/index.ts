@@ -20,6 +20,7 @@ import { editorOnlyText } from "../../core/unavailable";
 import {
   correctionMarkdown,
   correctionOf,
+  serverSuggestion,
   type ExplainedProblem,
   explanationPage,
   isExplainedProblem,
@@ -555,7 +556,12 @@ class Diagnostics implements vscode.Disposable {
       const ours = SOURCES.find((source) => COLLECTION[source] === diagnostic.source);
       if ((!ours && diagnostic.source !== SERVER_SOURCE) || !diagnostic.range.contains(position)) continue;
       const code = codeText(diagnostic.code);
-      const correction = correctionOf(lines, diagnostic, this.findingOf(document.uri, diagnostic, code));
+      const correction = correctionOf(
+        lines,
+        diagnostic,
+        this.findingOf(document.uri, diagnostic, code),
+        serverSuggestion(diagnostic),
+      );
       const text = correction ? correctionMarkdown(lines, correction, code) : undefined;
       if (!text) continue;
       blocks.add(text);

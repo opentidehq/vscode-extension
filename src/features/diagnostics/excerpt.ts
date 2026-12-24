@@ -5,7 +5,7 @@ import type { Highlighter } from "../../core/highlight/highlighter";
 import { frameHtml, highlightFences, messageHtml } from "../../core/highlight/html";
 import { frameMarkdown, messageParts } from "../../core/highlight/markdown";
 import { cliRange, type LineSource, type Range0 } from "../../core/positions";
-import type { Finding, Severity } from "./findings";
+import { type Finding, isObject, type Severity } from "./findings";
 
 /**
  * What a problem's message proposes for the text it marks: `` unknown table `SecurityEvnt`; did you mean
@@ -17,6 +17,28 @@ export function suggestedText(message: string, marked: string): string | undefin
   if (!meant || !bare || meant === bare) return undefined;
   const names = messageParts(message).some(({ code, text }) => code && text === bare);
   return names ? `${open}${meant}${close}` : undefined;
+}
+
+/** The name the language server proposes with a problem, in the diagnostic's data. Not a next step in words. */
+export function serverSuggestion(diagnostic: object): string | undefined {
+  const data: unknown = "data" in diagnostic ? diagnostic.data : undefined;
+  const suggestion = isObject(data) ? data.suggestion : undefined;
+  return typeof suggestion === "string" && /^[^\s`]+$/.test(suggestion) ? suggestion : undefined;
+}
+
+/**
+ * Where a server's suggestion goes: the first name of the marked text that the message quotes. The mark can be
+ * wider than the name, as `projct Timestamp` is for "unknown tabular operator 'projct'".
+ */
+function namedPart(message: string, marked: string): { at: number; text: string } | undefined {
+  for (const { code, text } of messageParts(message)) {
+    if (!code || !text) continue;
+    for (let at = marked.indexOf(text); at >= 0; at = marked.indexOf(text, at + 1)) {
+      const around = `${marked[at - 1] ?? ""}${marked[at + text.length] ?? ""}`;
+      if (!/\w/.test(around)) return { at, text };
+    }
+  }
+  return undefined;
 }
 
 /** `lines` with the text of `range`, on one line, replaced. */
@@ -32,11 +54,12 @@ export interface Correction {
   readonly text: string;
 }
 
-/** The one-line change a problem comes with: its fix's only edit, else what its message proposes. */
+/** The one-line change a problem comes with: its fix's only edit, else what its message or the server proposes. */
 export function correctionOf(
   lines: LineSource,
   problem: { readonly message: string; readonly range: Range0 },
   finding?: Finding,
+  suggestion?: string,
 ): Correction | undefined {
   const edits = finding?.fix?.edits ?? [];
   const [edit] = edits;
@@ -47,11 +70,14 @@ export function correctionOf(
   }
   const { start, end } = problem.range;
   if (edits.length > 1 || start.line !== end.line || start.line >= lines.lineCount) return undefined;
-  const text = suggestedText(
-    problem.message,
-    lines.lineText(start.line).slice(start.character, end.character),
-  );
-  return text ? { range: problem.range, text } : undefined;
+  const marked = lines.lineText(start.line).slice(start.character, end.character);
+  const text = suggestedText(problem.message, marked);
+  if (text) return { range: problem.range, text };
+  const named = suggestion ? namedPart(problem.message, marked) : undefined;
+  if (!suggestion || !named || named.text === suggestion) return undefined;
+  const from = { line: start.line, character: start.character + named.at };
+  const to = { line: start.line, character: from.character + named.text.length };
+  return { range: { start: from, end: to }, text: suggestion };
 }
 
 /** The corrected line, with the new text underlined. */
