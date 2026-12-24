@@ -232,7 +232,8 @@ export class LanguageClientManager implements LanguageClientService, vscode.Disp
 
   /**
    * `workspace/diagnostic` answered with nothing, for a server older than the fix (diagnostics.ts) or when
-   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart.
+   * `opentide.diagnostics.workspacePull` says never. Read at each pull, so the setting needs no restart: a pull the
+   * server holds until something changes (`holdWorkspaceDiagnostics`) is answered once more first.
    */
   private diagnosticsMiddleware(runtime: Runtime): LanguageClientOptions["middleware"] {
     let said = false;
