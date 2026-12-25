@@ -7,7 +7,6 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
-<<<<<<< Updated upstream
 A redesign: the sidebar, the graph, the ATT&CK matrix and the deploy plan answer your question first.
 Queries and YAML are in colour wherever a problem quotes them.
 
@@ -55,14 +54,11 @@ Queries and YAML are in colour wherever a problem quotes them.
   missing from its options.
 - **Query results show whole timestamps.** Columns are as wide as their text in your editor's font.
 - **Screen readers say the rows of the deploy plan and the Search view by name**, not by their tooltip.
-=======
-### Fixed
-
 - **Restarts with `opentide.wasi.host` set to `wasm-wasi` no longer pile up until the extension host
   crashes.** Ending the language server there could hang in VS Code's Node, and every later one hung
   behind it. When that happens now, the window switches to the launcher, the default host, until it
   is reloaded ([#202](https://github.com/opentidehq/vscode-extension/issues/202)).
->>>>>>> Stashed changes
+
 
 ## [1.5.1] - 2026-12-24
 
