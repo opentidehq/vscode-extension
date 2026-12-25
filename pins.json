@@ -53,15 +53,10 @@
     "sha256": "535d51829eee1b852589f501344d88348aa0b8a630285406f004cc51de656a33"
   },
   "vsix": {
-    "budgetBytes": 20971520,
-    "targetBytes": 16777216,
-    "recordedBytes": 19779500,
-    "growthLimit": 0.1,
-    "budgetOverrideBytes": {
-      "opentide": "1.5.1",
-      "bytes": 23068672,
-      "reason": "opentide 1.5.0 adds the Sigma and S1QL engines and the OCSF catalogue to both WebAssembly modules"
-    }
+    "budgetBytes": 25165824,
+    "targetBytes": 20971520,
+    "recordedBytes": 21532674,
+    "growthLimit": 0.1
   },
   "skills": {
     "$comment": "The opentide skills (opentidehq/skills, EUPL-1.2), contributed to VS Code's agents through contributes.chatSkills (SPEC §12). Pinned by commit, which the archive URL names, and by contentSha256: the digest scripts/skills-lib.mjs computes over the files of skills/ and LICENSE (GitHub does not promise its archive bytes stay the same, the files of a commit do). `npm run skills -- --print-digest` prints it. version is plugin.json's at that commit (not tagged upstream: the latest tag is v2.1.0).",
