@@ -7,8 +7,10 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
-A redesign: the sidebar, the graph, the ATT&CK matrix and the deploy plan answer your question first.
-Queries and YAML are in colour wherever a problem quotes them.
+## [1.5.2] - 2026-12-25
+
+A redesigned sidebar, graph, ATT&CK matrix and deploy plan, with queries in colour everywhere. It
+carries opentide 1.5.2.
 
 ### Added
 
@@ -27,6 +29,9 @@ Queries and YAML are in colour wherever a problem quotes them.
 
 ### Changed
 
+- **The extension carries opentide 1.5.2.** It fixes two rare deploys from a pull request, one on
+  CrowdStrike and one on Sysdig
+  ([opentide 1.5.2](https://github.com/opentidehq/opentide/releases/tag/v1.5.2)).
 - **New icons.** A threat is a kraken, an objective a lighthouse and a rule a fish hook, drawn as outlines like
   VS Code's own icons. The sidebar, the Explorer, tabs, Find Detection, hovers, the graph and its exports all
   use them.

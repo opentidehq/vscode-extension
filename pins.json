@@ -2,49 +2,49 @@
   "$comment": "What this extension builds from. A bump is a PR; docs/PACKAGING.md says how. opentide.version is the opentide CI tests the extension against (a user's own opentide, tiers 1-3). wasi, highlights and engine are assets of opentide releases.",
   "opentide": {
     "$comment": "The opentide CI's real-opentide and integration tests install (pip install opentide==<version>).",
-    "version": "1.5.1"
+    "version": "1.5.2"
   },
   "wasi": {
     "$comment": "The opentide CLI compiled to wasm32-wasip1, one module for every platform: tier 4, the runtime when no opentide is installed. An asset of opentide's release from rc.3 on (opt-level s, about 22 MB). sha256 is the module's line in that release's SHA256SUMS. The module's licence set is `licences`: THIRD-PARTY-LICENSES.html (every crate the CLI module links, cargo-about with wasm32-wasip1; opentide#1741), WASI-LIBC-LICENSES.txt, LICENSE and NOTICE, assets of the same release, shipped in dist/wasi/.",
-    "version": "1.5.1",
-    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/opentide-wasm32-wasip1.wasm",
-    "sha256": "30504e3b86b23cdd901cf8b48700c755fc973adab98660acd6b83a5304d29867",
+    "version": "1.5.2",
+    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/opentide-wasm32-wasip1.wasm",
+    "sha256": "467f6c6545e71e61e35b224d81857cb47c30dad54308aed3bcb9408a10bf36f2",
     "licences": {
       "THIRD-PARTY-LICENSES.html": {
-        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/THIRD-PARTY-LICENSES.html",
-        "sha256": "dd122cf1d1dcd86b4491c17d588511fe319edea8ff0581ade9aadbecd7930720"
+        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/THIRD-PARTY-LICENSES.html",
+        "sha256": "2e0ef2a68b3583041ea07afb88a8e0c3d2c572238b90351e808effdfc213fc0a"
       },
       "WASI-LIBC-LICENSES.txt": {
-        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/WASI-LIBC-LICENSES.txt",
+        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/WASI-LIBC-LICENSES.txt",
         "sha256": "ebf6f36db0612f7526e24de0bebb55be6fb147ebfc8a9b6b7cab578c9240172c"
       },
       "LICENSE": {
-        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/LICENSE",
+        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/LICENSE",
         "sha256": "d3e7a524ea3bf006c9225cccbc0cc6e738e5d7c720ef210cd126ca1a04985c05"
       },
       "NOTICE": {
-        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/NOTICE",
+        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/NOTICE",
         "sha256": "cd1a7cfb3c18bd4b686cbba92769dd9e8996f5f8d108a2252f98a3c07233cbac"
       },
       "THIRD-PARTY-DATA-LICENSES.txt": {
-        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/THIRD-PARTY-DATA-LICENSES.txt",
+        "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/THIRD-PARTY-DATA-LICENSES.txt",
         "sha256": "7afdd8c6e53575fba8c756d9b7d27e6c155493e16e8956c25048e141b63da00f"
       }
     }
   },
   "highlights": {
-    "version": "1.5.1",
-    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/highlights-v1.5.1.zip",
-    "sha256": "6c69eaab35b216a1e7f8d4887b8546c7d15ae3e48fbe87b7b4113d5fcd400f93"
+    "version": "1.5.2",
+    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/highlights-v1.5.2.zip",
+    "sha256": "b9396cf3324f27cf79aa832e2f16e8b22d5b6e34719beaf7e7e3ddac195a486c"
   },
   "engine": {
     "$comment": "The opentide language server built for WebAssembly (wasm-bindgen --target web): tier 5, editor features with nothing installed and in Restricted Mode, and the engine of the web extension. From the same opentide release as the highlights zip.",
-    "version": "1.5.1",
-    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/opentide-wasm-web-v1.5.1.zip",
-    "sha256": "e0821e9890bc0e36725ce4d1beaa6168e654916a019032701bccb15e9c720f6c",
+    "version": "1.5.2",
+    "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/opentide-wasm-web-v1.5.2.zip",
+    "sha256": "30a42e1d65cadb819917de6cc11b50e91b6c0726b574241db3cb31bab38b1152",
     "thirdPartyLicenses": {
-      "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.1/THIRD-PARTY-LICENSES.html",
-      "sha256": "dd122cf1d1dcd86b4491c17d588511fe319edea8ff0581ade9aadbecd7930720"
+      "url": "https://github.com/opentidehq/opentide/releases/download/v1.5.2/THIRD-PARTY-LICENSES.html",
+      "sha256": "2e0ef2a68b3583041ea07afb88a8e0c3d2c572238b90351e808effdfc213fc0a"
     }
   },
   "tomlGrammar": {
