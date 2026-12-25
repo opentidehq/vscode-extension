@@ -90,6 +90,8 @@ export class WasiHost implements vscode.Disposable {
   /** Processes the extension ended itself (a restart, a shutdown): they report a code of their own, not a failure (#99). */
   private readonly endedByUs = new WeakSet<WasmProcess>();
   private readonly children = new Set<cp.ChildProcess>();
+  /** A process under @vscode/wasm-wasi hung as it was ended (wasi/exit.ts): for the rest of the window, use the launcher. */
+  private wasmWasiStuck = false;
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -126,6 +128,7 @@ export class WasiHost implements vscode.Disposable {
         setting: wasiHostSetting(vscode.workspace.getConfiguration("opentide.wasi").get("host")),
         wasmWasiInstalled: vscode.extensions.getExtension(WASM_WASI_CORE) !== undefined,
         launcherUsable: this.launcherUsable(),
+        wasmWasiStuck: this.wasmWasiStuck,
       });
       const record = (kind: WasiHostKind): void => {
         if (generation === this.generation) this.hostKind = kind;
@@ -158,6 +161,19 @@ export class WasiHost implements vscode.Disposable {
     this.generation += 1;
     this.api = undefined;
     this.hostKind = undefined;
+  }
+
+  /** A worker did not end: none started after it would either, so the next process asks again which host to use. */
+  private stuck(name: string): void {
+    if (this.wasmWasiStuck) return;
+    this.wasmWasiStuck = true;
+    this.api = undefined;
+    this.log.warn(
+      `WASI: opentide ${name} did not end under @vscode/wasm-wasi (a deadlock in VS Code's Node): ` +
+        (this.launcherUsable()
+          ? "from its next start the module runs through the launcher"
+          : "reload the window if opentide stops answering"),
+    );
   }
 
   /** The module, compiled on first use and kept for every process of the window. */
@@ -328,7 +344,7 @@ export class WasiHost implements vscode.Disposable {
         if (note) this.log[note.level](note.text);
       } else if (exit.kind === "failed") {
         this.log.warn(`WASI: opentide lsp start ended: ${String(exit.error)}`);
-      }
+      } else if (exit.kind === "stuck") this.stuck("lsp start");
       closeEmitter.fire();
     });
 
@@ -378,7 +394,10 @@ export class WasiHost implements vscode.Disposable {
       else if (exit.kind === "failed") {
         this.log.warn(`WASI: opentide ${name} ended: ${String(exit.error)}`);
         close.push([null, null]);
-      } else close.push([null, "SIGKILL"]);
+      } else {
+        if (exit.kind === "stuck") this.stuck(name);
+        close.push([null, "SIGKILL"]);
+      }
     });
     return {
       write: (text) => {

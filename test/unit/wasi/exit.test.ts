@@ -6,7 +6,7 @@ import { mock } from "node:test";
 
 import type { ServeProcess } from "../../../src/core/backend/process";
 import { ServeClient } from "../../../src/core/backend/serve";
-import { type ProcessExit, type TerminableRun, watchExit } from "../../../src/core/wasi/exit";
+import { type ProcessExit, STUCK_MS, type TerminableRun, watchExit } from "../../../src/core/wasi/exit";
 
 const settle = (): Promise<void> => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -69,6 +69,26 @@ describe("watchExit", () => {
     assert.equal(exits.length, 2);
     assert.deepEqual(exits[0], { kind: "terminated" });
     assert.equal(exits[1]?.kind, "failed");
+  });
+});
+
+describe("watchExit with a worker that may hang in Node's teardown (#202)", () => {
+  beforeEach(() => mock.timers.enable({ apis: ["setTimeout"] }));
+  afterEach(() => mock.timers.reset());
+
+  it("reports a worker that does not go as stuck, instead of waiting for ever", async () => {
+    const exits: ProcessExit[] = [];
+    const { proc, exit } = wasmProcess({ terminate: () => new Promise(() => undefined) });
+    const ending = watchExit(proc, (e) => exits.push(e)).terminate();
+    await settle();
+    mock.timers.tick(STUCK_MS - 1);
+    await settle();
+    assert.deepEqual(exits, [], "it still has time");
+    mock.timers.tick(1);
+    await ending;
+    exit(1);
+    await settle();
+    assert.deepEqual(exits, [{ kind: "stuck" }]);
   });
 });
 

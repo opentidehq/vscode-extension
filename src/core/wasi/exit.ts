@@ -4,13 +4,18 @@
 // waited for it (a restart stopping `opentide serve`, a language client reading the server's pipe) waited for ever.
 // The exit is reported once, from whichever comes first: `run()` settling, or `terminate()` having settled. vscode-free.
 
+/** How long `terminate()` may take before the process counts as stuck. */
+export const STUCK_MS = 3000;
+
 /** How a process ended. */
 export type ProcessExit =
   | { readonly kind: "exited"; readonly code: number }
   /** `run()` rejected. */
   | { readonly kind: "failed"; readonly error: unknown }
   /** The extension ended it (`terminate`), and `run()` had not settled. */
-  | { readonly kind: "terminated" };
+  | { readonly kind: "terminated" }
+  /** The extension ended it, and its worker had not gone after `STUCK_MS`: no worker of the window ends any more. */
+  | { readonly kind: "stuck" };
 
 /** What of a `WasmProcess` the exit needs. */
 export interface TerminableRun {
@@ -20,7 +25,12 @@ export interface TerminableRun {
 
 /**
  * Call `onExit` exactly once, when `run()` settles or when a `terminate()` made through the returned handle has
- * settled (whichever is first; the other is dropped). `terminate()` never rejects.
+ * settled (whichever is first; the other is dropped), or has not after `STUCK_MS`. `terminate()` never rejects.
+ *
+ * Node ends a worker only once every background task of V8 in the whole process is done (nodejs/node#54918). Now and
+ * then one task never is, and then no worker ends any more: in VS Code 1.91.0, once in some 1,000 restarts of the
+ * language server in quick succession. They pile up until V8 has no room for another and the extension host crashes
+ * (#202). So a process that does not go is reported as `stuck`, and the caller starts no more workers.
  */
 export function watchExit(
   proc: TerminableRun,
@@ -38,10 +48,18 @@ export function watchExit(
   );
   return {
     terminate: async () => {
-      await Promise.resolve()
+      if (ended) return;
+      let timer: NodeJS.Timeout | undefined;
+      const stuck = new Promise<ProcessExit>((resolve) => {
+        timer = setTimeout(() => resolve({ kind: "stuck" }), STUCK_MS);
+      });
+      const gone = Promise.resolve()
         .then(() => proc.terminate())
-        .catch(() => undefined);
-      end({ kind: "terminated" });
+        .catch(() => undefined)
+        .then((): ProcessExit => ({ kind: "terminated" }));
+      const exit = await Promise.race([gone, stuck]);
+      clearTimeout(timer);
+      end(exit);
     },
   };
 }

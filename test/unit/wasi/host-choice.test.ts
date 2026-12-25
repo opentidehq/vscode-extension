@@ -52,6 +52,16 @@ describe("which host runs the bundled module (#100)", () => {
     assert.match(choice.note, /may not run here/);
   });
 
+  it("leaves @vscode/wasm-wasi once a process hung there, whatever the setting, where the launcher can run (#202)", () => {
+    for (const setting of ["auto", "launcher", "wasm-wasi"] as const) {
+      const stuck = { setting, wasmWasiInstalled: true, wasmWasiStuck: true };
+      const choice = chooseWasiHost({ ...stuck, launcherUsable: true });
+      assert.equal(choice.host, "launcher", setting);
+      assert.match(choice.note, /did not end/);
+      assert.equal(chooseWasiHost({ ...stuck, launcherUsable: false }).host, "wasm-wasi", setting);
+    }
+  });
+
   it("reads the setting: anything but launcher and wasm-wasi is auto", () => {
     assert.equal(wasiHostSetting("launcher"), "launcher");
     assert.equal(wasiHostSetting("wasm-wasi"), "wasm-wasi");
