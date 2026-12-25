@@ -1,21 +1,14 @@
+![opentide for VS Code: The detection workbench in your editor.](docs/images/banner.png)
+
 # opentide for VS Code
 
-The opentide workbench for detection engineers, in VS Code and its forks (Cursor, Windsurf, VSCodium
-and others through Open VSX).
+The [opentide](https://opentide.org) workbench for detection engineers, in VS Code, Cursor, Windsurf,
+VSCodium and the other editors built on it. It carries opentide, so there is nothing else to install.
 
-- Live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA, Exabeam, YARA-L, Datadog, SentinelOne S1QL and Sigma queries.
-- New objects from templates.
-- A catalogue, a graph and the ATT&CK coverage of how detections connect.
-- Query results and deploy previews.
-- An MCP server for agents.
-
-It runs the opentide you install (`pip install opentide`): the repository's `.venv`, the Python
-extension's interpreter, `opentide` on `PATH`, or `opentide.path`, so the editor checks what CI checks.
-Where the `opentide` command cannot run, it runs `python -m opentide`. With no opentide at all, it runs
-the opentide module it carries (opentide's own command line, compiled to WebAssembly), so the commands, the
-language server and MCP run with nothing installed. Tenant requests are the one thing it cannot make itself
-(WebAssembly has no network): the extension makes them for the editor and for MCP, and a terminal or task has
-none ([what runs where](#the-bundled-opentide-what-runs-where)).
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=opentide.opentide-vscode) ·
+[Open VSX](https://open-vsx.org/extension/opentidehq/opentide) ·
+[Docs](https://opentide.org/docs/usage/) ·
+[Changelog](CHANGELOG.md)
 
 ![A rule open beside the opentide sidebar: the catalogue, and the rule's problems, platforms and links under Details](docs/images/details.png)
 
@@ -25,6 +18,19 @@ none ([what runs where](#the-bundled-opentide-what-runs-where)).
 | **Graph:** what an object points to and what points to it | **Deploy plan:** a dry run per platform and tenant |
 | ![ATT&CK coverage: every tactic as a column of techniques, shaded by the rules that cover them](docs/images/attack-coverage.png) | ![The hover of a problem: the line of the query it is about, in the query's colours, and the correction](docs/images/problem.png) |
 | **ATT&CK coverage:** what your rules cover, tactic by tactic | **Problems:** the code they are about, in its own colours |
+
+## What you get
+
+- **Every query checked as you type**, in KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene, Falco, CQL, YARA,
+  YARA-L, Exabeam, Datadog, SentinelOne S1QL and Sigma, in their own files and inside your rules.
+  [Languages](#languages) · [Problems](#problems-live-validate-and-lint)
+- **Your detections as one picture**: a catalogue, a graph from threat to rule, and ATT&CK coverage.
+  [Sidebar](#the-opentide-sidebar) · [Graph](#graph) · [Coverage](#attck-coverage)
+- **New threats, objectives and rules** from templates, with the values left to fill in marked.
+  [New objects](#new-objects-and-placeholders)
+- **Your tenants, without leaving the rule**: run its query, and see what a deploy would change. The
+  editor never deploys. [Queries](#run-queries-on-your-tenants) · [Deploy preview](#preview-a-deploy)
+- **The MCP server and skills for your coding agent**, set up for you. [Agents](#agents)
 
 ## Install
 
@@ -46,28 +52,27 @@ packages as `.vsix` files (**Extensions: Install from VSIX…**): `opentide-mark
 for VS Code and `opentide-openvsx-<version>.vsix` for the other editors, with `SHA256SUMS` and build
 provenance (`gh attestation verify <file>.vsix --repo opentidehq/vscode-extension`).
 
-Then install opentide (Python 3.10 or later) where the repository's checks run:
+That is all: the extension runs the opentide it carries (about 7 MiB, one for every platform), on VS Code's
+own Node. Open a folder with detections in it, or run **opentide: Set Up Repository…** to start one. A
+command that contacts a tenant works from the editor and from MCP, but not from a terminal or a task
+([what runs where](#the-bundled-opentide-what-runs-where)).
+
+To run your own opentide instead, so that the editor checks with the version your CI uses, install it
+(Python 3.11 or later) and set `opentide.runtime` to `installed` ([Runtime](#runtime)):
 
 ```bash
 pip install opentide
 ```
 
-`uv tool install opentide`, or a `.venv` with opentide in it, works too. With no opentide installed, the
-extension runs the opentide it carries (about 7 MiB, one for every platform), with nothing else to install:
-VS Code's own Node runs it, even when the
-[WASM WASI Core](https://marketplace.visualstudio.com/items?itemName=ms-vscode.wasm-wasi-core) extension
-is installed (`opentide.wasi.host` can ask for that extension instead). The module has no network of its own: the extension makes its tenant
-requests (query, deploy, `validate --live`), through VS Code's proxy settings and certificate store.
-
 ## Features
 
 ### Your opentide
 
-The extension runs the opentide installed for the repository ([Runtime](#runtime)), so what it shows
-is what that opentide checks. An older opentide may have no `info catalog`; the features that need it
-say so and offer Switch Runtime. When the `opentide` command cannot run (a `pip install --user` whose
-scripts folder is not on `PATH`, or a policy that blocks the `opentide` launcher but allows Python), the
-extension runs `python -m opentide` with the same interpreter.
+What the extension shows is what the opentide it runs checks: the one it carries, or yours
+([Runtime](#runtime)). An older opentide may have no `info catalog`; the features that need it say so and
+offer Switch Runtime. When your own `opentide` command cannot run (a `pip install --user` whose scripts
+folder is not on `PATH`, or a policy that blocks the `opentide` launcher but allows Python), the extension
+runs `python -m opentide` with the same interpreter.
 
 ### Languages
 
@@ -512,15 +517,27 @@ query text.
 
 No telemetry.
 
-## Related
+## Contributing
 
-[opentidehq/opentide](https://github.com/opentidehq/opentide) (the CLI, models and MCP server) ·
-[opentidehq/language-server](https://github.com/opentidehq/language-server) (the analysis engine and
-language server). Design: [`docs/SPEC.md`](docs/SPEC.md).
+The design is in [`docs/SPEC.md`](docs/SPEC.md) and the code's layout in
+[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md). Report a problem in the
+[issues](https://github.com/opentidehq/vscode-extension/issues); **Copy Doctor Report** in the Health view
+gives what a report needs, with paths and secrets left out.
+
+## The opentide project
+
+| Repository | What it is |
+| --- | --- |
+| [opentide](https://github.com/opentidehq/opentide) | The CLI, the MCP server, the language server and the SDKs |
+| [specifications](https://github.com/opentidehq/specifications) | What a threat, an objective, a rule and each platform's block mean |
+| [library](https://github.com/opentidehq/library) | Threats, objectives and rules anyone can reuse |
+| [explorer](https://github.com/opentidehq/explorer) | An app to read a detection library and see its gaps |
+| [skills](https://github.com/opentidehq/skills) | What a coding agent should know before it writes a detection |
+| [website](https://github.com/opentidehq/website) | [opentide.org](https://opentide.org): the docs, the blog and the changelog |
 
 ## Licence
 
 [EUPL-1.2](LICENSE), the licence of opentide itself, so the extension, the opentide engine (WASM) and
-the grammars from language-server it carries, and the opentide you install share one licence. (Before
+the grammars it carries, and the opentide you install share one licence. (Before
 the relicensing of 2026-11-21 the extension was MIT.) Third-party material keeps its own licence:
 [`NOTICE`](NOTICE) and [`THIRD-PARTY-LICENSES`](THIRD-PARTY-LICENSES) say which.
