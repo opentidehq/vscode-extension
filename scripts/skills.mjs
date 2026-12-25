@@ -11,6 +11,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fetchRetrying } from "./fetch-lib.mjs";
 import { readZip } from "./grammars-lib.mjs";
 import { contentDigest, SKILLS_DIR, SkillsError, skillsOutputs, upstreamFiles } from "./skills-lib.mjs";
 
@@ -26,7 +27,7 @@ async function archive(pin) {
   if (local) return readFileSync(local);
   const path = join(root, ".cache", `opentide-skills-${pin.commit.slice(0, 12)}.zip`);
   if (existsSync(path)) return readFileSync(path);
-  const response = await fetch(pin.url, { redirect: "follow" });
+  const response = await fetchRetrying(pin.url, { redirect: "follow" });
   if (!response.ok) throw new SkillsError(`GET ${pin.url}: HTTP ${response.status}`);
   const buffer = Buffer.from(await response.arrayBuffer());
   mkdirSync(dirname(path), { recursive: true });

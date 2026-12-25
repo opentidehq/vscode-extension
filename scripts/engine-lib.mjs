@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
+import { fetchRetrying } from "./fetch-lib.mjs";
 import { GrammarError, readZip, verifySha256 } from "./grammars-lib.mjs";
 
 /** The glue (bundled into the worker) and the module (copied next to it). */
@@ -69,7 +70,7 @@ export function engineCacheDir(root, pin) {
  * Unpack the pinned zip into the cache (downloading it into .cache/ the first time) and return the
  * folder. `zipPath` uses a local zip instead; it is checked against the pin all the same.
  */
-export async function prepareEngine(root, pin, { zipPath, licensesPath, fetchImpl = fetch } = {}) {
+export async function prepareEngine(root, pin, { zipPath, licensesPath, fetchImpl = fetchRetrying } = {}) {
   if (!pin?.url || !pin.sha256 || !pin.version || !pin.thirdPartyLicenses?.sha256)
     throw new GrammarError("pins.json has no engine (url, sha256, version, thirdPartyLicenses)");
   const dir = engineCacheDir(root, pin);
