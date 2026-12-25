@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "private": true,
   "publisher": "repro",
-  "license": "MIT",
+  "license": "EUPL-1.2",
   "engines": {
     "vscode": "^1.91.0"
   },

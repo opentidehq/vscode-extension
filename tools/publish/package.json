@@ -2,7 +2,7 @@
   "name": "opentide-publish-tools",
   "private": true,
   "description": "The store CLIs publish.yml runs, locked: npm ci --ignore-scripts here, then node_modules/.bin/{vsce,ovsx}. vsce 4.1.1 has --oidc; ovsx 1.4.0 has --trusted-publishing.",
-  "license": "MIT",
+  "license": "EUPL-1.2",
   "devDependencies": {
     "@vscode/vsce": "4.1.1",
     "ovsx": "1.5.0"
