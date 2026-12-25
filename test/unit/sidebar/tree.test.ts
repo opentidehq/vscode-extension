@@ -122,7 +122,7 @@ describe("NodeTree refreshes", () => {
 
 describe("NodeTree icons", () => {
   it("draws a node's file icon, light and dark, from the extension's images folder, else its codicon", () => {
-    const rule = node("r", { icon: "shield", iconColor: "charts.green", iconFile: "objects/rule" });
+    const rule = node("r", { icon: "opentide-rule", iconColor: "charts.green", iconFile: "objects/rule" });
     setImagesFolder(vscode.Uri.file("/ext/images"));
     const icon = iconOf(rule) as { light: vscode.Uri; dark: vscode.Uri };
     assert.equal(icon.light.path, "/ext/images/objects/rule-light.svg");

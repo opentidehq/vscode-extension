@@ -9,6 +9,7 @@
 *.vsix binary
 *.zip binary
 *.gz binary
+*.woff binary
 
 # Verbatim from opentidehq/skills (npm run skills:check compares its bytes; its LICENSE is CRLF).
 skills/** -text

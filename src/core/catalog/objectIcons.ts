@@ -1,15 +1,15 @@
 // The icon and colour of each kind of thing the catalogue holds, the same in every surface: the sidebar's
 // tree views, the graph, Find Detection, hovers and CodeLens. vscode-free: a codicon id and a theme colour
 // id, which a tree item turns into a ThemeIcon and a webview into `--vscode-<id with . as ->`. An object
-// type also has a drawing of its own (`images/objects/<type>-{light,dark}.svg`), which trees, tabs, the
-// Explorer, search and the graph draw. The codicon of the same shape stands in where VS Code takes no other
-// (`$(flame)` in a hover).
+// type has a drawing of its own (`images/objects/<type>-{light,dark}.svg`), which trees, tabs, the Explorer,
+// search and the graph draw. The same drawing is a glyph of the extension's icon font (`fonts/opentide.woff`,
+// scripts/icon-font.py), for the places that take no picture (`$(opentide-rule)` in a hover).
 
 /** Something a surface draws with an icon: an object type, a signal, a technique or a log source. */
 export type IconKind = "threat" | "objective" | "rule" | "signal" | "technique" | "logsource";
 
 export interface ObjectIcon {
-  /** A codicon id, without `$( )`. */
+  /** A codicon id, or one of `contributes.icons` (contrib/core.json), without `$( )`. */
   readonly codicon: string;
   /** A theme colour id (`charts.red`); in a webview, `var(--vscode-charts-red)`. */
   readonly themeColor: string;
@@ -18,14 +18,13 @@ export interface ObjectIcon {
 }
 
 /**
- * A threat is a flame, an objective a flag to reach, a rule a shield: three outlines that differ without their
- * colours. VS Code before mid-2025 has no `flag` codicon and leaves its
- * place empty.
+ * A threat is a kraken, an objective the lighthouse that says where to look, a rule the hook that catches: three
+ * outlines that differ without their colours.
  */
 export const OBJECT_ICONS: Readonly<Record<IconKind, ObjectIcon>> = {
-  threat: { codicon: "flame", themeColor: "charts.red", file: "objects/threat" },
-  objective: { codicon: "flag", themeColor: "charts.blue", file: "objects/objective" },
-  rule: { codicon: "shield", themeColor: "charts.green", file: "objects/rule" },
+  threat: { codicon: "opentide-threat", themeColor: "charts.red", file: "objects/threat" },
+  objective: { codicon: "opentide-objective", themeColor: "charts.blue", file: "objects/objective" },
+  rule: { codicon: "opentide-rule", themeColor: "charts.green", file: "objects/rule" },
   signal: { codicon: "pulse", themeColor: "charts.purple" },
   technique: { codicon: "symbol-event", themeColor: "charts.orange" },
   logsource: { codicon: "database", themeColor: "terminal.ansiCyan" },
