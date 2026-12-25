@@ -22,6 +22,8 @@ Queries and YAML are in colour wherever a problem quotes them.
 - **Why a rule is not sent.** The deploy plan lists the rules it leaves out, each with the reason, and offers
   to plan every rule when none changed.
 - **Tab icons** for the graph, the matrix, query results and setup.
+- **opentide 1.6's `exclusions` and `explain query`** in Run Command. As with every deploy, the editor never
+  runs `exclusions hygiene --rearm`: run it in CI.
 
 ### Changed
 

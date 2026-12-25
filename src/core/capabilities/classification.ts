@@ -82,6 +82,16 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   "generate extract elastic": always(c("contacts-tenant", true, true, true)),
   "generate inflight": always(WRITE_SPAWN),
   "generate inflight prune": always(WRITE_SPAWN),
+  exclusions: always(READ),
+  // --rearm deploys the stale rules; the editor never runs that (there is no dry run). --unused reads the tenants.
+  "exclusions hygiene": (a) => {
+    if (a.has("--rearm")) return DEPLOYS;
+    const writes = a.has("--remove-expired") || a.has("--forget");
+    if (a.has("--unused")) return writes ? c("contacts-tenant", true, true, true) : TENANT_SPAWN;
+    return writes || a.has("--output") ? WRITE_SPAWN : READ_SPAWN;
+  },
+  "exclusions list": always(READ_SPAWN),
+  "exclusions explain": always(READ_SPAWN),
   rules: always(READ),
   "rules unreviewed": always(READ),
   deploy: (a) => (a.has("--dry-run") ? READ_SPAWN : DEPLOYS),
@@ -119,6 +129,7 @@ export const COMMAND_CLASSES: Readonly<Record<string, Rule>> = {
   "migrate carbon-black-report": (a) => (a.has("--apply") ? WRITE_SPAWN : READ_SPAWN),
   tui: always(READ_SPAWN),
   explain: always(READ),
+  "explain query": always(READ_SPAWN),
   commands: always(READ),
   mcp: always(READ_SPAWN),
   "mcp start": always(READ_SPAWN),

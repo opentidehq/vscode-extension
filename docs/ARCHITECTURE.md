@@ -489,6 +489,7 @@ through the host.
 | `npm test` | tsc to `out/`, then mocha: test/unit and test/scripts in plain node |
 | `npm run manifest` / `manifest:check` | package.json from contrib/*.json |
 | `npm run grammars` / `grammars:check` | syntaxes/ and contrib/grammars.json from the pinned zip (SHA-256 checked) |
+| `npm run test:opentide` / `npm run test:owed` | The unit tests against the opentide in `OPENTIDE_TEST_BIN`, and what this repository has to change to take it ([PACKAGING.md](PACKAGING.md#what-opentide-runs-of-this-repository)) |
 | `npm run test:integration` | @vscode/test-cli label (downloads VS Code) |
 | `npm run test:restricted` | `scripts/test-restricted.mjs`: VS Code without `--disable-workspace-trust`, so the fixture folder is untrusted (downloads VS Code) |
 | `npm run test:engine` | @vscode/test-cli label `engine`: no opentide anywhere and `opentide.wasi.enabled` off, the engine (WASM) tier |
