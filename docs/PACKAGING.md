@@ -94,7 +94,7 @@ It exits non-zero on any failure.
 | `skills` | The opentide skills (opentidehq/skills, EUPL-1.2): a commit (the archive URL names it) and `contentSha256`, a digest of the files of `skills/` and `LICENSE` that `scripts/skills-lib.mjs` computes (GitHub does not promise its archive bytes stay the same; the files of a commit do). `npm run skills` copies them into `skills/` and writes `contrib/skills.json` (`contributes.chatSkills`); `npm run manifest`, then `skills:check` in CI. The latest upstream tag is v2.1.0 and `plugin.json` is 2.2.2 at the pinned commit: ask upstream to tag it |
 | `engine` | opentide's `opentide-wasm-web` zip (version, URL, SHA-256) and the release's `THIRD-PARTY-LICENSES.html` (URL, SHA-256): the engine (WASM). Same release as `highlights` |
 | `tomlGrammar` | The TOML grammar from Even Better TOML (URL, SHA-256) |
-| `vsix.budgetBytes`, `vsix.targetBytes` | The size gate (20 MiB) and the target (16 MiB). The gate is opentide's plan §11 and ADR 0007; the target was 15 MiB until rc.3's WASI module, built at opt-level `s` for a faster language-server start in large workspaces (opentide#1774), grew to about 22 MB (see "The gates") |
+| `vsix.budgetBytes`, `vsix.targetBytes` | The size gate (24 MiB) and the target (20 MiB): see [The package's size](#the-packages-size) |
 | `vsix.recordedBytes`, `vsix.growthLimit` | The size each package was recorded at, and how far over it the antivirus gate lets one grow (0.1: 10 %). A growth that is meant records the new size in the same PR ([RELEASING.md](RELEASING.md#the-antivirus-gate)) |
 | `vsix.budgetOverrideBytes` | Optional `{ opentide, bytes, reason }`: a temporary larger gate while `opentide.version` is that version, ignored (with a warning) after a bump |
 
@@ -102,7 +102,7 @@ It exits non-zero on any failure.
 
 | Gate | Where |
 |------|-------|
-| Size: 20 MiB per VSIX | `npm run package`: fails, printing the size and the five largest directories |
+| Size: 24 MiB per VSIX | `npm run package`: fails, printing the size and the five largest directories |
 | No runtime in the package | `npm run package` and `npm run smoke` |
 | The engine, the WASI module and the web entry run | `npm run smoke`, in CI's `package` job and publish.yml's `universal` job |
 | The WASI module runs in VS Code, under `@vscode/wasm-wasi` and through the launcher | `npm run test:wasi` and `npm run test:wasi-launcher` (`test/wasi/`), in CI's integration job and in the test build |
@@ -111,15 +111,22 @@ It exits non-zero on any failure.
 | No opentide anywhere: the WASI module | `npm run test:wasi`, with every folder holding `opentide` off `PATH` and opentide installed only in a venv off `PATH` |
 | No opentide anywhere and the module off: the engine | `npm run test:engine`, as above with `opentide.wasi.enabled` off |
 
-Measured on 2026-11-21 with opentide 1.0.0-rc.2's `opentide-wasm-web` and a WASI module built from
-opentide's `integration/unified-core` (`1.0.0-rc.3-dev+8b55d0c`): the package is 13.3 MiB (52.4 MiB
-installed). Its largest directories are `dist/wasi` at 7.3 MiB compressed (26.9 MiB installed: the 26.8 MiB
-module, the launcher and licences) and `dist/engine` at 5.3 MiB (23.0 MiB installed). The budget is 20 MiB
-and the target 16 MiB (15 MiB until the rc.3 module, which is larger because it is built at opt-level `s` for a faster
-language-server start, opentide#1774; the package is expected at 15-16 MiB and is measured when rc.3 is pinned): the module is opentide's own size gate (`build-wasm.sh cli` fails it above 15 MiB
-gzipped). It carries the production build (`vscode:prepublish`: minified, no source maps):
-`dist/extension.js` and `dist/webview/graph.js` (Cytoscape) are each under 1 MiB; the other webviews are
-14–70 KiB each.
+### The package's size
+
+94 % of the package is two WebAssembly modules, and they grow with opentide's languages and catalogues.
+Compressed, with a build of opentide 1.6.0's development (2026-12-25): `dist/wasi` 13.5 MiB (32.0 MiB
+installed) and `dist/engine` 7.0 MiB (15.9 MiB installed), a package of 22.0 MiB. From 1.6.0 the engine is built for
+size like the WASI module (opentide#5120), which takes 1.1 MiB off. The budget is 24 MiB, room for about two minor releases.
+
+What does not make it smaller, measured on that build:
+
+| Tried | Result |
+|-------|--------|
+| The WASI module in Brotli, decompressed at each start | 3.5 MiB less, but every start of the module takes 0.16 s longer (0.10 to 0.26 s for `--version`) |
+| `wasm-opt -Oz` | 0.1 MiB less on the engine; on the WASI module `validate` is 36 % slower (opentide#1774) |
+| Compressing the catalogues | They are stored compressed already (`opentide-dataset`) |
+
+The JavaScript is the production build (`vscode:prepublish`: minified, no source maps): each file is under 1 MiB.
 
 First run, measured in VS Code 1.147 on linux-x64: the extension host compiles the module once per window in
 0.6–0.8 s, and `serve` answers `initialize` about 0.8 s after that. A launcher run (`--version`) costs the
