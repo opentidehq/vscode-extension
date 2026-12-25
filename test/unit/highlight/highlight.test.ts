@@ -146,6 +146,14 @@ describe("highlight: the shipped grammars, outside an editor", () => {
     assert.equal(text(highlighter.tokens(code, "kql")), code);
     assert.ok(performance.now() - began < 1000);
   });
+
+  it("reads a YAML line with a long run of spaces or dashes once, not once from every character", () => {
+    for (const code of [`a${" ".repeat(60_000)}x`, "- ".repeat(30_000)]) {
+      const began = performance.now();
+      assert.equal(text(highlighter.tokens(code, "yaml")), code);
+      assert.ok(performance.now() - began < 500);
+    }
+  });
 });
 
 describe("highlight: the lines a problem is about", () => {
