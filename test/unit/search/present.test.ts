@@ -45,7 +45,7 @@ describe("search rows", () => {
   it("describes each result with its techniques, platforms and statuses, and where it is", () => {
     const rule = rows("suspicious").find((row) => row.kind === "result");
     assert.ok(rule?.kind === "result");
-    assert.equal(rule.icon, "shield");
+    assert.equal(rule.icon, "opentide-rule");
     assert.equal(rule.iconFile, "objects/rule");
     assert.equal(rule.description, "T1003.001, T1003 · sentinel DESIGN, defender PRODUCTION");
     assert.equal(rule.detail, "objects/rules/suspicious-lsass-access.yaml");

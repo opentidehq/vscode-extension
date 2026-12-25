@@ -29,6 +29,7 @@ import { addStyles, announce, h, mount, replace, setClass, setText } from "../pa
 import { hideHoverCard, hoverCard, menuButton } from "../panels-kit/menu";
 import { PickButton } from "../panels-kit/pick";
 import { createChannel, vscodeApi } from "../shared/channel";
+import { drawingIcon } from "../shared/drawings";
 
 const channel = createChannel<MatrixProtocol>(webviewValidators);
 const root = document.getElementById("root") ?? document.body;
@@ -764,13 +765,13 @@ function onKey(event: KeyboardEvent): void {
   event.preventDefault();
 }
 
-function refList(title: string, refs: readonly ObjectRef[], empty_: string, icon: string): HTMLElement {
+/** The codicon of a mark on the grid, as in its legend. */
+const mark = (name: string): HTMLElement =>
+  h("span", { class: `codicon codicon-${name}`, attrs: { "aria-hidden": "true" } });
+
+function refList(title: string, refs: readonly ObjectRef[], empty_: string, icon: HTMLElement): HTMLElement {
   return h("section", { class: "refs-section" }, [
-    h("h3", {}, [
-      h("span", { class: `codicon codicon-${icon}`, attrs: { "aria-hidden": "true" } }),
-      ` ${title} `,
-      h("span", { class: "ot-badge", text: String(refs.length) }),
-    ]),
+    h("h3", {}, [icon, ` ${title} `, h("span", { class: "ot-badge", text: String(refs.length) })]),
     refs.length === 0
       ? h("p", { class: "ot-hint", text: empty_ })
       : h(
@@ -837,12 +838,17 @@ function renderDetail(): void {
       ]),
       mount(button({ label: "Close", variant: "icon", icon: "close", onClick: closeDetail })),
     ]),
-    refList("Rules", d.rules, "No rule covers it: a gap.", "shield"),
+    refList("Rules", d.rules, "No rule covers it: a gap.", drawingIcon("rule")),
     f.layer !== "rules"
-      ? refList("Planned objectives", d.planned, "No objective without rules names it.", "clock")
+      ? refList("Planned objectives", d.planned, "No objective without rules names it.", mark("clock"))
       : null,
     f.layer === "unaddressed"
-      ? refList("Unaddressed threats", d.unaddressed, "No threat without an objective names it.", "warning")
+      ? refList(
+          "Unaddressed threats",
+          d.unaddressed,
+          "No threat without an objective names it.",
+          mark("warning"),
+        )
       : null,
     h("div", { class: "ot-bar" }, [
       state.features.search

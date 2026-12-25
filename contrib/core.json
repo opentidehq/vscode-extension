@@ -24,6 +24,20 @@
     "onLanguage:sigma"
   ],
   "contributes": {
+    "icons": {
+      "opentide-threat": {
+        "description": "A threat",
+        "default": { "fontPath": "./fonts/opentide.woff", "fontCharacter": "\\E001" }
+      },
+      "opentide-objective": {
+        "description": "A detection objective",
+        "default": { "fontPath": "./fonts/opentide.woff", "fontCharacter": "\\E002" }
+      },
+      "opentide-rule": {
+        "description": "A detection rule",
+        "default": { "fontPath": "./fonts/opentide.woff", "fontCharacter": "\\E003" }
+      }
+    },
     "languages": [
       {
         "id": "opentide-yaml",
