@@ -33,17 +33,15 @@ describe("diagnostics (#13)", () => {
     const deduped = new Set(["opentide", "opentide validate", "opentide lint"]);
     const at = (d: vscode.Diagnostic) =>
       deduped.has(d.source ?? "") && codeOf(d) === "vocab_unknown" && d.range.start.line === line;
-    // Closed, only validate reports the file: its finding shows.
+    const findings = () => vscode.languages.getDiagnostics(uri).filter(at);
+    // Closed, one of the two shows it. From opentide 1.6 the language server reports the closed files of a paths.toml
+    // folder too (opentide#4917), so validate's is dropped here already; before, only validate reports the file.
     await vscode.commands.executeCommand("opentide.diagnostics.validateWorkspace");
-    await waitFor(
-      () =>
-        vscode.languages.getDiagnostics(uri).some((d) => d.source === "opentide validate" && at(d)) ||
-        undefined,
-    );
+    await waitFor(() => findings().length === 1 || undefined);
     // Open, the language server reports the same code on the same line: validate's goes, one squiggle stays.
     await vscode.window.showTextDocument(uri);
     const all = await waitFor(() => {
-      const diagnostics = vscode.languages.getDiagnostics(uri).filter(at);
+      const diagnostics = findings();
       return diagnostics.some((d) => d.source === "opentide") &&
         !diagnostics.some((d) => d.source === "opentide validate")
         ? diagnostics
