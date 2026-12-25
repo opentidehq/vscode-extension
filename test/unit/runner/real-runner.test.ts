@@ -76,11 +76,10 @@ describe("runner against a real opentide (OPENTIDE_TEST_BIN)", function () {
     tree = CommandTree.parse((await json(["commands"])).document);
   });
 
-  it("builds a form for every runnable command, all of them classified", () => {
+  it("builds a form for every runnable command", () => {
     const entries = runnableCommands(tree, (argv) => classify(argv));
     assert.ok(entries.length > 30);
     for (const entry of entries) {
-      assert.ok(!entry.classification.unclassified, entry.command.path);
       const fields = fieldsOf(entry.command);
       const values = new Map(requiredFields(fields).map((f) => [f.id, [f.choices[0] ?? "x"]] as const));
       const argv = buildArgv(entry.command, fields, values);

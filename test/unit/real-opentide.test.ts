@@ -131,9 +131,14 @@ describe("real opentide (OPENTIDE_TEST_BIN)", function () {
     assert.ok(tree.hasCommand("new rule"));
   });
 
-  it("classifies every command it has (contract test)", () => {
+  // @owed: a new command of opentide's is this repository's to classify, not a defect of opentide (docs/PACKAGING.md).
+  it("classifies every command it has (contract test) @owed", () => {
     const missing = tree.commands.map((c) => c.path).filter((p) => !Object.hasOwn(COMMAND_CLASSES, p));
-    assert.deepEqual(missing, []);
+    assert.deepEqual(
+      missing,
+      [],
+      `classify in src/core/capabilities/classification.ts: ${missing.join(", ")}`,
+    );
   });
 
   it("spawns validate --file and converts a finding's range against the file", async () => {

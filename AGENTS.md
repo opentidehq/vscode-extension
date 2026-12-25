@@ -32,7 +32,9 @@ npm run package                              # the VSIX in dist-vsix/
 
 - Integration tests (`npm run test:integration`, `npm run test:restricted`) download VS Code; they
   run in CI.
-- Tests against a real opentide: `OPENTIDE_TEST_BIN=<opentide> OPENTIDE_TEST_WORKSPACE=<workspace> npm test`.
+- Tests against a real opentide: `OPENTIDE_TEST_BIN=<opentide> npm run test:opentide`; what a new opentide asks of
+  this repository: `npm run test:owed`. opentide runs both before it releases
+  ([`docs/PACKAGING.md`](docs/PACKAGING.md#what-opentide-runs-of-this-repository)).
 - CI is `.github/workflows/ci.yml`; releases are "Run workflow" on `.github/workflows/publish.yml`
   ([`docs/RELEASING.md`](docs/RELEASING.md), skill [`.agents/skills/release/SKILL.md`](.agents/skills/release/SKILL.md)).
 - Grammars: `npm run grammars` downloads the highlights zip pinned in `pins.json`, checks its

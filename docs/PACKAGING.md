@@ -155,9 +155,25 @@ is for what VS Code starts itself.
 4. `npm run build`, `npm test`, `npm run package`, `npm run smoke -- <vsix>`. The engine reports the
    crate's version without a suffix (`1.0.0`) up to rc.2 and the release's (`1.0.0-rc.3`) from rc.3: the test accepts both.
 
-opentide's CI runs this repository's `scripts/grammars.mjs --zip` and `scripts/engine-lib.mjs`
-(`prepareEngine`, `GLUE`, `WASM`) on every release's assets (`check-vscode-extension.mjs`): keep their
-interfaces.
+## What opentide runs of this repository
+
+Before it publishes, and every night, opentide's release pipeline takes this repository's `main`, writes the
+build's own assets into `pins.json` (its `scripts/engine/check-vscode-extension.mjs`, which uses
+`scripts/grammars.mjs --zip`, `scripts/engine-lib.mjs`'s `prepareEngine`, `GLUE` and `WASM`, and
+`scripts/wasi-lib.mjs`'s `prepareWasi`) and runs these scripts. Keep their names and interfaces.
+
+| Script | A failure |
+|--------|-----------|
+| `test:web`, `test:wasi`, `test:wasi-launcher`, `test:engine`, `test:integration`, `test:restricted` | Holds opentide's release |
+| `test:opentide`: the unit tests against a real opentide (`test/unit/**/*real*.test.ts`), but for the `@owed` ones | Holds opentide's release |
+| `test:owed`: what this repository has to change to take that opentide | Is reported, and holds nothing |
+
+`test:owed` checks that each command of opentide has a class (`src/core/capabilities/classification.ts`), that
+the manifest matches the build's grammars, and that the package is within its budget. Fix what it reports here,
+before that opentide is released: a class for a command that no release has yet does no harm.
+
+Put `@owed` in the title of a test against a real opentide when its failure asks for a change here and says
+nothing against opentide. Both scripts need `OPENTIDE_TEST_BIN`, and make a workspace of their own.
 
 ## The rc.3 pins
 

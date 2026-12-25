@@ -82,6 +82,18 @@ describe("command classification", () => {
     );
   });
 
+  it("knows what `exclusions hygiene` does from its flags: --rearm deploys", () => {
+    const hygiene = (...flags: string[]) => classify(["exclusions", "hygiene", ...flags]);
+    assert.equal(hygiene().class, "read-only");
+    assert.equal(hygiene("--rearm").class, "deploys");
+    assert.equal(hygiene("--remove-expired", "--rearm").class, "deploys");
+    assert.equal(hygiene("--unused=30d").class, "contacts-tenant");
+    assert.equal(hygiene("--unused", "30d").writes, false);
+    assert.equal(hygiene("--unused", "30d", "--remove-expired").writes, true);
+    assert.equal(hygiene("--forget", "splunk/prod/1").class, "writes-workspace");
+    assert.equal(hygiene("--output", "report.md").writes, true);
+  });
+
   it("treats an unknown command as a writer that gets no credentials", () => {
     const unknown = classify(["frobnicate"]);
     assert.equal(unknown.unclassified, true);

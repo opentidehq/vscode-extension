@@ -3558,6 +3558,8 @@
     "format": "oxlint --fix . && oxfmt",
     "compile-tests": "npm run features && tsc -p tsconfig.json",
     "test": "npm run compile-tests && mocha",
+    "test:opentide": "npm run compile-tests && node scripts/test-opentide.mjs",
+    "test:owed": "npm run compile-tests && node scripts/owed.mjs",
     "test:integration": "npm run build && npm run compile-tests && vscode-test --label integration",
     "test:restricted": "npm run build && npm run compile-tests && node scripts/test-restricted.mjs",
     "test:engine": "npm run build && npm run compile-tests && vscode-test --label engine",
