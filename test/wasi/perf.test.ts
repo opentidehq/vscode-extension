@@ -158,6 +158,9 @@ describe("language server cold start: the first document after a start", functio
             say(
               `WASI-PERF host=${host} pull=${pull} round=${n} restart->ready=${started}ms TIMEOUT ${String(error)}; ${shape}`,
             );
+            // Past the limit the test has failed: a server that answers nothing would wait 30 s a round for nothing.
+            if (pull === "auto")
+              assert.ok(timeouts <= ROUNDS / 4, `${timeouts} of ${n} rounds got no diagnostics`);
           }
         } finally {
           await vscode.commands.executeCommand("workbench.action.closeAllEditors");

@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { fetchRetrying } from "./fetch-lib.mjs";
 import { GrammarError, verifySha256 } from "./grammars-lib.mjs";
 
 /** The release asset's name, and the module's name in dist/wasi/. */
@@ -154,7 +155,7 @@ export async function prepareWasi(
     modulePath = process.env[MODULE_ENV],
     version = process.env[VERSION_ENV],
     licencesDir = process.env[LICENCES_ENV],
-    fetchImpl = fetch,
+    fetchImpl = fetchRetrying,
   } = {},
 ) {
   if (modulePath) {
