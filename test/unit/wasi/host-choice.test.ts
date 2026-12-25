@@ -4,50 +4,95 @@ import { chooseWasiHost, exitNote, wasiHostSetting } from "../../../src/core/was
 
 describe("which host runs the bundled module (#100)", () => {
   it("auto runs the launcher where it can, even when ms-vscode.wasm-wasi-core is installed", () => {
-    const choice = chooseWasiHost({ setting: "auto", wasmWasiInstalled: true, launcherUsable: true });
+    const choice = chooseWasiHost({
+      setting: "auto",
+      wasmWasiInstalled: true,
+      launcherUsable: true,
+      wasmWasiStuck: false,
+    });
     assert.equal(choice.host, "launcher");
     assert.match(choice.note, /ms-vscode\.wasm-wasi-core is installed and not used/);
     assert.match(choice.note, /opentide\.wasi\.host/);
   });
 
   it("auto runs the launcher with nothing installed, saying so", () => {
-    const choice = chooseWasiHost({ setting: "auto", wasmWasiInstalled: false, launcherUsable: true });
+    const choice = chooseWasiHost({
+      setting: "auto",
+      wasmWasiInstalled: false,
+      launcherUsable: true,
+      wasmWasiStuck: false,
+    });
     assert.equal(choice.host, "launcher");
     assert.match(choice.note, /not installed/);
   });
 
   it("auto keeps @vscode/wasm-wasi for where the launcher cannot run, and only when it is installed", () => {
     assert.equal(
-      chooseWasiHost({ setting: "auto", wasmWasiInstalled: true, launcherUsable: false }).host,
+      chooseWasiHost({
+        setting: "auto",
+        wasmWasiInstalled: true,
+        launcherUsable: false,
+        wasmWasiStuck: false,
+      }).host,
       "wasm-wasi",
     );
     assert.equal(
-      chooseWasiHost({ setting: "auto", wasmWasiInstalled: false, launcherUsable: false }).host,
+      chooseWasiHost({
+        setting: "auto",
+        wasmWasiInstalled: false,
+        launcherUsable: false,
+        wasmWasiStuck: false,
+      }).host,
       "launcher",
     );
   });
 
   it("wasm-wasi asks for ms-vscode.wasm-wasi-core, and falls back to the launcher with a note when it is not installed", () => {
-    const asked = chooseWasiHost({ setting: "wasm-wasi", wasmWasiInstalled: true, launcherUsable: true });
+    const asked = chooseWasiHost({
+      setting: "wasm-wasi",
+      wasmWasiInstalled: true,
+      launcherUsable: true,
+      wasmWasiStuck: false,
+    });
     assert.equal(asked.host, "wasm-wasi");
-    const missing = chooseWasiHost({ setting: "wasm-wasi", wasmWasiInstalled: false, launcherUsable: true });
+    const missing = chooseWasiHost({
+      setting: "wasm-wasi",
+      wasmWasiInstalled: false,
+      launcherUsable: true,
+      wasmWasiStuck: false,
+    });
     assert.equal(missing.host, "launcher");
     assert.match(missing.note, /is not installed/);
   });
 
   it("launcher asks for the launcher, and gives way only where it cannot run", () => {
     assert.equal(
-      chooseWasiHost({ setting: "launcher", wasmWasiInstalled: true, launcherUsable: true }).host,
+      chooseWasiHost({
+        setting: "launcher",
+        wasmWasiInstalled: true,
+        launcherUsable: true,
+        wasmWasiStuck: false,
+      }).host,
       "launcher",
     );
     assert.equal(
-      chooseWasiHost({ setting: "launcher", wasmWasiInstalled: true, launcherUsable: false }).host,
+      chooseWasiHost({
+        setting: "launcher",
+        wasmWasiInstalled: true,
+        launcherUsable: false,
+        wasmWasiStuck: false,
+      }).host,
       "wasm-wasi",
     );
   });
 
   it("says why the launcher is chosen where it may not run and nothing else is there", () => {
-    const choice = chooseWasiHost({ setting: "launcher", wasmWasiInstalled: false, launcherUsable: false });
+    const choice = chooseWasiHost({
+      setting: "launcher",
+      wasmWasiInstalled: false,
+      launcherUsable: false,
+      wasmWasiStuck: false,
+    });
     assert.equal(choice.host, "launcher");
     assert.match(choice.note, /may not run here/);
   });

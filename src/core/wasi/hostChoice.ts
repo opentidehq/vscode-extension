@@ -27,7 +27,7 @@ export interface WasiHostInputs {
   /** Node can run the launcher here: it is in the package and the window has a folder on disk (or none at all). */
   readonly launcherUsable: boolean;
   /** A process under @vscode/wasm-wasi hung as it was ended: every later one of this window would too (exit.ts). */
-  readonly wasmWasiStuck?: boolean;
+  readonly wasmWasiStuck: boolean;
 }
 
 export interface WasiHostChoice {
@@ -42,7 +42,7 @@ export function chooseWasiHost({
   setting,
   wasmWasiInstalled,
   launcherUsable,
-  wasmWasiStuck = false,
+  wasmWasiStuck,
 }: WasiHostInputs): WasiHostChoice {
   if (wasmWasiStuck && launcherUsable) {
     return {

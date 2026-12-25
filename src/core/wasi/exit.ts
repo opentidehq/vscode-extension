@@ -7,6 +7,12 @@
 /** How long `terminate()` may take before the process counts as stuck. */
 export const STUCK_MS = 3000;
 
+/**
+ * The last part of `STUCK_MS`, on a timer of its own. When something blocks the extension host for seconds, the first
+ * timer is overdue and fires before the worker's exit is seen; this one leaves the event loop time to see it.
+ */
+export const STUCK_GRACE_MS = 500;
+
 /** How a process ended. */
 export type ProcessExit =
   | { readonly kind: "exited"; readonly code: number }
@@ -30,7 +36,8 @@ export interface TerminableRun {
  * Node ends a worker only once every background task of V8 in the whole process is done (nodejs/node#54918). Now and
  * then one task never is, and then no worker ends any more: in VS Code 1.91.0, once in some 1,000 restarts of the
  * language server in quick succession. They pile up until V8 has no room for another and the extension host crashes
- * (#202). So a process that does not go is reported as `stuck`, and the caller starts no more workers.
+ * (#202). So a process that does not go is reported as `stuck`, and the next process runs elsewhere where it can
+ * (hostChoice.ts).
  */
 export function watchExit(
   proc: TerminableRun,
@@ -51,7 +58,9 @@ export function watchExit(
       if (ended) return;
       let timer: NodeJS.Timeout | undefined;
       const stuck = new Promise<ProcessExit>((resolve) => {
-        timer = setTimeout(() => resolve({ kind: "stuck" }), STUCK_MS);
+        timer = setTimeout(() => {
+          timer = setTimeout(() => resolve({ kind: "stuck" }), STUCK_GRACE_MS);
+        }, STUCK_MS - STUCK_GRACE_MS);
       });
       const gone = Promise.resolve()
         .then(() => proc.terminate())
