@@ -54,6 +54,11 @@ Queries and YAML are in colour wherever a problem quotes them.
   missing from its options.
 - **Query results show whole timestamps.** Columns are as wide as their text in your editor's font.
 - **Screen readers say the rows of the deploy plan and the Search view by name**, not by their tooltip.
+- **Restarts with `opentide.wasi.host` set to `wasm-wasi` no longer pile up until the extension host
+  crashes.** Ending the language server there could hang in VS Code's Node, and every later one hung
+  behind it. When that happens now, the next start uses the launcher, the default host, until the
+  window is reloaded. A window whose folders are not on disk can't use it, so its log says to reload
+  ([#202](https://github.com/opentidehq/vscode-extension/issues/202)).
 
 ## [1.5.1] - 2026-12-24
 

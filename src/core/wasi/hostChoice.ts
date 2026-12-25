@@ -26,6 +26,8 @@ export interface WasiHostInputs {
   readonly wasmWasiInstalled: boolean;
   /** Node can run the launcher here: it is in the package and the window has a folder on disk (or none at all). */
   readonly launcherUsable: boolean;
+  /** A process under @vscode/wasm-wasi hung as it was ended: every later one of this window would too (exit.ts). */
+  readonly wasmWasiStuck: boolean;
 }
 
 export interface WasiHostChoice {
@@ -40,7 +42,14 @@ export function chooseWasiHost({
   setting,
   wasmWasiInstalled,
   launcherUsable,
+  wasmWasiStuck,
 }: WasiHostInputs): WasiHostChoice {
+  if (wasmWasiStuck && launcherUsable) {
+    return {
+      host: "launcher",
+      note: `a process under @vscode/wasm-wasi did not end: until the window is reloaded, the module runs through VS Code's Node (the launcher)`,
+    };
+  }
   if (setting === "wasm-wasi") {
     return wasmWasiInstalled
       ? { host: "wasm-wasi", note: `opentide.wasi.host is wasm-wasi` }
