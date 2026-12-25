@@ -220,6 +220,17 @@ jobs:
             cat "${file}"
             echo "::endgroup::"
           done
+      # A native crash of the extension host prints an exit code and nothing else (#202): keep the dump Crashpad wrote.
+      # `.vscode-test` is a hidden folder, which upload-artifact skips unless told.
+      - name: The crash dumps, when VS Code crashed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crash-dumps-${{ matrix.vscode }}-${{ matrix.os }}
+          path: .vscode-test/user-data/Crashpad/**/*.dmp
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 30
 
   web:
     name: VS Code for the Web (Chromium)
