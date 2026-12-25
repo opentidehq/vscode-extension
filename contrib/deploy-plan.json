@@ -21,6 +21,11 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "opentide.deployPlan.planAll",
+        "title": "Plan All Rules",
+        "category": "opentide"
+      },
+      {
         "command": "opentide.deployPlan.cancel",
         "title": "Cancel the Dry Run",
         "category": "opentide",
@@ -106,19 +111,23 @@
         },
         {
           "command": "opentide.deployPlan.refresh",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.cancel",
-          "when": "opentide.deployPlan.running"
+          "when": "false"
+        },
+        {
+          "command": "opentide.deployPlan.planAll",
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.filter",
-          "when": "opentide.deployPlan.hasPlan"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.options",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.openChange",
@@ -138,15 +147,15 @@
         },
         {
           "command": "opentide.deployPlan.copyDryRun",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyDeploy",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyCiStep",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         }
       ],
       "view/title": [
@@ -164,6 +173,11 @@
           "command": "opentide.deployPlan.filter",
           "group": "navigation@2",
           "when": "view == opentide.deployPlan.view && opentide.deployPlan.hasPlan"
+        },
+        {
+          "command": "opentide.deployPlan.planAll",
+          "group": "1_options@2",
+          "when": "view == opentide.deployPlan.view && !opentide.deployPlan.running"
         },
         {
           "command": "opentide.deployPlan.options",
@@ -205,7 +219,7 @@
         {
           "command": "opentide.deployPlan.openRule",
           "group": "1_open@2",
-          "when": "view == opentide.deployPlan.view && viewItem =~ /change/"
+          "when": "view == opentide.deployPlan.view && viewItem =~ /change|notSent rule/"
         },
         {
           "command": "opentide.deployPlan.copyRequest",
@@ -237,6 +251,18 @@
           "when": "resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && opentide.trusted && opentide.hasCli"
         }
       ]
-    }
+    },
+    "viewsWelcome": [
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == unchanged && isWorkspaceTrusted",
+        "contents": "No rule file changed, so there is nothing to deploy.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      },
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == nothing && isWorkspaceTrusted",
+        "contents": "The dry run found nothing to deploy with these options.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      }
+    ]
   }
 }

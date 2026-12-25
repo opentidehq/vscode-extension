@@ -7,6 +7,8 @@ export interface UiState {
   expanded: string[];
   find: string;
   hideEmpty: boolean;
+  /** Technique ids in the cells, beside their names. */
+  ids: boolean;
   /** The grid's scroll offset. */
   scroll: { left: number; top: number };
   /** The focused cell, as `column:technique` (roving tabindex). */
@@ -25,6 +27,7 @@ export function restoreUi(saved: unknown): UiState {
     expanded: Array.isArray(s.expanded) ? s.expanded.filter((e): e is string => typeof e === "string") : [],
     find: typeof s.find === "string" ? s.find : "",
     hideEmpty: s.hideEmpty === true,
+    ids: s.ids === true,
     scroll: { left: offset(scroll.left), top: offset(scroll.top) },
     focused: typeof s.focused === "string" && /^\d+:/.test(s.focused) ? s.focused : undefined,
   };

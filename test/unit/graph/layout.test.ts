@@ -5,6 +5,7 @@ import {
   bounds,
   CATALOGUE_LAYERED,
   columnLimit,
+  fittedLayout,
   HUGE_LAYOUT,
   LARGE_VIEW_LEAVE,
   largeView,
@@ -38,6 +39,39 @@ describe("graph layout", () => {
     assert.ok(x(UUID.objective) < x(UUID.signal), "objective left of its signal");
     assert.ok(x(UUID.signal) < x(UUID.comsvcs), "signal left of the rule implementing it");
     assert.equal(positions.size, model.nodes.length);
+  });
+
+  it("runs a chain top to bottom where its columns do not fit, and only there", () => {
+    const model = buildModel(sampleCatalog());
+    const chain = new Set<string>([UUID.threat, UUID.objective, UUID.rule]);
+    const nodes = model.nodes.filter((node) => chain.has(node.id));
+    const edges = model.edges.filter((edge) => chain.has(edge.source) && chain.has(edge.target));
+    const at = (size: { width: number; height: number }) => {
+      const { positions, vertical } = fittedLayout(nodes, edges, "focus", size);
+      const point = (id: string) => positions.get(id) ?? { x: Number.NaN, y: Number.NaN };
+      return {
+        vertical,
+        threat: point(UUID.threat),
+        objective: point(UUID.objective),
+        rule: point(UUID.rule),
+      };
+    };
+    const wide = at({ width: 1200, height: 700 });
+    assert.equal(wide.vertical, false);
+    assert.ok(wide.threat.x < wide.objective.x && wide.objective.x < wide.rule.x);
+    const beside = at({ width: 540, height: 400 });
+    assert.equal(beside.vertical, true, "the panel beside an editor");
+    assert.ok(beside.threat.y < beside.objective.y && beside.objective.y < beside.rule.y);
+    assert.equal(at({ width: 540, height: 120 }).vertical, false, "no taller than it is wide");
+  });
+
+  it("keeps a large graph, and one with fixed columns, left to right", () => {
+    const large = buildModel(syntheticCatalog(400));
+    const view = { width: 300, height: 900 };
+    assert.equal(fittedLayout(large.nodes, large.edges, "focus", view).vertical, false);
+    const small = buildModel(sampleCatalog());
+    assert.ok(small.nodes.some((node) => node.kind === "technique"));
+    assert.equal(fittedLayout(small.nodes, small.edges, "focus", view).vertical, false);
   });
 
   it("points edges the way the layers run", () => {

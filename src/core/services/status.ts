@@ -1,13 +1,21 @@
-// The status bar item (`$(shield) 0.21.0 $(zap) ✗ 2 ! 5 · repo pins 0.20.1`: runtime, warm backend, problems)
-// with its menu, and the language status item that shows `capabilities.experimental.opentide` from
-// initialize, inferring nothing (#3).
+// The status bar item (`opentide`, with a word more when something needs attention) with its menu,
+// and the language status item that shows `capabilities.experimental.opentide` from initialize, inferring
+// nothing (#3).
 import * as vscode from "vscode";
 
 import type { OpentideServerInfo, ProblemCounts, StatusMenuItem, StatusService } from "../context";
 import { DOCUMENT_SELECTOR } from "../lsp";
 import { describeFallback, type Fallback } from "../runtime/fallback";
-import { describeRuntime, ENGINE_LABEL, ENGINE_STATUS } from "../runtime/types";
-import { problemsText, type StatusModel, serveText, statusLabel, statusText, sumCounts } from "../statusText";
+import { describeRuntime, ENGINE_LABEL, ENGINE_STATUS, runtimeOrigin } from "../runtime/types";
+import {
+  pinMismatch,
+  problemsText,
+  type StatusModel,
+  serveText,
+  statusLabel,
+  statusText,
+  sumCounts,
+} from "../statusText";
 
 export class StatusManager implements StatusService, vscode.Disposable {
   private readonly item = vscode.window.createStatusBarItem(
@@ -121,42 +129,36 @@ export class StatusManager implements StatusService, vscode.Disposable {
         "\n\n---\n\n[Install opentide](command:opentide.installOpentide) · [Switch Runtime…](command:opentide.switchRuntime) · [Restart](command:opentide.restartServer) · [Output](command:opentide.showOutput)",
       );
     } else if (runtime) {
-      tooltip.appendMarkdown(`**opentide ${runtime.version}** · ${describeRuntime(runtime)}\n\n`);
-      tooltip.appendText(runtime.wasi?.module ?? runtime.command);
-      if (runtime.wasi)
-        tooltip.appendMarkdown(
-          "\n\nThe bundled opentide runs (`opentide.runtime`: bundled, the default). Tenant requests (query, deploy, validate --live) " +
-            "are made by the extension host; a terminal or task has no network. Set `opentide.runtime` to installed " +
-            "to run your own opentide (`pip install opentide`).",
-        );
-      tooltip.appendMarkdown(`\n\n${model.serve ? "$(zap)" : "$(circle-large-outline)"} ${serveText(model)}`);
+      tooltip.appendMarkdown(`**opentide ${runtime.version}** · ${runtimeOrigin(runtime)}`);
       tooltip.appendMarkdown(
-        `\n\n$(${counts.errors ? "error" : counts.warnings ? "warning" : "pass"}) ${problemsText(counts)} in opentide's checks` +
+        `\n\n$(${counts.errors ? "error" : counts.warnings ? "warning" : "pass"}) ` +
           (counts.errors || counts.warnings
-            ? " · [Show Problems](command:workbench.actions.view.problems)"
-            : ""),
+            ? `[${problemsText(counts)}](command:workbench.actions.view.problems) in the detections`
+            : "No problems in the detections"),
       );
       if (runtime.restricted) tooltip.appendMarkdown("\n\nRestricted Mode: only the language server runs.");
       if (this.fallback)
         tooltip.appendMarkdown(
           `\n\n$(warning) Its language server ${describeFallback(this.fallback)}: the ${ENGINE_LABEL} serves the editor features.`,
         );
-      if (model.pin && model.pin.version !== runtime.version) {
+      const pin = pinMismatch(model);
+      if (pin)
         tooltip.appendMarkdown(
-          `\n\nThe repository pins opentide ${model.pin.version} (\`${model.pin.source}\`).`,
+          `\n\n$(pinned) The repository pins opentide ${pin.version} (\`${pin.source}\`), so its CI may report other findings.`,
         );
-      }
       tooltip.appendMarkdown(
         "\n\n---\n\n[Switch Runtime…](command:opentide.switchRuntime) · [Restart](command:opentide.restartServer) · [Output](command:opentide.showOutput)",
       );
     } else if (!model.resolving) {
       tooltip.appendMarkdown(
-        "No opentide runtime. Install opentide in the workspace or set `opentide.path`.",
+        "opentide is not running: the bundled one is off or missing, and no installed one answered. " +
+          "The output says what was tried.\n\n---\n\n[Switch Runtime…](command:opentide.switchRuntime) · [Output](command:opentide.showOutput)",
       );
     }
     this.item.tooltip = tooltip;
+    // Red is for opentide itself; an error in a detection is in the Problems panel and VS Code's own count.
     this.item.backgroundColor =
-      counts.errors > 0 ? new vscode.ThemeColor("statusBarItem.errorBackground") : undefined;
+      !runtime && !model.resolving ? new vscode.ThemeColor("statusBarItem.errorBackground") : undefined;
 
     const info = this.serverInfo;
     if (!runtime) {
@@ -192,7 +194,7 @@ export class StatusManager implements StatusService, vscode.Disposable {
       return;
     }
     this.language.text = `opentide ${info?.host?.version ?? runtime.version}`;
-    const where = `${describeRuntime(runtime)} · ${runtime.interpreter ?? runtime.wasi?.module ?? runtime.command}`;
+    const where = `${describeRuntime(runtime)} · ${serveText(model)} · ${runtime.interpreter ?? runtime.wasi?.module ?? runtime.command}`;
     this.language.detail = info
       ? `host ${info.host ? `${info.host.name} ${info.host.version}` : "none"} · engine ${info.engine} · catalog ${info.catalog} · ` +
         `configurationChecks ${info.configurationChecks} · configurationSchemas ${info.configurationSchemas} · ${where}`

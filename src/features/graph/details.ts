@@ -6,7 +6,7 @@
 import { type Direction, type Relation, RelationIndex } from "../../core/catalog/relations";
 import type { CatalogEdge, CatalogSignal } from "../../core/catalog/types";
 import { type GraphEdge, type GraphModel, type GraphNode, KIND_LABELS, type NodeKind } from "./model";
-import { GRAPH_RELATION_ORDER, graphRelationLabel, NODE_ICONS, wordsOf } from "./words";
+import { GRAPH_RELATION_ORDER, graphRelationLabel, graphRelationWords, wordsOf } from "./words";
 
 export interface DetailItem {
   /** The graph node id at the other end. */
@@ -24,6 +24,8 @@ export interface DetailGroup {
   readonly relation: string | null;
   /** `relationLabel(kind, direction, count)`: "Implements 1 →", "← Implemented by 3". */
   readonly header: string;
+  /** The header without its count and arrow, for a place that shows the direction already. */
+  readonly words: string;
   /** The relation's codicon. */
   readonly icon: string;
   readonly items: readonly DetailItem[];
@@ -32,9 +34,6 @@ export interface DetailGroup {
 export interface NodeDetails {
   readonly node: GraphNode;
   readonly kindLabel: string;
-  /** The node kind's codicon and theme colour id. */
-  readonly icon: string;
-  readonly themeColor: string;
   readonly outgoing: readonly DetailGroup[];
   readonly incoming: readonly DetailGroup[];
 }
@@ -102,12 +101,9 @@ export class DetailsIndex {
     const node = this.nodes.get(id);
     if (!node) return undefined;
     const relations = this.relations.of(id);
-    const icon = NODE_ICONS[node.kind];
     return {
       node,
       kindLabel: KIND_LABELS[node.kind],
-      icon: icon.codicon,
-      themeColor: icon.themeColor,
       outgoing: this.groups("out", relations.outgoing, this.extraOut.get(id) ?? []),
       incoming: this.groups("in", relations.incoming, this.extraIn.get(id) ?? []),
     };
@@ -163,6 +159,7 @@ export class DetailsIndex {
           direction,
           relation,
           header: graphRelationLabel(kind, direction, sorted.length, relation),
+          words: graphRelationWords(kind, direction, relation),
           icon: wordsOf(kind).icon,
           items: sorted,
         };

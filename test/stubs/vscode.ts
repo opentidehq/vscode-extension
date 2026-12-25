@@ -281,6 +281,7 @@ export class TreeItem {
 
 /** A tree view as an extension sees it; `treeDataProvider` is the one it was created with. */
 export class StubTreeView<T> {
+  title?: string;
   message?: string;
   description?: string;
   badge?: { value: number; tooltip: string };

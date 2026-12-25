@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 
 import { objectIcon } from "../../core/catalog/objectIcons";
 import type { FeatureContext } from "../../core/context";
+import { spoken } from "../../core/spoken";
 import { openItem, problemCounts, problemsOf } from "./glue";
 import { type ItemProblems, type SearchOutcome, search } from "./match";
 import {
@@ -64,6 +65,8 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   private outcome: SearchOutcome | undefined;
   private readonly problems = new Stale(problemCounts);
   private box: vscode.InputBox | undefined;
+  /** The view shows once a search was opened in it, and in the next window while it holds a query. */
+  private open: boolean;
   private readonly settledWindow: SettledWindow;
   private diagnosticsTimer: NodeJS.Timeout | undefined;
 
@@ -74,6 +77,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   ) {
     const stored = ctx.extension.workspaceState.get<unknown>(PANEL_QUERY_KEY);
     this.text = typeof stored === "string" ? stored : "";
+    this.open = this.text.trim() !== "";
     this.settledWindow = new SettledWindow(parseQuery(this.text).unreviewed, 400, () => this.refresh());
     this.view = vscode.window.createTreeView(PANEL_VIEW, {
       treeDataProvider: this,
@@ -174,7 +178,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   getTreeItem(node: PanelNode): vscode.TreeItem {
     const item = this.treeItem(node);
     item.id = nodeId(node);
-    return item;
+    return spoken(item);
   }
 
   private treeItem(node: PanelNode): vscode.TreeItem {
@@ -226,8 +230,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       case "group": {
         const item = new vscode.TreeItem(node.label, Expanded);
         item.description = node.items.length.toLocaleString("en-US");
-        const icon = objectIcon(node.type);
-        item.iconPath = new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+        item.iconPath = this.typeIcon(node.type);
         item.contextValue = `group.${node.type}`;
         return item;
       }
@@ -252,11 +255,21 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     }
   }
 
+  /** The type's own drawing, or its codicon for a type without one. */
+  private typeIcon(type: string): vscode.TreeItem["iconPath"] {
+    const icon = objectIcon(type);
+    if (!icon.file) return new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+    const images = vscode.Uri.joinPath(this.ctx.extension.extensionUri, "images");
+    return {
+      light: vscode.Uri.joinPath(images, `${icon.file}-light.svg`),
+      dark: vscode.Uri.joinPath(images, `${icon.file}-dark.svg`),
+    };
+  }
+
   private resultItem(node: Extract<PanelNode, { kind: "result" }>): vscode.TreeItem {
     const { item: result, problems } = node;
     const item = new vscode.TreeItem(result.name, vscode.TreeItemCollapsibleState.None);
     item.description = node.description;
-    const icon = objectIcon(result.type);
     if (result.loadError || problems?.errors)
       item.iconPath = new vscode.ThemeIcon("error", new vscode.ThemeColor("problemsErrorIcon.foreground"));
     else if (problems?.warnings)
@@ -264,13 +277,7 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
         "warning",
         new vscode.ThemeColor("problemsWarningIcon.foreground"),
       );
-    else if (icon.file) {
-      const images = vscode.Uri.joinPath(this.ctx.extension.extensionUri, "images");
-      item.iconPath = {
-        light: vscode.Uri.joinPath(images, `${icon.file}-light.svg`),
-        dark: vscode.Uri.joinPath(images, `${icon.file}-dark.svg`),
-      };
-    } else item.iconPath = new vscode.ThemeIcon(icon.codicon, new vscode.ThemeColor(icon.themeColor));
+    else item.iconPath = this.typeIcon(result.type);
     const lines = [`**${result.name}** (${result.type})`, "", `\`${result.path}\``];
     if (result.techniques.length > 0) lines.push("", `Techniques: ${result.techniques.join(", ")}`);
     if (result.platforms.length > 0)
@@ -309,7 +316,10 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
   }
 
   private async setContext(): Promise<void> {
-    await vscode.commands.executeCommand("setContext", "opentide.search.hasQuery", this.text.trim() !== "");
+    await Promise.all([
+      vscode.commands.executeCommand("setContext", "opentide.search.hasQuery", this.text.trim() !== ""),
+      vscode.commands.executeCommand("setContext", "opentide.search.panelOpen", this.open),
+    ]);
   }
 
   /**
@@ -350,6 +360,9 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
       const query = typeof arg === "string" ? arg : (arg as { query?: unknown } | undefined)?.query;
       if (typeof query === "string") this.setQuery(query);
       this.askCatalogue();
+      this.open = true;
+      // The view is there only once the key is set, and focusing a view that is not does nothing.
+      await this.setContext();
       await vscode.commands.executeCommand(`${PANEL_VIEW}.focus`);
       if (typeof query !== "string" && !this.text.trim()) this.editQuery();
       // The query shown (integration tests read it).
@@ -357,6 +370,10 @@ export class SearchPanel implements vscode.TreeDataProvider<PanelNode>, vscode.D
     });
     command("opentide.search.editQuery", () => this.editQuery());
     command("opentide.search.clearQuery", () => this.setQuery(""));
+    command("opentide.search.closePanel", () => {
+      this.open = false;
+      this.setQuery("");
+    });
     command("opentide.search.refreshPanel", () => {
       this.unreviewed.clear();
       this.problems.invalidate();

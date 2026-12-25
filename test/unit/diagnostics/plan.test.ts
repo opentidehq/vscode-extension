@@ -17,6 +17,7 @@ import {
   planSave,
   planSaveBatch,
   serverKeys,
+  hiddenNotesText,
   showsSame,
   summaryText,
   validateArgv,
@@ -163,6 +164,8 @@ describe("diagnostics: plan", () => {
     });
     assert.equal(summaryText({ errors: 2, warnings: 1 }, 1), "2 errors, 1 warning in 1 file");
     assert.equal(summaryText({ errors: 0, warnings: 0 }, 0), "No problems");
+    assert.equal(hiddenNotesText(1), "1 note shows in its file when you open it");
+    assert.equal(hiddenNotesText(270), "270 notes show in their files when you open them");
   });
 });
 

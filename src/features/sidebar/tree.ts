@@ -39,6 +39,7 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
   if (node.description) item.description = node.description;
   if (node.tooltipMarkdown) {
     const markdown = new vscode.MarkdownString(node.tooltipMarkdown, true);
+    markdown.supportHtml = node.tooltipHtml === true;
     item.tooltip = markdown;
   } else if (node.tooltip) item.tooltip = node.tooltip;
   const icon = iconOf(node);
@@ -57,7 +58,7 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
     item.command = { command: "opentide.sidebar.open", title: "Open", arguments: [node] };
   }
   item.accessibilityInformation = {
-    label: [node.label, node.description].filter(Boolean).join(", "),
+    label: [node.label, node.description, node.spoken].filter(Boolean).join(", "),
   };
   return item;
 }
@@ -79,11 +80,16 @@ export class NodeTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispo
   readonly onDidChangeTreeData = this.emitter.event;
   readonly view: vscode.TreeView<TreeNode>;
 
-  constructor(viewId: string) {
+  /**
+   * `title` is the view's name in the manifest. VS Code sends the title along with the description, and one
+   * nobody set is empty: a collapsed view that got a description before it was first opened lost its name.
+   */
+  constructor(viewId: string, title: string) {
     this.view = vscode.window.createTreeView(viewId, {
       treeDataProvider: this,
       showCollapseAll: true,
     });
+    this.view.title = title;
   }
 
   get nodes(): readonly TreeNode[] {

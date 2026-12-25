@@ -1,21 +1,25 @@
-// The Catalogue view (SPEC §9): threats → objectives → signals → rules from `info catalog`, other
-// groupings, and names from `workspace/symbol` until (or instead of) the catalogue. vscode-free.
+// The Catalogue view (SPEC §9): rules, objectives and threats from `info catalog`, each opening down its chain
+// (threat → objectives → signals → rules), other groupings, and names from `workspace/symbol` until (or instead
+// of) the catalogue. vscode-free.
 
 import { objectIcon } from "../../core/catalog/objectIcons";
 import { type RelationIndex, relationIndexOf } from "../../core/catalog/relations";
 import { isLoaded, type LoadedObject, loadedObjects } from "../../core/catalog/rows";
 import type { CatalogState } from "../../core/catalog/store";
 import type { CatalogDocument, CatalogObject, CatalogSymbol } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import { deploymentLine } from "./deploymentState";
 import { branch, filterNodes, messageNode, type TreeNode, type ViewModel } from "./node";
-import { platformName } from "./platformNames";
 import { objectTooltip } from "./relationsModel";
 
 export type GroupBy = "chain" | "type" | "platform" | "status" | "technique" | "folder";
 
+/** What the view shows until the user picks another grouping. */
+export const DEFAULT_GROUP_BY: GroupBy = "type";
+
 export const GROUP_BY_LABELS: Readonly<Record<GroupBy, string>> = {
+  type: "Rules, objectives and threats",
   chain: "Threat chain",
-  type: "Type",
   platform: "Platform",
   status: "Status",
   technique: "Technique",
@@ -116,8 +120,8 @@ export function buildCatalogue(input: CatalogueInput): ViewModel {
   }
   const filtered = filterNodes(nodes, input.filter);
   const description = [
-    input.groupBy === "chain" ? "" : `by ${GROUP_BY_LABELS[input.groupBy].toLowerCase()}`,
-    input.filter?.trim() ? `filter: ${input.filter.trim()}` : "",
+    input.groupBy === DEFAULT_GROUP_BY ? "" : `by ${GROUP_BY_LABELS[input.groupBy].toLowerCase()}`,
+    input.filter?.trim() ? `“${input.filter.trim()}”` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -226,12 +230,8 @@ function objectNode(
   extra: { description?: string; children?: TreeNode[] } = {},
 ): TreeNode {
   const problems = input.problems?.(object.file_path);
-  const badge = problemBadge(problems);
-  const own = object.techniques.own;
-  const descriptionParts =
-    object.type === "rule"
-      ? [platformsText(object), badge]
-      : [extra.description ?? "", own.slice(0, 2).join(" ") + (own.length > 2 ? " …" : ""), badge];
+  // What sets this row apart, and nothing a row beside it says too: techniques and paths are in the tooltip.
+  const description = object.type === "rule" ? platformsText(object) : (extra.description ?? "");
   const tooltip = objectTooltip(object, input.index, [
     `UUID ${object.uuid}`,
     object.type === "rule" ? deploymentText(object) : "",
@@ -241,26 +241,19 @@ function objectNode(
       : "",
   ]);
   const icon = objectIcon(object.type);
-  const flagged = !!problems && (problems.errors > 0 || problems.warnings > 0);
   const node: Omit<TreeNode, "children" | "collapsed"> = {
     id,
     label: object.name || object.path,
-    description: descriptionParts.filter(Boolean).join("  "),
+    ...(description ? { description } : {}),
     tooltipMarkdown: tooltip,
     icon: icon.codicon,
-    iconColor:
-      problems && problems.errors > 0
-        ? "problemsErrorIcon.foreground"
-        : problems && problems.warnings > 0
-          ? "problemsWarningIcon.foreground"
-          : icon.themeColor,
-    // An object with problems keeps the codicon, in the problem's colour, so that it stands out.
-    ...(icon.file && !flagged ? { iconFile: icon.file } : {}),
+    iconColor: icon.themeColor,
+    ...(icon.file ? { iconFile: icon.file } : {}),
     contextValue: `object.${object.type}`,
     open: { path: object.file_path, line: Math.max(0, object.line - 1) },
-    // The description carries the problem counts as text; file decorations would repeat them and
-    // push the description out of a narrow sidebar.
-    decorate: false,
+    // VS Code marks the row as it marks the file in the Explorer: the label in the colour of its worst
+    // problem, their number at the right edge (seen however narrow the sidebar is), and Git's state.
+    ...(problems && (problems.errors || problems.warnings) ? { spoken: problemBadge(problems) } : {}),
     ref: {
       kind: "object",
       folder,
@@ -281,6 +274,7 @@ function group(
   children: TreeNode[],
   tooltip?: string,
   iconFile?: string,
+  collapsed: "collapsed" | "expanded" = "collapsed",
 ): TreeNode {
   return branch(
     {
@@ -294,6 +288,7 @@ function group(
       search: label.toLowerCase(),
     },
     children,
+    collapsed,
   );
 }
 
@@ -321,41 +316,31 @@ function byName(a: CatalogObject, b: CatalogObject): number {
 
 function fromCatalog(doc: CatalogDocument, folder: string, input: ScopedInput, prefix: string): TreeNode[] {
   const loaded = loadedObjects(doc.objects);
+  // First in the view and open: a file that does not load is in no other group, and nothing else about it works.
   const failed = doc.objects.filter((o) => !isLoaded(o));
   const failedGroup = failed.length
     ? [
         group(
           `${prefix}group:failed`,
           "Files that failed to load",
-          "warning",
+          "error",
           failed.map((o) => loadErrorNode(o, prefix)),
+          "opentide cannot read these files, so they are in no other list, in no graph and in no deploy",
+          undefined,
+          "expanded",
         ),
       ]
     : [];
   const rules = loaded.filter((o) => o.type === "rule").sort(byName);
   const ruleNode = (rule: LoadedObject, parentId: string) =>
     objectNode(rule, folder, input, `${parentId}/${rule.uuid}`);
-  if (input.groupBy === "chain") return [...chain(doc, loaded, folder, input, prefix), ...failedGroup];
-  if (input.groupBy === "type") {
-    return [
-      ...FAMILIES.map(([type, label, icon]) => {
-        const id = `${prefix}type:${type}`;
-        return group(
-          id,
-          label,
-          icon,
-          loaded
-            .filter((o) => o.type === type)
-            .sort(byName)
-            .map((o) => objectNode(o, folder, input, `${id}/${o.uuid}`)),
-          undefined,
-          objectIcon(type).file,
-        );
-      }),
-      ...failedGroup,
-    ];
+  if (input.groupBy === "chain") {
+    const chains = chainOf(doc, loaded, folder, input);
+    return [...failedGroup, ...byChain(chains, loaded, folder, input, prefix)];
   }
-  if (input.groupBy === "folder") return [...byFolder(loaded, folder, input, prefix), ...failedGroup];
+  if (input.groupBy === "type")
+    return [...failedGroup, ...byType(chainOf(doc, loaded, folder, input), loaded, prefix, ruleNode)];
+  if (input.groupBy === "folder") return [...failedGroup, ...byFolder(loaded, folder, input, prefix)];
   const buckets = new Map<string, LoadedObject[]>();
   const none: LoadedObject[] = [];
   for (const rule of rules) {
@@ -386,6 +371,7 @@ function fromCatalog(doc: CatalogDocument, folder: string, input: ScopedInput, p
   const noneLabel =
     input.groupBy === "platform" ? "No platform" : input.groupBy === "status" ? "No status" : "No technique";
   return [
+    ...failedGroup,
     ...[...buckets.keys()].sort().map((key) => {
       const id = `${prefix}${input.groupBy}:${key}`;
       return group(
@@ -405,9 +391,41 @@ function fromCatalog(doc: CatalogDocument, folder: string, input: ScopedInput, p
           ),
         ]
       : []),
-    ...failedGroup,
   ];
 }
+
+/**
+ * Rules, objectives and threats, in that order: what people work on first. Rules are open unless there are too
+ * many to look through; an objective or a threat opens down its chain.
+ */
+function byType(
+  chains: Chains,
+  loaded: readonly LoadedObject[],
+  prefix: string,
+  ruleNode: (rule: LoadedObject, parentId: string) => TreeNode,
+): TreeNode[] {
+  const nodeOf: Readonly<Record<string, (object: LoadedObject, parentId: string) => TreeNode>> = {
+    rule: ruleNode,
+    objective: chains.objectiveNode,
+    threat: chains.threatNode,
+  };
+  return FAMILIES.map(([type, label, icon]) => {
+    const id = `${prefix}type:${type}`;
+    const objects = loaded.filter((o) => o.type === type).sort(byName);
+    return group(
+      id,
+      label,
+      icon,
+      objects.map((o) => (nodeOf[type] ?? ruleNode)(o, id)),
+      undefined,
+      objectIcon(type).file,
+      type === "rule" && objects.length <= OPEN_RULES ? "expanded" : "collapsed",
+    );
+  });
+}
+
+/** Up to this many rules, their group starts open. */
+const OPEN_RULES = 100;
 
 /**
  * Every object (threats, objectives and rules) under the directory its file is in, relative to the
@@ -441,13 +459,25 @@ function byFolder(
     });
 }
 
-function chain(
+/** How the objects chain, and the nodes that open down the chain. */
+interface Chains {
+  /** The objectives and threats of the folder, by name. */
+  readonly objectives: readonly LoadedObject[];
+  readonly threats: readonly LoadedObject[];
+  /** Whether the objective covers a threat that exists. */
+  covers(objective: LoadedObject): boolean;
+  /** The rules an objective or one of its signals holds. */
+  readonly placed: ReadonlySet<string>;
+  objectiveNode(objective: LoadedObject, parentId: string): TreeNode;
+  threatNode(threat: LoadedObject, parentId: string): TreeNode;
+}
+
+function chainOf(
   doc: CatalogDocument,
   loaded: readonly LoadedObject[],
   folder: string,
   input: ScopedInput,
-  prefix: string,
-): TreeNode[] {
+): Chains {
   const byUuid = new Map(loaded.map((o) => [o.uuid, o]));
   const signals = new Map(doc.signals.map((s) => [s.uuid, s]));
   // rule → its objective (directly or through a signal); objective → signal → rules.
@@ -489,7 +519,7 @@ function chain(
           {
             id: signalId,
             label: signal.name,
-            description: plural(rules.length, "rule"),
+            description: some(rules.length, "rule"),
             icon: objectIcon("signal").codicon,
             iconColor: objectIcon("signal").themeColor,
             contextValue: "signal",
@@ -505,22 +535,47 @@ function chain(
         .map((rule) => objectNode(rule, folder, input, `${id}/${rule.uuid}`)),
     ];
     return objectNode(objective, folder, input, id, {
-      description: plural(rulesOf(objective.uuid), "rule"),
+      description: some(rulesOf(objective.uuid), "rule"),
       children,
     });
   };
   const objectives = loaded.filter((o) => o.type === "objective").sort(byName);
   const threats = loaded.filter((o) => o.type === "threat").sort(byName);
-  const nodes: TreeNode[] = threats.map((threat) => {
-    const id = `${prefix}chain:${threat.uuid}`;
-    const mine = objectives.filter((o) => covers.get(o.uuid)?.includes(threat.uuid));
+  const byThreat = new Map<string, LoadedObject[]>();
+  for (const objective of objectives)
+    for (const threat of covers.get(objective.uuid) ?? [])
+      byThreat.set(threat, [...(byThreat.get(threat) ?? []), objective]);
+  const threatNode = (threat: LoadedObject, parentId: string): TreeNode => {
+    const id = `${parentId}/${threat.uuid}`;
+    const mine = byThreat.get(threat.uuid) ?? [];
     const rules = mine.reduce((sum, o) => sum + rulesOf(o.uuid), 0);
     return objectNode(threat, folder, input, id, {
-      description: `${mine.length} obj · ${plural(rules, "rule")}`,
+      description: [some(mine.length, "objective"), some(rules, "rule")].filter(Boolean).join(" · "),
       children: mine.map((o) => objectiveNode(o, id)),
     });
-  });
-  const orphanObjectives = objectives.filter((o) => !covers.get(o.uuid)?.length);
+  };
+  return {
+    objectives,
+    threats,
+    covers: (objective) => (covers.get(objective.uuid)?.length ?? 0) > 0,
+    placed,
+    objectiveNode,
+    threatNode,
+  };
+}
+
+/** `2 rules`; nothing for none, so that the rows that have some stand out. */
+const some = (n: number, word: string): string => (n > 0 ? plural(n, word) : "");
+
+function byChain(
+  chains: Chains,
+  loaded: readonly LoadedObject[],
+  folder: string,
+  input: ScopedInput,
+  prefix: string,
+): TreeNode[] {
+  const nodes = chains.threats.map((threat) => chains.threatNode(threat, `${prefix}chain:`));
+  const orphanObjectives = chains.objectives.filter((o) => !chains.covers(o));
   if (orphanObjectives.length) {
     const id = `${prefix}group:no-threat`;
     nodes.push(
@@ -528,11 +583,11 @@ function chain(
         id,
         "Objectives without a threat",
         "target",
-        orphanObjectives.map((o) => objectiveNode(o, id)),
+        orphanObjectives.map((o) => chains.objectiveNode(o, id)),
       ),
     );
   }
-  const orphanRules = loaded.filter((o) => o.type === "rule" && !placed.has(o.uuid)).sort(byName);
+  const orphanRules = loaded.filter((o) => o.type === "rule" && !chains.placed.has(o.uuid)).sort(byName);
   if (orphanRules.length) {
     const id = `${prefix}group:no-objective`;
     nodes.push(
@@ -549,9 +604,9 @@ function chain(
 }
 
 const FAMILIES: readonly [string, string, string][] = [
-  ["threat", "Threats", objectIcon("threat").codicon],
-  ["objective", "Objectives", objectIcon("objective").codicon],
   ["rule", "Rules", objectIcon("rule").codicon],
+  ["objective", "Objectives", objectIcon("objective").codicon],
+  ["threat", "Threats", objectIcon("threat").codicon],
 ];
 
 /** Names and locations from `workspace/symbol`, by family. */

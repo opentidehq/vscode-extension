@@ -20,6 +20,7 @@ import {
   pendingTabs,
   progressFromEvent,
   tabsFromDocument,
+  withCode,
 } from "./results";
 
 /** One run's inputs: what to send, and where. */
@@ -245,7 +246,7 @@ class QueryPanel implements vscode.Disposable {
   }
 
   private post(): void {
-    if (this.state) void this.view.channel.post("state", this.state);
+    if (this.state) void this.view.channel.post("state", withCode(this.state, this.ctx.highlight));
   }
 
   async execute(spec: RunSpec): Promise<void> {

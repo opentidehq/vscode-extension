@@ -1,11 +1,14 @@
 // The webview core's hook for restoring panels after a window reload (src/core/webview/panel.ts).
 import * as assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import * as path from "node:path";
 
 import * as vscode from "vscode";
 
 import { createWebviewHelpers, type OpentidePanel } from "../../../src/core/webview/panel";
 import type { Protocol } from "../../../src/core/webview/protocol";
 import { panelSerializers, webviewPanels } from "../../stubs/vscode";
+import { ROOT } from "../helpers";
 
 interface TestProtocol extends Protocol {
   toHost: { ready: undefined };
@@ -69,6 +72,18 @@ describe("registerPanelSerializer", () => {
   afterEach(() => {
     panelSerializers.clear();
     logs.length = 0;
+  });
+
+  it("gives each page's tab its icon, which exists for light and dark themes", () => {
+    const { panel } = revivedPanel();
+    const opened = helpers.adoptPanel<TestProtocol>(panel as unknown as vscode.WebviewPanel, options);
+    const icon = panel.iconPath as { light: vscode.Uri; dark: vscode.Uri };
+    assert.equal(icon.light.path, "/ext/images/tabs/graph-light.svg");
+    assert.equal(icon.dark.path, "/ext/images/tabs/graph-dark.svg");
+    opened.dispose();
+    for (const page of ["graph", "matrix", "query", "setup"])
+      for (const theme of ["light", "dark"])
+        assert.ok(existsSync(path.join(ROOT, "images", "tabs", `${page}-${theme}.svg`)), `${page} ${theme}`);
   });
 
   it("registers a serializer for the view type", () => {

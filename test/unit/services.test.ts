@@ -18,6 +18,7 @@ import {
   objectsOnlyByCase,
   readTomlTable,
 } from "../../src/core/folders";
+import { runtimeOrigin } from "../../src/core/runtime/types";
 import {
   menuSections,
   problemsText,
@@ -252,7 +253,7 @@ describe("feature host", () => {
 });
 
 describe("status text", () => {
-  it("shows version, counts and the pin mismatch", () => {
+  it("says opentide, and more only when there is something to act on: a pin mismatch, or no opentide", () => {
     const runtime = fakeRuntime({ version: "0.21.0" });
     const counts = sumCounts([
       { errors: 1, warnings: 2 },
@@ -260,7 +261,8 @@ describe("status text", () => {
     ]);
     assert.equal(
       statusText({ runtime, resolving: false, pin: undefined, counts, trusted: true }),
-      "$(shield) 0.21.0 ✗ 2 ! 5",
+      // VS Code counts the problems itself, beside it.
+      "opentide",
     );
     assert.equal(
       statusText({
@@ -270,17 +272,17 @@ describe("status text", () => {
         counts: sumCounts([]),
         trusted: true,
       }),
-      "$(shield) 0.21.0 · repo pins 0.20.1",
+      "opentide 0.21.0 · repo pins 0.20.1",
     );
     assert.equal(
       statusText({ runtime: undefined, resolving: false, pin: undefined, counts, trusted: true }),
-      "$(shield) opentide: no runtime",
+      "$(error) opentide is not running",
     );
   });
 });
 
-describe("status text: the bundled WASI module", () => {
-  it("says 'bundled WASI' in the text, not only in the tooltip, so the runtime in use is visible", () => {
+describe("status text: where the opentide in use comes from", () => {
+  it("is in plain words in the tooltip and the label, not in the status bar", () => {
     const wasi = fakeRuntime({
       tier: 4,
       source: "wasi",
@@ -294,12 +296,22 @@ describe("status text: the bundled WASI module", () => {
       counts: { errors: 0, warnings: 0 },
       trusted: true,
     };
-    assert.equal(statusText(model), "$(shield) 1.0.0-rc.3 bundled WASI");
-    assert.equal(statusText({ ...model, serve: true }), "$(shield) 1.0.0-rc.3 bundled WASI $(zap)");
-    assert.match(statusLabel(model), /opentide 1\.0\.0-rc\.3, bundled WASI/);
-    // A user's opentide shows its version alone.
-    const native = fakeRuntime({ version: "0.21.0" });
-    assert.equal(statusText({ ...model, runtime: native }), "$(shield) 0.21.0");
+    assert.equal(statusText(model), "opentide");
+    assert.equal(statusText({ ...model, serve: true }), "opentide");
+    assert.equal(statusLabel(model), "opentide 1.0.0-rc.3, bundled with the extension");
+    // An opentide of the user's says which one it is.
+    const native = fakeRuntime({ version: "0.21.0", source: "venv" });
+    assert.equal(statusLabel({ ...model, runtime: native }), "opentide 0.21.0, from the workspace's .venv");
+    for (const source of [
+      "setting",
+      "interpreter-setting",
+      "path",
+      "python",
+      "uv",
+      "wasi",
+      "engine",
+    ] as const)
+      assert.doesNotMatch(runtimeOrigin(fakeRuntime({ source })), /tier|WASI/i);
   });
 });
 
@@ -309,7 +321,7 @@ describe("status item: the engine (WASM)", () => {
 
   it("reads 'opentide engine (WASM): editor features only', and says there is no backend", () => {
     const model = { runtime: engine, resolving: false, pin: undefined, counts, trusted: true };
-    assert.equal(statusText(model), "$(shield) opentide engine (WASM): editor features only ✗ 1");
+    assert.equal(statusText(model), "opentide engine (WASM): editor features only");
     assert.equal(statusLabel(model), "opentide engine (WASM): editor features only, engine 0.10.0, 1 error");
     assert.match(serveText(model), /need opentide/);
     assert.match(serveText({ ...model, trusted: false }), /Restricted Mode/);
@@ -320,7 +332,7 @@ describe("status item: the engine (WASM)", () => {
         counts: { errors: 0, warnings: 0 },
         pin: { version: "0.20.1", source: "uv.lock" },
       }),
-      "$(shield) opentide engine (WASM): editor features only",
+      "opentide engine (WASM): editor features only",
     );
   });
 
@@ -343,10 +355,13 @@ describe("status item: one clear opentide item", () => {
   const runtime = fakeRuntime({ version: "0.21.0" });
   const counts = { errors: 2, warnings: 5 };
 
-  it("shows the warm backend, and says it all to screen readers", () => {
+  it("says the version, its origin and the problems to screen readers", () => {
     const model = { runtime, resolving: false, pin: undefined, counts, trusted: true, serve: true };
-    assert.equal(statusText(model), "$(shield) 0.21.0 $(zap) ✗ 2 ! 5");
-    assert.equal(statusLabel(model), "opentide 0.21.0, warm backend, 2 errors, 5 warnings");
+    assert.equal(statusText(model), "opentide");
+    assert.equal(
+      statusLabel(model),
+      `opentide 0.21.0, ${runtimeOrigin(model.runtime)}, 2 errors, 5 warnings`,
+    );
     assert.equal(
       statusLabel({
         ...model,
@@ -354,7 +369,7 @@ describe("status item: one clear opentide item", () => {
         counts: { errors: 0, warnings: 0 },
         pin: { version: "0.20.1", source: "uv.lock" },
       }),
-      "opentide 0.21.0, the repository pins 0.20.1",
+      `opentide 0.21.0, ${runtimeOrigin(model.runtime)}, the repository pins 0.20.1`,
     );
     assert.equal(statusLabel({ ...model, runtime: undefined, resolving: true }), "opentide: starting");
     assert.equal(serveText(model), "Warm backend: `opentide serve` answers commands");
@@ -368,18 +383,23 @@ describe("status item: one clear opentide item", () => {
     assert.equal(problemsText({ errors: 2, warnings: 1 }), "2 errors, 1 warning");
   });
 
-  it("orders the menu in two sections: the features' actions, then the core's", () => {
+  it("orders the menu in sections by what people come for, without what cannot run", () => {
     const sections = menuSections([
       { label: "Switch runtime", order: 120 },
       { label: "Run command", order: 90 },
-      { label: "Show output", order: 100 },
-      { label: "Show Problems", order: 99 },
-      { label: "Validate" },
+      { label: "Show output", order: 110 },
+      { label: "Graph", order: 40 },
+      { label: "Show problems", order: 20 },
+      { label: "Health checks", order: 100, when: () => false },
+      { label: "Validate", order: 10, when: () => true },
+      { label: "New rule" },
     ]);
     assert.deepEqual(
       sections.map((s) => [s.label, s.items.map((i) => i.label)]),
       [
-        ["Actions", ["Validate", "Run command", "Show Problems"]],
+        ["Write and check", ["New rule", "Validate", "Show problems"]],
+        ["Explore", ["Graph"]],
+        ["Query and deploy", ["Run command"]],
         ["opentide", ["Show output", "Switch runtime"]],
       ],
     );

@@ -182,7 +182,7 @@ Whether to add a gated "deploy to a development tenant" later is an [open questi
 - **Categories:** Programming Languages, Linters, Snippets, AI.
 - **Keywords:** detection engineering, detection as code, KQL, SPL, ES|QL, Sentinel, Defender, Splunk, Elastic, Falco, MITRE ATT&CK.
 - **README:** short GIFs of the five moments in [§8](#8-setup-wizard-and-onboarding).
-- **Icon:** 128×128 PNG, well under the Marketplace's 1 MB icon limit.
+- **Icon:** `images/icon.png`, opentide's wave on a blue square, 256×256, well under the Marketplace's 1 MB icon limit.
 - **Compatibility:**
   - `engines.vscode` is the lowest version `vscode-languageclient` needs.
   - Newer APIs are feature-detected, not required: the MCP provider, Python Environments, the tree find widget. Forks lag behind VS Code, and a high floor would keep the extension out of them.
@@ -225,7 +225,7 @@ Whether to add a gated "deploy to a development tenant" later is an [open questi
 
 ### Status
 
-- **Status bar item:** runtime and catalogue health, `$(shield) 0.21.0 ✗ 2 ! 5` (with `· repo pins 0.20.1` on a pin mismatch, and `$(shield) opentide: no runtime` without one). Clicking it opens a menu: Validate workspace, Run doctor, Show output, Restart server, Switch runtime….
+- **Status bar item:** `opentide`, and more only when there is something to do: `opentide 0.21.0 · repo pins 0.20.1` on a pin mismatch, `$(error) opentide is not running` on the error background without a runtime. It does not count problems: VS Code's own counter is beside it, and an error in a detection is not one of opentide's. The tooltip has the version, where it comes from and the problems. Clicking it opens a menu, grouped by task: checks, new objects, views, runtime.
 - **Language status item** (as in #3): reads `capabilities.experimental.opentide` and infers nothing. It shows:
   - `host`, `engine`, `catalog`, `configurationChecks`, `configurationSchemas`;
   - the tier, and the interpreter path.
@@ -244,7 +244,7 @@ Whether to add a gated "deploy to a development tenant" later is an [open questi
   - The build checks the zip against a SHA-256 recorded in this repository. Language-server publishes no checksums today ([§15](#15-what-this-needs-from-opentide-and-language-server)).
 - **The grammars agree with the server's colours.** The server's semantic tokens land seconds after the grammar's, so what the grammar paints must be what they paint. opentide's generator of the grammar (`crates/opentide-highlight`, opentide#1809) gives the YAML structure of the zip's `tide.tmLanguage.json` a last scope under the scopes of the token type the server gives it, and `scripts/grammars.mjs` copies it as it is: keys `entity.name.tag.yaml.tide`, their colons `punctuation.separator.key-value.tide` and list dashes `punctuation.definition.list.begin.tide`, values (plain, quoted and block) `string.unquoted.plain.out.yaml.tide` and `string.unquoted.block.yaml.tide`, UUIDs `constant.numeric.uuid.tide`, and `true`, `false` and the values of the Tide catalogue's enumerations (with an Elastic block's `type` and `language`) `support.constant.enum.tide` under `variable.other.enummember.tide`. Keys and values are a YAML file's scopes, so that a rule looks like YAML in every theme: `variable.other.property` is the default foreground in GitHub, Dracula, Monokai and Catppuccin, and Light+ colours YAML values apart from other strings. `contributes.semanticTokenScopes` (`contrib/highlighting.json`) lists every type of the server's legend for `opentide-yaml`. In an Elastic rule the grammar embeds ES|QL, EQL, Kuery or Lucene when `type:` (esql, eql) or `language:` (kuery, lucene) is written before `query:`, and Kuery for `type: query`, `threshold`, `new_terms` and `threat_match` with no `language:`, the server's default; a query written above its `type:` is left to the server. `test/scripts/highlighting.test.mjs` checks the scopes with vscode-textmate against the server's tokens.
 - **Highlighting stays readable in every default theme.** Markdown `code` in a description is `variable.other.constant` (the server's `regexp`), not `constant.regexp`, which Dark+ colours at 3:1. A query written inline in quotes is embedded between its quotes, not taken as one string. Every language the server highlights turns `editor.semanticHighlighting.enabled` on, so a theme that does not opt in still gets the server's colours. `test/scripts/highlighting-contrast.test.mjs` holds this: it tokenizes opentide's corpora and real rules (`test/fixtures/highlighting`) under VS Code's six default themes, lays a snapshot of the server's semantic tokens over them as VS Code resolves them, and fails when a token type is under 4.5:1 (3:1 for comments), left in the default foreground, within ΔE 10 (CIEDE2000) of a type it must differ from (in a rule, two YAML types need be no further apart than the theme's own YAML sets them: High Contrast Light gives keys and values one colour), or when a rule's query is painted as one string; under popular themes of the Marketplace (GitHub, One Dark Pro, Dracula, Catppuccin, Monokai, Solarized: `test/fixtures/highlighting/themes/popular`) a rule's keys, values, enumerations and numbers may be no plainer, and no closer together, than a YAML file's in the same theme; what the grammars alone leave plain may not grow past `baseline.json`. `node scripts/highlighting-contrast.mjs capture <opentide>` refreshes the snapshot when `pins.json`'s highlights move, and `report` prints the measurements.
-- **File icons.** Each object language and `opentide-config` carry an icon, light and dark, which an icon theme with none of its own for the language, Seti included, shows in tabs, the Explorer, breadcrumbs and Quick Open: a threat's biohazard, an objective's target and a rule's siren (`images/objects/`, the same icons as the Catalogue's), opentide's wave for an object of no known type, and a gear for a configuration (`images/languages/`). A file in a folder only `paths.toml` names shows its type's icon once it was opened; before, the Explorer knows only the default folders' patterns.
+- **File icons.** Each object language and `opentide-config` carry an icon, light and dark, which an icon theme with none of its own for the language, Seti included, shows in tabs, the Explorer, breadcrumbs and Quick Open: a threat's flame, an objective's flag and a rule's shield (`images/objects/`, the same drawings as the Catalogue's), opentide's wave for an object of no known type, and sliders for a configuration (`images/languages/`). A file in a folder only `paths.toml` names shows its type's icon once it was opened; before, the Explorer knows only the default folders' patterns.
 - **The ES|QL scope collision.** The generated `esql.tmLanguage.json` has scope `source.esql`, Elastic's own scope. `docs/EDITORS.md` promises `source.opentide.esql`. Fix it in language-server. Until then, the build script renames the scope and fails if the grammar refers to `source.esql` anywhere else.
 - **Language configuration** (comment tokens, brackets, auto-closing pairs) for the query languages is written in this repository. The zip carries none, and these files are configuration, not grammars.
 - **Reference lens:** register the `opentide.showReferences` command the server's lens runs. Map it to `editor.action.showReferences` after converting `[uri, position, Location[]]`.
@@ -292,7 +292,7 @@ Whether to add a gated "deploy to a development tenant" later is an [open questi
    | `info` | Information |
    | `note` / hint | Hint |
 
-   `--strict` changes the exit code, not the severities, so the extension never passes it: the status bar's colour comes from the error and warning counts.
+   `--strict` changes the exit code, not the severities, so the extension never passes it.
 5. **What each diagnostic carries:**
    - `source`: `opentide`, `opentide validate` or `opentide lint`;
    - `code`: `{ value, target }`, with the target `https://opentide.org/docs/cli/diagnostics/#<code>`;
@@ -303,8 +303,12 @@ Whether to add a gated "deploy to a development tenant" later is an [open questi
    - `safe: true` fixes are also offered together as "Fix all safe opentide problems in file / workspace".
    - Every diagnostic gets **"Explain <code>"**. It runs `opentide --json explain <code>` and opens the markdown in a preview beside the file. It works offline, from the bundled docs.
 7. **Files that fail to load** (`yaml_parse`, `config_parse`) are errors at the line and column the CLI reports, never a silent gap in the catalogue.
-8. **Counts:**
-   - The status bar shows the union of the three collections.
+8. **The code a problem is about, in colour:**
+   - Every surface that shows a query or a piece of YAML colours it (`src/core/highlight/`, `ctx.highlight`): the hover of a problem with a correction, the problems of the Details view, explanation pages, the query panel and tenants' errors. The tokens come from the TextMate grammars the extension ships, so an excerpt has the colours of the file. A query inside YAML has its platform's language; Elastic's follows the rule's `type` and `language`.
+   - VS Code takes a diagnostic's message as plain text, so the Problems panel and VS Code's own problem hover cannot colour it.
+9. **Counts:**
+   - The status item's tooltip shows the union of the three collections.
+   - Notes (information and hints) of files that are not open stay out of the Problems panel (`opentide.diagnostics.notes`): they fail no check, and a repository can have hundreds.
    - The catalogue tree badges each object with `✗ n` / `! n`.
    - Notes are shown but not counted, as in the TUI.
 
@@ -402,7 +406,7 @@ New rule ───────────────────────�
 
 **Requirement 3.** Five moments define the first hour:
 
-1. **Install.** The status item shows the opentide in use (`$(shield) 0.22.0`), or the engine's editor features with **Install opentide** (`pip install opentide`).
+1. **Install.** The status item shows that opentide runs, or the engine's editor features with **Install opentide** (`pip install opentide`).
 2. **Set up.** An empty folder offers "Create a detection repository".
 3. **Create.** The first rule, with placeholders to replace.
 4. **Check.** Problems fill as you type, and "Validate" agrees.
@@ -431,12 +435,12 @@ A webview stepper. It is a form over `opentide setup` flags (D3), so it writes n
 ┌ Set up a detection repository ───────────────────────────────────────┐
 │ ① Repository  ② Platforms  ③ CI  ④ Agents  ⑤ Extras  ⑥ Review        │
 │                                                                      │
-│  Platforms                              deploy  validate  query      │
-│  [x] Microsoft Sentinel                   ✓       ✓ KQL     ✓        │
-│  [x] Microsoft Defender                   ✓       ✓ KQL     ✓        │
-│  [ ] Splunk                               ✓       ✓ SPL     ✓        │
-│  [ ] Elastic                              ✓       ✓ 4 lang  ✓        │
-│  [ ] CrowdStrike                          ✓       —         ✓ CQL    │
+│  Platform                Checks    Deploys  Checks on    Runs        │
+│                          offline            your tenant  queries     │
+│  [x] Microsoft Sentinel  KQL         ✓         ✓           ✓         │
+│  [x] Microsoft Defender  KQL         ✓         ✓           ✓         │
+│  [ ] Splunk              SPL         ✓         ✓           ✓         │
+│  [ ] CrowdStrike         CQL         ✓         —           ✓         │
 │  …                                                                   │
 │                                              [Back]  [Next]          │
 └──────────────────────────────────────────────────────────────────────┘
@@ -445,13 +449,13 @@ A webview stepper. It is a form over `opentide setup` flags (D3), so it writes n
 | Step | Fields | Flags |
 |------|--------|-------|
 | ① Repository | Name (defaults to the folder; required), organisation, description. Offers `git init` when the folder is not a repository | `--name`, `--org`, `--description` |
-| ② Platforms | The nine platforms with their capability badges (from `opentide info`). At least one | `--platform` (repeatable) |
+| ② Platforms | Every platform, with what opentide does on it (from `opentide info`). At least one | `--platform` (repeatable) |
 | ③ CI | GitHub Actions, GitLab, Azure Pipelines or later. Features: staging, inflight, promotion, sharing, explorer pages (GitHub only). Python version, default branch | `--ci`, `--staging`, `--inflight`, `--promotion`, `--sharing`, `--explorer-pages`, `--python-version`, `--default-branch` |
 | ④ Agents | MCP for Cursor, Claude Code or generic hosts; skills for Claude Code, Cursor, Copilot or generic; the opentidehq/skills Agent Plugin. VS Code needs no MCP file because the extension provides the server ([§12](#12-agents)). A checkbox writes `.vscode/mcp.json` anyway, for teammates without the extension | `setup mcp --cursor --claude-code --generic [--vscode]`, `setup skills … [--plugin]` |
 | ⑤ Extras | Pre-commit hooks, `.env.example` | `setup hooks`, `setup env` |
 | ⑥ Review | The files each step will write, and the exact commands, with "Copy as script" | `setup --plan` ([§15](#15-what-this-needs-from-opentide-and-language-server)) |
 
-The stepper marks each step done, current, invalid (a visited step with a problem) or to do; each field shows its message once touched or once Next leaves its step. Review badges each file `new`, `merge`, `unchanged` or `remove`.
+The stepper numbers the steps it shows from 1, and marks each done, current, invalid (a visited step with a problem) or to do; each field shows its message once touched or once Next leaves its step. "Pick something to add" is about all the answers, so it shows at Review only. Review badges each file `new`, `merge`, `unchanged` or `remove`.
 
 - **Apply** runs the commands in order with `--yes --json` and shows each `steps[]` entry as it completes, with a progress bar and each command's status. On failure it stops and shows that step's `failure` with its fix.
 - **On success:** reveal the Catalogue, open the README beside the wizard, mark walkthrough step 2 done, and show a finish screen: **Open README**, **New Rule**, **Show Graph**, the Catalogue (or **Open the folder** when it is not in the window).
@@ -462,7 +466,7 @@ The stepper marks each step done, current, invalid (a visited step with a proble
 
 `contributes.walkthroughs`. Each step completes on the command it names.
 
-1. **opentide is ready.** The runtime and its version. "Use my environment's opentide instead…"
+1. **opentide is ready.** Nothing to install; what the editor does with an open object, and how to use an opentide of your own.
 2. **Set up a detection repository.** Opens the wizard.
 3. **Create your first detection.** Opens the New Rule flow.
 4. **Validate it.** "Validate workspace", and how Problems and Explain work.
@@ -474,37 +478,38 @@ The stepper marks each step done, current, invalid (a visited step with a proble
 
 ## 9. The opentide sidebar
 
-**Requirements 3 and 4.** An activity bar container, `opentide`, with six views. In a multi-root window each view groups by folder.
+**Requirements 3 and 4.** An activity bar container, `opentide`, with six views. The Catalogue and Details share most of the height; Coverage, Platforms & Tenants and Health start closed and Activity hidden. A view that cannot say anything (no repository, no runtime, Restricted Mode) is not shown. In a multi-root window each view groups by folder.
 
 ```text
 OPENTIDE
-▾ CATALOGUE                          [+] [⟳] [⋯]
-  ▾ ⚠ Credential Dumping                    2 obj · 5 rules
-    ▾ ◎ Detect LSASS access         T1003.001  3 rules
-        ◆ Suspicious LSASS Access   ⬢ ⬡   ✗ 2
-        ◆ LSASS dump via comsvcs    ⬢     ✓
-    ▸ ◎ Detect DCSync               T1003.006  2 rules
-  ▸ Objectives without a threat (1)
-  ▸ Rules without an objective (3)
-  ▸ Files that failed to load (1)
-▾ RELATIONS          Following: Suspicious LSASS Access  [←] [→] [pin]
-    ◆ Rule · Suspicious LSASS Access          objects/rules/suspicious-lsass.yaml
+▾ CATALOGUE                          [+] [filter] [group] [⟳]
+  ▾ ◆ Rules                                 8
+      Suspicious LSASS Access               2
+      LSASS dump via comsvcs
+  ▸ ◎ Objectives                            11
+  ▸ ⚠ Threats                               246
+▾ DETAILS                                         [←] [→] [pin]
+    ◆ Suspicious LSASS Access
+  ▾ Problems 2
+      ✗ unknown table DeviceProcesEvents
+      ! the query returns 6 columns nothing uses
+  ▾ Platforms 1
+      Microsoft Sentinel                    production
   ▾ Implements 1 →
-      ◎ Detect LSASS access                   objects/objectives/detect-lsass.yaml
+      ◎ Detect LSASS access
   ▾ Technique 1 →
-      T1003.001                               LSASS Memory
-▸ COVERAGE                     212 techniques · 37 covered
+      T1003.001                             LSASS Memory
+▸ COVERAGE
 ▸ PLATFORMS & TENANTS
-▸ HEALTH                       ✓ 15  ! 2  ✗ 1
-▸ ACTIVITY
+▸ HEALTH
 ```
 
 | View | Content | Actions |
 |------|---------|---------|
-| **Catalogue** | Threats → objectives → (signals) → rules, as in `opentide tui`, plus groups for objectives without a threat, rules without an objective and files that failed to load. Each rule shows its platforms (icon per block, dimmed when the status is `INERT`) and its problem badge. Group by threat chain (default), type, platform, status, technique or folder (every object under the directory of its file, relative to the workspace, so the object folders `paths.toml` names stay apart; [#41](https://github.com/opentidehq/vscode-extension/issues/41)) | Open; New…; Validate; Show in graph; Run query; Preview deploy; Copy UUID; Reveal in Explorer. The tree find widget filters by name, UUID or technique |
-| **Relations** | The active editor's object (followed, debounced 150 ms; or pinned), then its relations in groups: outgoing (`Implements 1 →`) before incoming (`← Implemented by 3`), each kind in `RELATION_ORDER` with the words, arrow and codicon of `RELATION_WORDS` (`src/core/catalog/relations.ts`). Rows are objects (type icon, name, workspace path; tooltip with platforms and counts both ways), signals, ATT&CK techniques (with their name) and log sources; a reference no object carries is a `missing` row with the warning icon | Click: open beside the followed editor's group (`preview`), at the `name:` line, a signal in its objective at the signal; Open to the Side; Show Relations (retarget); Show in Graph; Copy UUID; Back and Forward; Pin and Unpin |
+| **Catalogue** | Rules, objectives and threats, one group each, plus files that failed to load. A row with problems has their colour and count. Or by threat chain (threats → objectives → signals → rules, as in `opentide tui`, plus groups for objectives without a threat and rules without an objective), platform, status, technique or folder (every object under the directory of its file, relative to the workspace, so the object folders `paths.toml` names stay apart; [#41](https://github.com/opentidehq/vscode-extension/issues/41)) | Open; New…; Validate; Show in graph; Run query; Preview deploy; Copy UUID; Reveal in Explorer. The tree find widget filters by name, UUID or technique |
+| **Details** (`opentide.sidebar.relations`) | The active editor's object (followed, debounced 150 ms; or pinned), then its problems (each hover has the line it is about, in colour), a rule's platforms with their status and where it is deployed, and its relations in groups: outgoing (`Implements 1 →`) before incoming (`← Implemented by 3`), each kind in `RELATION_ORDER` with the words, arrow and codicon of `RELATION_WORDS` (`src/core/catalog/relations.ts`). Rows are objects (type icon, name, workspace path; tooltip with platforms and counts both ways), signals, ATT&CK techniques (with their name) and log sources; a reference no object carries is a `missing` row with the warning icon | Click: open beside the followed editor's group (`preview`), at the `name:` line, a signal in its objective at the signal; Open to the Side; Show Details (retarget); Show in Graph; Copy UUID; Explain This Problem; Back and Forward; Pin and Unpin |
 | **Coverage** | ATT&CK techniques named by any object: rule count, gaps (`0`) first, sub-techniques under their parent (a parent counts its sub-techniques' rules, as `info coverage` does) | Open the matrix; show the rules; "New objective for this technique" |
-| **Platforms & tenants** | The nine platforms: enabled, `can_deploy`, `can_validate`, `can_query`; tenants per platform and their credential state from `doctor`'s `credentials` check | Enable a platform (`setup platforms`); open its TOML; **Set credential…**: SecretStorage, injected as the `$VAR` the TOML names (D3: never written to a file); Test connection (`doctor`) |
+| **Platforms & tenants** | Every platform: enabled, `can_deploy`, `can_validate`, `can_query`; tenants per platform and their credential state from `doctor`'s `credentials` check | Enable a platform (`setup platforms`); open its TOML; **Set credential…**: SecretStorage, injected as the `$VAR` the TOML names (D3: never written to a file); Test connection (`doctor`) |
 | **Health** | `opentide doctor` checks, pass/warn/fail/skip, each with its `fix` | Run the fix; re-run; "Copy report" (redacted) for bug reports |
 | **Activity** | The last 50 commands the extension ran, with status, duration and the command line. The TUI's Results tab | Re-run (never a deploy or share; one that writes files or contacts a tenant asks first, in a modal); copy command; open output |
 
@@ -512,9 +517,9 @@ OPENTIDE
 - The Catalogue, Coverage and search all come from **one** `info catalog` document per folder ([§15](#15-what-this-needs-from-opentide-and-language-server), O3), answered by `opentide serve` from its warm registry and cached in memory.
 - **Refresh triggers:** activation; create, delete or rename under an object folder; save of an object or configuration file; after any command that writes. Refreshes are debounced by 1 s and run one at a time.
 - **Until the first run returns,** the tree shows names from the server's `workspace/symbol`, so it is never empty for long.
-- **Relations:** one `RelationIndex` per catalogue document (`relationIndexOf`, memoised on the document the store hands out), never per render; following the editor reads it and runs nothing. Without `info catalog`, the Relations view asks the language server for `opentide/catalog` once per index version (`opentide/catalogChanged`), turns each object's reference fields into edges (`detection_model` implements, `objective.threats.<i>` covers, `threat.chaining.<i>.vector` chains, a signal's `parent`) and inverts them for the incoming side, and says that its source is the language server's index, which has no techniques or log sources. A server without the request (MethodNotFound: opentide 0.21.0 and earlier) gets one line, "Relations need a newer opentide", with Switch Runtime….
-- **Editor entry points:** **opentide: Show Relations** (palette, editor title and context menu of Tide YAML; no default key) reveals the view on the active object without taking the focus. A CodeLens on the object's `name:` line sums up its object relations both ways in the same words (`Implements → Detect LSASS access · ← Implemented by 3 rules`) and shows the view; it needs `info catalog` and `opentide.relations.codeLens` turns it off. The language server's reference lens on `metadata.uuid` (`3 rules use this objective`) stays, and still peeks the references.
-- **Icons:** one codicon and theme colour per kind (`src/core/catalog/objectIcons.ts`: threat `bug` red, objective `target` blue, rule `bell` green, signal `pulse` purple, technique `symbol-event` orange, log source `database` cyan), the graph's colours, in every surface: trees, Find Detection, hovers, CodeLens, the graph and the matrix. Threats, objectives and rules also have a file icon (`images/objects/<type>-{light,dark}.svg`: a disc of the type's colour with a biohazard, a target or a siren on opentide's waves), which their rows in the Catalogue and Relations views and their results in Find Detection draw in place of the codicon. A row with errors or warnings keeps the codicon, in the problem colour instead.
+- **Relations:** one `RelationIndex` per catalogue document (`relationIndexOf`, memoised on the document the store hands out), never per render; following the editor reads it and runs nothing. Without `info catalog`, the Details view asks the language server for `opentide/catalog` once per index version (`opentide/catalogChanged`), turns each object's reference fields into edges (`detection_model` implements, `objective.threats.<i>` covers, `threat.chaining.<i>.vector` chains, a signal's `parent`) and inverts them for the incoming side, and says that its source is the language server's index, which has no techniques or log sources. A server without the request (MethodNotFound: opentide 0.21.0 and earlier) gets one line, "Relations need a newer opentide", with Switch Runtime….
+- **Editor entry points:** **opentide: Show Details** (`opentide.relations.show`; palette, editor title's … menu and context menu of Tide YAML; no default key) reveals the view on the active object without taking the focus. A CodeLens on the object's `name:` line sums up its object relations both ways in the same words (`Implements → Detect LSASS access · ← Implemented by 3 rules`) and shows the view; it needs `info catalog` and `opentide.relations.codeLens` turns it off. The language server's reference lens on `metadata.uuid` (`3 rules use this objective`) stays, and still peeks the references.
+- **Icons:** one codicon and theme colour per kind (`src/core/catalog/objectIcons.ts`: threat `flame` red, objective `flag` blue, rule `shield` green, signal `pulse` purple, technique `symbol-event` orange, log source `database` cyan), the graph's colours, in every surface: trees, Find Detection, hovers, CodeLens, the graph and the matrix. Threats, objectives and rules also have a drawing of their own of the same shape (`images/objects/<type>-{light,dark}.svg`), which the trees, Find Detection, the graph with its exports, the Explorer and tabs draw in place of the codicon. The drawings follow VS Code's icons: a 16-pixel outline, lightly filled, with no badge or disc behind it, one colour each, and three shapes that differ without their colours. A row with errors or warnings keeps the codicon, in the problem colour instead.
 - **Refreshes:** a tree refreshes only the rows whose content or children changed (`onDidChangeTreeData` with those elements); a whole-tree refresh only when its top level changed.
 
 ---
@@ -563,31 +568,31 @@ OPENTIDE
 
   These come from opentide's existing `CoverageGraph` and chaining network (`documentation/catalog.py`), not from client-side YAML parsing.
 - **Modes:**
-  - **Focus** (default): follows the active editor, depth 1–3.
-  - **Catalogue:** everything, clustered by threat.
-  - **Threat chains:** threats and their chaining only.
-- **Layout:** layered left to right, threat → objective → rule (Cytoscape.js and dagre, both MIT). Techniques, log sources and platforms go in one column per kind to the right, each beside the mean of what references it: laid out by dagre, their many edges made a 1,000-node Catalogue view take minutes. Above 600 laid-out nodes dagre ranks with `longest-path`; above 1,500 dagre is skipped (its ordering took 10–17 s on the webview's thread at 5,000 objects) for a linear layering of its own: longest-path ranks and one barycentre sweep. Positions stay stable across refreshes, so the graph does not jump while you work.
-- **Beside the object:** Show in Graph (a Tide YAML editor's title bar and context menu, the explorer, the sidebar, Find Detection, a CodeLens: a file, `{uuid}` or a UUID) opens the one graph panel in `ViewColumn.Beside` with `preserveFocus`, or retargets it, in Focus on the object; an open panel stays in its group unless that is the editor's. Files open in the editor's group, never over the graph. The graph follows the active editor (debounced 150 ms; following the node already selected only centres it); the toolbar names the object, "Following" or, with the pin, "Pinned". `opentide.graph.open`, `.reveal` and `.showInGraph` return `{open, viewColumn, following, target}`; `.reveal` without a UUID shows the panel as it is.
+  - **Focus** (default with an object open): follows the active editor, depth 1–3.
+  - **Overview:** everything, one card per ATT&CK tactic in the order of the kill chain (`board.ts`), with how many of its threats a rule covers; a threat with no rule stands out. An object sits under the tactic of its first technique, an objective or a rule under its threat's. **Arrange** switches to the layered layout, "By links".
+  - **Chains:** threats and their chaining only; above 40 nodes on the same cards.
+- **Layout:** layered left to right, threat → objective → rule (Cytoscape.js and dagre, both MIT). A graph that would be shrunk to nothing is laid out the way that fits the panel best (`fittedLayout`). Techniques, log sources and platforms go in one column per kind to the right, each beside the mean of what references it: laid out by dagre, their many edges made a 1,000-node overview take minutes. Above 600 laid-out nodes dagre ranks with `longest-path`; above 1,500 dagre is skipped (its ordering took 10–17 s on the webview's thread at 5,000 objects) for a linear layering of its own: longest-path ranks and one barycentre sweep. Positions stay stable across refreshes, so the graph does not jump while you work.
+- **Beside the object:** Show in Graph (a Tide YAML editor's title bar and context menu, the explorer, the sidebar, Find Detection, a CodeLens: a file, `{uuid}` or a UUID) opens the one graph panel in `ViewColumn.Beside` with `preserveFocus`, or retargets it, in Focus on the object; an open panel stays in its group unless that is the editor's. Files open in the editor's group, never over the graph. The graph follows the active editor (debounced 150 ms; following the node already selected only centres it); an object that was asked for stays until another editor is active; the line under the toolbar names the object, with the pin beside it. `opentide.graph.open`, `.reveal` and `.showInGraph` return `{open, viewColumn, following, target}`; `.reveal` without a UUID shows the panel as it is.
 - **In and out:** selecting (or hovering) a node gives its outgoing edges and their targets one theme colour (`charts.orange`, "→ out"), its incoming edges and sources another (`charts.blue`, "← in"), with arrowheads and their relation words, and dims the rest. Edge labels and every list use `src/core/catalog/relations.ts` (`relationWords`, read from the source; a chain by its relation), plus "Attributed to" and "On platform" for the two edges only the graph draws. Node glyphs and colours are the sidebar's (`objectIcons.ts`).
-- **Details pane** (right, resizable, collapsible; a third of a narrow panel by default): the node's kind, name, path, UUID, platforms and statuses and problems, then Outgoing and Incoming groups headed `relationLabel(kind, direction, count, relation)` ("Implements 1 →", "← Implemented by 3"), each related node a link: a click selects and centres it (adding it to the view beside a drawn neighbour when the filters allow), a double-click or Enter opens its file beside at its line. Open file, Focus here, Show Relations (`opentide.relations.show {uuid, folder}`, also in the node's menu, when the window has it), Copy UUID.
+- **Details pane** (right, or under the graph below 640 px; resizable, collapsible): the node's kind, name, path, UUID, platforms and statuses and problems, then "Links to" and "Linked from" groups headed `relationLabel(kind, direction, count, relation)` ("Implements 1 →", "← Implemented by 3"), each related node a link: a click selects and centres it (adding it to the view beside a drawn neighbour when the filters allow), a double-click or Enter opens its file beside at its line. Open file, Focus here, Show Details (`opentide.relations.show {uuid, folder}`, also in the node's menu, when the window has it), Copy UUID.
 - **Interaction:**
   - a click selects a node (details, emphasis and history follow; nothing is laid out again), a double-click opens the object at its `name:` line;
-  - Back and Forward (toolbar, Alt+←/→) through the selection; "+" and "−" beside the selected node (or the keys) add its hidden neighbours, placed in a column beside it with a short settle (none under `prefers-reduced-motion`), or remove the neighbours that link to nothing else drawn;
+  - Back and Forward (beside the object's name, Alt+←/→) through the selection; "+" and "−" beside the selected node (or the keys) add its hidden neighbours, placed in a column beside it with a short settle (none under `prefers-reduced-motion`), or remove the neighbours that link to nothing else drawn. The buttons show only when one of them would do something; on the cards by tactic there are none, and the keys zoom;
   - on the canvas, the arrow keys move to the neighbour that way (else the nearest node), Enter opens, Escape clears the selection, `/` searches, 0 fits; Enter in the search box selects and centres the next match;
   - hover shows name, kind, in/out counts, UUID, status, techniques and problems;
   - the context menu has the same actions as the catalogue (New rule for this objective, Validate, Run query, Preview deploy), plus expand and collapse;
   - filter by node kind (techniques, actors, log sources and platforms are kinds), platform, status and "has problems", in one Filters menu with a count.
 - **Problems on the graph:** nodes with errors carry the error colour, and dangling references (`invalid_ref`) draw as dashed edges to a "missing" node.
 - **Export:** SVG, PNG and Mermaid (the same syntax opentide's generated docs use).
-- **Scale:** Catalogue mode handles 5,000 nodes. Above 1,000 nodes it opens in Focus mode and offers Catalogue. Above 1,500 drawn nodes the canvas pans and zooms a texture without edges (`textureOnViewport`, `hideEdgesOnViewport`), at pixel ratio 1, with no motion blur, and hides labels too small to read. Selection and hover change Cytoscape classes only, by difference (`emphasis.ts`): a hover costs the neighbourhoods involved; above 1,200 drawn elements a hover colours without dimming and a selection dims the rest 800 elements a frame. The host keeps what it sent each webview and posts a catalogue change as a patch of the nodes and edges that changed (`diff.ts`); a webview that lost track asks for the whole model (`resync`), once per desync. The host keeps the sent model's items as JSON, so a change stringifies only the new model. In the webview a patch is still O(n): applying it walks the model's arrays (under 1 ms at 5,000 objects, 6,800 nodes and 13,900 edges), and the relation indexes are rebuilt from the patched model (about 15 ms), before the view is computed again; no layout runs unless more than 80 nodes join. Budgets, checked in `test/unit/graph/perf.test.ts` at 2,000 and 5,000 objects: under 16 ms per hover or selection, under 1.5 s for the first Catalogue layout.
+- **Scale:** the overview handles 5,000 nodes. Above 1,000 nodes the graph opens in Focus and offers the overview. Above 1,500 drawn nodes the canvas pans and zooms a texture without edges (`textureOnViewport`, `hideEdgesOnViewport`), at pixel ratio 1, with no motion blur, and hides labels too small to read. Selection and hover change Cytoscape classes only, by difference (`emphasis.ts`): a hover costs the neighbourhoods involved; above 1,200 drawn elements a hover colours without dimming and a selection dims the rest 800 elements a frame. The host keeps what it sent each webview and posts a catalogue change as a patch of the nodes and edges that changed (`diff.ts`); a webview that lost track asks for the whole model (`resync`), once per desync. The host keeps the sent model's items as JSON, so a change stringifies only the new model. In the webview a patch is still O(n): applying it walks the model's arrays (under 1 ms at 5,000 objects, 6,800 nodes and 13,900 edges), and the relation indexes are rebuilt from the patched model (about 15 ms), before the view is computed again; no layout runs unless more than 80 nodes join. Budgets, checked in `test/unit/graph/perf.test.ts` at 2,000 and 5,000 objects: under 16 ms per hover or selection, under 1.5 s for the first layout by links.
 - **Accessibility:** a "View as list" toggle shows the same nodes as a navigable tree, structured as the details pane is (kind, node, Outgoing and Incoming groups, related nodes), for keyboard and screen-reader users. Shift+F10 or the menu key opens a node's menu (every action a right-click offers) from the list, and on the canvas for the selected node; Escape returns the focus to where the menu opened.
 
 ### 10.2 ATT&CK matrix
 
-- **Layout:** tactics as columns and techniques as cells, shaded by the number of rules (0 = gap, with a distinct pattern, not colour alone). Sub-techniques expand in place.
+- **Layout:** tactics as columns and techniques as cells, one line each, shaded by the number of rules, which the cell also says (a gap has neither shade nor number, so not colour alone). The title is the answer: "13 of 230 techniques covered by 8 rules". Sub-techniques expand in place. The view menu hides tactics or techniques with nothing and shows the technique ids.
 - **Layers:** rules only; rules plus objectives without rules ("planned"); threats with no objective ("unaddressed"). These match the Navigator layer opentide exports.
 - **Filters:** platform, status (exclude `INERT`), tenant.
-- **Clicks:** a cell's hover card names the technique, its rule count and top rules; a click lists its rules and objectives in the side panel, and a rule opens beside the matrix. "New objective for this technique" starts the flow with the technique prefilled.
+- **Clicks:** a cell's hover card names the technique, its rule count and top rules; a click lists its rules and objectives in the side panel, which is there only then (Escape closes it), and a rule opens beside the matrix. "New objective for this technique" starts the flow with the technique prefilled.
 - **Scrolling:** the grid scrolls in both directions inside its own area under sticky tactic headers; the arrow keys, PageUp/PageDown and Home/End move the focus and keep it in view. The filters sit in one bar, and the colour scale has a legend.
 - **Export:** "Export Navigator layer" runs `opentide generate exports navigator` and reveals the file.
 
@@ -632,7 +637,7 @@ Opened by a query lens, "Run query" in the catalogue or palette, or a `.kql` / `
   - copy a cell, a row or the table as Markdown;
   - export CSV or JSONL (in CSV, and in Copy as CSV, a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not evaluate it; plain numbers are left alone; `opentide query --format csv` does not do this);
   - `sent` (the query as sent) and `vendor_query_id` in a details drawer;
-  - failures show `error` and `detail`, and one next action: a tenant whose credentials are unset or refused offers **Set Credential…** (SecretStorage), an unreachable one **Re-run**, a platform without tenants **Configure tenants…**, no runtime **Switch Runtime…**;
+  - failures show `error` and `detail`, and one next action: a tenant whose credentials are unset or refused offers **Set Credential…** (SecretStorage), an unreachable one **Run Again**, a platform without tenants **Configure tenants…**, no runtime **Switch Runtime…**;
   - partial and truncated results are labelled.
 - **Privacy:** results can hold personal data. They live in memory only, are dropped when the panel closes (unless `opentide.query.retainResults`, default off, keeps the last results for the window), and are written to disk only by an explicit export.
 - **Platforms:** Sysdig has no query runner, so it gets no button. Elastic `kuery` runs as a rule preview, which writes preview alerts. The button says so (AGENTS.md: the one write).
@@ -641,14 +646,15 @@ Opened by a query lens, "Run query" in the catalogue or palette, or a `.kql` / `
 
 A native tree view, "opentide Deploy Plan", in the panel area beside Problems (D4). It appears at the first preview.
 
-- **Opened by:** "Preview deploy" from a rule, the catalogue, the palette or the walkthrough. The command runs the dry run and brings the view forward. The view holds one plan at a time: the next preview replaces it.
+- **Opened by:** "Preview Deploy" from a rule, the catalogue, the palette or the walkthrough. The command runs the dry run and brings the view forward. The view holds one plan at a time: the next preview replaces it.
 - **Choices** (the view's "Deploy Plan Options…", three pickers): which rules (**changed rules**, the CLI's default from the git diff, **all** with `--all`, or the rules picked, `--uuid`/`--file`), the strategies (`PREVIEW`, `RELEASE`) and one platform or all. The last choice is remembered per workspace.
 - **Runs** `opentide --json deploy --dry-run --strategy … [--all] [--platform …]`. No credentials are needed.
 - **Unsaved rules:** a preview of rule files with unsaved edits asks first to save them or to preview the saved versions.
 - **Shows:**
-  - **Tree:** platform → tenant → change. Each platform and tenant shows its counts in the description (`+2 ~3 −1`: creates, updates and upserts, deletes and disables; `!1` for a rule that did not compile). Each change has the icon of its action (`create`, `update`, `upsert`, `disable`, `delete`; an error for a rule that did not compile) and its action and status as the description. Tenants sort by name, changes by action then name. VS Code's tree virtualises long plans.
-  - **Badge and message:** the view's badge is the number of changes; its message is one line: "Dry run · PREVIEW · 3 create or update · 1 skipped".
-  - **Skipped:** a group with each rule and the reason (strategy, status).
+  - **Tree:** platform → tenant → change. Each platform and tenant shows its counts in the description (`+2 ~3 −1`: creates, updates and upserts, deletes and disables; `!1` for a rule that did not compile). Each change has the icon of its action (`create`, `update`, `upsert`, `disable`, `delete`; an error for a rule that did not compile) and its action, in words, and status as the description. Platforms have their names. Tenants sort by name, changes by action then name. VS Code's tree virtualises long plans.
+  - **Badge and message:** the view's badge is the number of changes; its message is one line: "Dry run of all rules (PREVIEW), nothing was deployed: 3 to create or update, 1 not sent."
+  - **Not sent:** a group with each rule the plan leaves out and the reason: the strategy that deploys its status (`skipped`), or that no tenant takes it (`unrouted`). A click opens the rule.
+  - **Nothing to deploy:** says why, and offers **Plan All Rules** and **Choose What to Plan…**.
   - **Not matched:** a group with the `--uuid`/`--file` values that matched no rule.
   - **Missing tenants:** a row in the platform, with **Open Platform Configuration**.
   - **Diagnostics:** also added to Problems, under `opentide deploy`.

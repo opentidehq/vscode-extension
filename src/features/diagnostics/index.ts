@@ -11,10 +11,20 @@ import { BackendError } from "../../core/backend/types";
 import type { FeatureContext, OpentideFolder } from "../../core/context";
 import { defineFeature } from "../../core/feature";
 import { isFamilyFile } from "../../core/folders";
+import { frameOf } from "../../core/highlight/frame";
 import { DOCUMENT_SELECTOR } from "../../core/lsp";
 import { cliRange, type LineSource, linesOf } from "../../core/positions";
+import { isNote, notesSetting } from "../../core/runtime/diagnostics";
 import { explainUnavailable } from "../../core/services/unavailable";
 import { editorOnlyText } from "../../core/unavailable";
+import {
+  correctionMarkdown,
+  correctionOf,
+  serverSuggestion,
+  type ExplainedProblem,
+  explanationPage,
+  isExplainedProblem,
+} from "./excerpt";
 import { dryRunFixes, explainCodes, explainMarkdown, isCode } from "./explain";
 import {
   diagnosticMessage,
@@ -41,6 +51,7 @@ import {
   type OnSave,
   planSaveBatch,
   serverKeys,
+  hiddenNotesText,
   showsSame,
   summaryText,
   validateArgv,
@@ -118,7 +129,10 @@ class Diagnostics implements vscode.Disposable {
   private readonly rendered = new Map<string, Record<FindingSource, Rendered[]>>();
   /** What each collection shows, by URI (after the dedupe), with a signature to skip no-op updates. */
   private readonly shown = new Map<string, Record<FindingSource, { items: Rendered[]; signature: string }>>();
+  /** opentide's page of each code asked for, as it came. */
   private readonly explainPages = new Map<string, string>();
+  /** What each explanation document shows now: the page, or the page for the preview. */
+  private readonly explainShown = new Map<string, string>();
   private readonly explainChanged = new vscode.EventEmitter<vscode.Uri>();
   private readonly fixDiffs = new Map<string, string>();
   private readonly saves = new SaveBatcher<OpentideFolder>({
@@ -136,7 +150,7 @@ class Diagnostics implements vscode.Disposable {
       onDidChange: this.explainChanged.event,
       provideTextDocumentContent: (uri) =>
         uri.scheme === EXPLAIN_SCHEME
-          ? (this.explainPages.get(path.posix.basename(uri.path, ".md")) ?? "")
+          ? (this.explainShown.get(path.posix.basename(uri.path, ".md")) ?? "")
           : (this.fixDiffs.get(uri.toString()) ?? ""),
     };
     this.disposables.push(
@@ -148,9 +162,19 @@ class Diagnostics implements vscode.Disposable {
       vscode.languages.registerCodeActionsProvider(DOCUMENT_SELECTOR, this, {
         providedCodeActionKinds: [vscode.CodeActionKind.QuickFix],
       }),
+      vscode.languages.registerHoverProvider(DOCUMENT_SELECTOR, {
+        provideHover: (document, position) => this.hover(document, position),
+      }),
       vscode.languages.onDidChangeDiagnostics((event) => this.onDiagnostics(event)),
       vscode.workspace.onDidSaveTextDocument((document) => this.onSave(document)),
       vscode.workspace.onDidChangeTextDocument((event) => this.onEdit(event)),
+      // The notes of a file come with it and go with it (`opentide.diagnostics.notes`).
+      vscode.workspace.onDidOpenTextDocument((document) => this.reshow([document.uri])),
+      vscode.workspace.onDidCloseTextDocument((document) => this.reshow([document.uri])),
+      vscode.workspace.onDidChangeConfiguration((event) => {
+        if (event.affectsConfiguration("opentide.diagnostics.notes"))
+          this.reshow([...this.rendered.keys()].map((uri) => vscode.Uri.parse(uri)));
+      }),
       vscode.workspace.onDidDeleteFiles((event) => this.forget(event.files)),
       vscode.workspace.onDidRenameFiles((event) => this.forget(event.files.map((file) => file.oldUri))),
       ctx.onDidChangeFiles(({ uris }) => this.forget(uris.filter((uri) => !fs.existsSync(uri.fsPath)))),
@@ -161,11 +185,13 @@ class Diagnostics implements vscode.Disposable {
         label: "$(check-all) Validate workspace",
         command: "opentide.diagnostics.validateWorkspace",
         order: 10,
+        when: () => ctx.backend.availability().available,
       }),
       ctx.status.addMenuItem({
         label: "$(checklist) Lint workspace",
         command: "opentide.diagnostics.lintWorkspace",
         order: 11,
+        when: () => ctx.backend.availability().available,
       }),
       vscode.commands.registerCommand("opentide.diagnostics.validateWorkspace", () =>
         this.workspaceCommand("validate"),
@@ -176,7 +202,9 @@ class Diagnostics implements vscode.Disposable {
       vscode.commands.registerCommand("opentide.diagnostics.validateFile", (uri?: unknown) =>
         this.validateFileCommand(uri instanceof vscode.Uri ? uri : undefined),
       ),
-      vscode.commands.registerCommand("opentide.diagnostics.explain", (code?: unknown) => this.explain(code)),
+      vscode.commands.registerCommand("opentide.diagnostics.explain", (code?: unknown, problem?: unknown) =>
+        this.explain(code, isExplainedProblem(problem) ? problem : undefined),
+      ),
       vscode.commands.registerCommand("opentide.diagnostics.fixAllSafe", () => this.fixAllSafe()),
       vscode.commands.registerCommand("opentide.diagnostics.clear", () => this.clearAll()),
     );
@@ -366,15 +394,31 @@ class Diagnostics implements vscode.Disposable {
     }
     const findings = done.flatMap((outcome) => outcome.parsed.findings);
     const counts = countSeverities(findings.map((finding) => finding.severity));
-    const files = new Set(findings.map((finding) => finding.file)).size;
-    if (counts.errors === 0 && counts.warnings === 0) {
+    const isCounted = (finding: Finding): boolean =>
+      finding.severity === "error" || finding.severity === "warning";
+    const files = new Set(findings.filter(isCounted).map((finding) => finding.file)).size;
+    // Someone who asked for the lint of the workspace is told about the notes the panel leaves out.
+    const hidden = findings.filter(
+      (finding) => !isCounted(finding) && !this.listsNotes(vscode.Uri.file(finding.file)),
+    ).length;
+    if (counts.errors === 0 && counts.warnings === 0 && hidden === 0) {
       vscode.window.setStatusBarMessage(`$(check) opentide ${source}: no problems`, 5000);
       return;
     }
+    const showAll = "Show All Notes";
     void vscode.window
-      .showInformationMessage(`opentide ${source}: ${summaryText(counts, files)}.`, "Show Problems")
-      .then((choice) => {
-        if (choice) void vscode.commands.executeCommand("workbench.actions.view.problems");
+      .showInformationMessage(
+        `opentide ${source}: ${summaryText(counts, files)}.${hidden > 0 ? ` ${hiddenNotesText(hidden)}.` : ""}`,
+        ...(counts.errors + counts.warnings > 0 ? ["Show Problems"] : []),
+        ...(hidden > 0 ? [showAll] : []),
+      )
+      .then(async (choice) => {
+        if (!choice) return;
+        if (choice === showAll)
+          await vscode.workspace
+            .getConfiguration("opentide")
+            .update("diagnostics.notes", "allFiles", vscode.ConfigurationTarget.Workspace);
+        await vscode.commands.executeCommand("workbench.actions.view.problems");
       });
   }
 
@@ -429,7 +473,7 @@ class Diagnostics implements vscode.Disposable {
     return false;
   }
 
-  private async explain(requested: unknown): Promise<void> {
+  private async explain(requested: unknown, problem?: ExplainedProblem): Promise<void> {
     let picked = isCode(requested) ? requested : undefined;
     const availability = this.ctx.backend.availability();
     if (!availability.available) {
@@ -472,12 +516,15 @@ class Diagnostics implements vscode.Disposable {
       this.explainPages.set(code, markdown);
     }
     const uri = vscode.Uri.from({ scheme: EXPLAIN_SCHEME, path: `/${code}.md` });
+    this.explainShown.set(code, await this.explanation(markdown, code, problem));
     this.explainChanged.fire(uri);
     try {
       // The rendered page beside the editor; Markdown's preview keeps one per side (the next code reuses it).
       await vscode.commands.executeCommand("markdown.showPreviewToSide", uri);
     } catch {
       // The built-in Markdown extension is disabled: show the source instead, beside, keeping the focus.
+      this.explainShown.set(code, markdown);
+      this.explainChanged.fire(uri);
       const document = await vscode.workspace.openTextDocument(uri);
       await vscode.window.showTextDocument(document, {
         viewColumn: vscode.ViewColumn.Beside,
@@ -485,6 +532,77 @@ class Diagnostics implements vscode.Disposable {
         preserveFocus: true,
       });
     }
+  }
+
+  /** The page as the preview shows it, under the problem it was opened from when its file still reads. */
+  private async explanation(page: string, code: string, at: ExplainedProblem | undefined): Promise<string> {
+    if (!at) return explanationPage(page, this.ctx.highlight);
+    try {
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.parse(at.uri));
+      const frame = frameOf(documentLines(document), at.range, code);
+      const file = path.basename(document.uri.path).replace(/[&<>]/g, " ");
+      if (frame) return explanationPage(page, this.ctx.highlight, { file, frame, at });
+    } catch {
+      // Renamed or deleted since: the page alone.
+    }
+    return explanationPage(page, this.ctx.highlight);
+  }
+
+  /** The corrected line of the problems at `position` that come with one. VS Code shows their messages. */
+  private hover(document: vscode.TextDocument, position: vscode.Position): vscode.Hover | undefined {
+    const lines = documentLines(document);
+    const blocks = new Set<string>();
+    let range: vscode.Range | undefined;
+    for (const diagnostic of vscode.languages.getDiagnostics(document.uri)) {
+      const ours = SOURCES.find((source) => COLLECTION[source] === diagnostic.source);
+      if ((!ours && diagnostic.source !== SERVER_SOURCE) || !diagnostic.range.contains(position)) continue;
+      const code = codeText(diagnostic.code);
+      const correction = correctionOf(
+        lines,
+        diagnostic,
+        this.findingOf(document.uri, diagnostic, code),
+        serverSuggestion(diagnostic),
+      );
+      const text = correction ? correctionMarkdown(lines, correction, code) : undefined;
+      if (!text) continue;
+      blocks.add(text);
+      range ??= diagnostic.range;
+    }
+    return blocks.size > 0
+      ? new vscode.Hover(
+          [...blocks].map((b) => new vscode.MarkdownString(b)),
+          range,
+        )
+      : undefined;
+  }
+
+  /** The finding a diagnostic shows, or the one the dedupe dropped in favour of the server's. */
+  private findingOf(
+    uri: vscode.Uri,
+    diagnostic: vscode.Diagnostic,
+    code: string | undefined,
+  ): Finding | undefined {
+    const key = uri.toString();
+    const ours = SOURCES.find((source) => COLLECTION[source] === diagnostic.source);
+    if (ours)
+      return this.shown
+        .get(key)
+        ?.[ours].items.find(
+          (item) =>
+            item.diagnostic.message === diagnostic.message &&
+            sameRange(item.diagnostic.range, diagnostic.range),
+        )?.finding;
+    if (!code) return undefined;
+    const wanted = dedupeKey(code, diagnostic.range.start.line);
+    for (const source of SOURCES) {
+      const dropped = droppedFixFor(
+        this.rendered.get(key)?.[source] ?? [],
+        this.shown.get(key)?.[source].items ?? [],
+        wanted,
+      );
+      if (dropped) return dropped.finding;
+    }
+    return undefined;
   }
 
   /** A folder to run folder-independent commands (explain) in. */
@@ -637,9 +755,24 @@ class Diagnostics implements vscode.Disposable {
     }
   }
 
+  /** Whether the Problems panel lists the notes of `uri`: those of a closed file stay out unless asked for. */
+  private listsNotes(uri: vscode.Uri): boolean {
+    if (notesSetting(setting<string>("diagnostics.notes", undefined, "openFiles")) === "allFiles")
+      return true;
+    const key = uri.toString();
+    return vscode.workspace.textDocuments.some((document) => document.uri.toString() === key);
+  }
+
+  private reshow(uris: readonly vscode.Uri[]): void {
+    for (const uri of uris) if (this.rendered.has(uri.toString())) this.show(uri);
+  }
+
   /** Set the collections for `uri`: every rendered finding the language server does not already report. */
   private show(uri: vscode.Uri): void {
     const key = uri.toString();
+    const listed = this.listsNotes(uri)
+      ? () => true
+      : (item: Rendered): boolean => !isNote(item.diagnostic.severity);
     const entry = this.rendered.get(key) ?? { validate: [], lint: [] };
     const server = new Set<string>();
     for (const diagnostic of vscode.languages.getDiagnostics(uri)) {
@@ -653,7 +786,7 @@ class Diagnostics implements vscode.Disposable {
     };
     let changed = false;
     for (const source of SOURCES) {
-      const items = withoutDuplicates(entry[source], (item) => item.alternatives, server);
+      const items = withoutDuplicates(entry[source].filter(listed), (item) => item.alternatives, server);
       const signature = items.map(itemSignature).join("\u0002");
       if (showsSame(previous?.[source], { items, signature })) continue;
       this.collections[source].set(
@@ -785,7 +918,18 @@ class Diagnostics implements vscode.Disposable {
         action.command = {
           title: `Explain ${code}`,
           command: "opentide.diagnostics.explain",
-          arguments: [code],
+          arguments: [
+            code,
+            {
+              uri: document.uri.toString(),
+              message: diagnostic.message,
+              severity: SEVERITY_NAME.get(diagnostic.severity) ?? "info",
+              range: {
+                start: { line: diagnostic.range.start.line, character: diagnostic.range.start.character },
+                end: { line: diagnostic.range.end.line, character: diagnostic.range.end.character },
+              },
+            } satisfies ExplainedProblem,
+          ],
         };
         action.diagnostics = [diagnostic];
         actions.push(action);

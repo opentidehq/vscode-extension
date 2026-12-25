@@ -99,16 +99,33 @@ describe("welcome views across features", () => {
         ),
       );
     assert.deepEqual(offending, []);
-    for (const view of ["catalogue", "coverage", "platforms", "health"]) {
-      const shown = (contributes.viewsWelcome ?? []).filter(
-        (welcome) =>
-          welcome.view === `opentide.sidebar.${view}` &&
-          canShow(welcome.when, { ...restricted, "opentide.hasWorkspace": false }) &&
-          welcome.contents.includes("not an opentide repository yet"),
+    const shown = (contributes.viewsWelcome ?? []).filter(
+      (welcome) =>
+        welcome.view === "opentide.sidebar.catalogue" &&
+        canShow(welcome.when, { ...restricted, "opentide.hasWorkspace": false }) &&
+        welcome.contents.includes("not an opentide repository yet"),
+    );
+    assert.ok(shown.length > 0, "a welcome for a folder that is not a repository yet");
+    for (const welcome of shown)
+      assert.match(welcome.contents, /\(command:workbench\.trust\.manage\)/, welcome.when);
+  });
+
+  it("says a missing repository, runtime or trust once: only the Catalogue shows then", () => {
+    const views = contributes.views.opentide.filter((view) => view.id !== "opentide.sidebar.catalogue");
+    const usable = { workspaceFolderCount: 1, isWorkspaceTrusted: true, virtualWorkspace: false };
+    for (const view of views) {
+      if (view.id === "opentide.search.panel") continue;
+      assert.ok(canShow(view.when, usable), `${view.id} with a repository`);
+      assert.ok(!canShow(view.when, { ...usable, workspaceFolderCount: 0 }), `${view.id} without a folder`);
+      const none = { ...usable, "opentide.sidebar.noRepository": true };
+      assert.ok(!canShow(view.when, none), `${view.id} without a repository`);
+      if (view.id === "opentide.sidebar.relations") continue;
+      for (const key of ["opentide.sidebar.noRuntime", "opentide.sidebar.editorOnly"])
+        assert.ok(!canShow(view.when, { ...usable, [key]: true }), `${view.id} with ${key}`);
+      assert.ok(
+        !canShow(view.when, { ...usable, "opentide.sidebar.untrusted": true }),
+        `${view.id} untrusted`,
       );
-      assert.ok(shown.length > 0, `${view}: a welcome for a folder that is not a repository yet`);
-      for (const welcome of shown)
-        assert.match(welcome.contents, /\(command:workbench\.trust\.manage\)/, `${view}: ${welcome.when}`);
     }
   });
 });

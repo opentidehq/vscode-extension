@@ -5,7 +5,8 @@
 import cytoscape from "cytoscape";
 
 import { NODE_ACTION_LABELS, type NodeAction, nodeActions } from "../../src/features/graph/actions";
-import { canvasColor } from "../../src/features/graph/colors";
+import { type BoardGroup, boardLayout, ROW, TITLE, undetected } from "../../src/features/graph/board";
+import { blend, canvasColor } from "../../src/features/graph/colors";
 import { DetailsIndex, type NodeDetails } from "../../src/features/graph/details";
 import { ModelReceiver } from "../../src/features/graph/diff";
 import {
@@ -26,9 +27,20 @@ import {
   placeNear,
   withOverrides,
 } from "../../src/features/graph/expand";
-import { type ExportPalette, KIND_SHAPES, toMermaid, toSvg, truncate } from "../../src/features/graph/export";
+import { type ExportPalette, toMermaid, toSvg } from "../../src/features/graph/export";
 import { SelectionHistory, withoutGone } from "../../src/features/graph/history";
-import { bounds, largeView, layout, NODE_BOX, type Point, stabilize } from "../../src/features/graph/layout";
+import { fitLabel } from "../../src/features/graph/labels";
+import {
+  bounds,
+  CARD,
+  fittedLayout,
+  largeView,
+  layout,
+  NODE_BOX,
+  type Point,
+  stabilize,
+  VERTICAL_LIMIT,
+} from "../../src/features/graph/layout";
 import {
   describe,
   keptFocus,
@@ -72,7 +84,7 @@ import { PickButton } from "../panels-kit/pick";
 import { createChannel, vscodeApi } from "../shared/channel";
 import { paneContent, paneSkeleton } from "./detailsPane";
 import { CSS_ESCAPE, h, icon, iconButton, reducedMotion } from "./dom";
-import { glyphUri } from "./glyphs";
+import { kindIcon, kindSvg, kindUri } from "./glyphs";
 import { CSS } from "./styles";
 
 // ---------------------------------------------------------------------------------------------- setup
@@ -97,7 +109,11 @@ interface Persisted {
   details: boolean;
   /** The details pane's width as the user set it; 0: a third of the panel. */
   detailsWidth: number;
+  /** The overview on cards by ATT&CK tactic, or laid out by its links. */
+  arrange: Arrange;
 }
+
+type Arrange = "tactic" | "links";
 
 const DEFAULTS: Persisted = {
   // One hop plus the chain the focus serves: a rule shows its objective and threat.
@@ -107,6 +123,7 @@ const DEFAULTS: Persisted = {
   problemsOnly: false,
   details: true,
   detailsWidth: 0,
+  arrange: "tactic",
 };
 
 function restore(): Persisted {
@@ -123,6 +140,7 @@ function restore(): Persisted {
       typeof saved?.detailsWidth === "number" && Number.isFinite(saved.detailsWidth)
         ? Math.min(800, Math.max(0, saved.detailsWidth))
         : DEFAULTS.detailsWidth,
+    arrange: saved?.arrange === "links" ? "links" : DEFAULTS.arrange,
   };
 }
 
@@ -143,6 +161,12 @@ let view: GraphView = { nodes: [], edges: [], unknownFocus: [] };
 let lastKey = "";
 let lastIds = "";
 let positions = new Map<string, Point>();
+/** The overview's cards; empty in every other view. */
+let groups: readonly BoardGroup[] = [];
+/** The graph runs top to bottom: a small one in a panel too narrow for its columns. */
+let vertical = false;
+/** The threats of the model no rule detects. */
+let gaps: ReadonlySet<string> = new Set();
 let cy: cytoscape.Core | undefined;
 /** The canvas was made for a large view (textures while panning, no edges while zooming). */
 let cyLarge = false;
@@ -164,8 +188,7 @@ root.removeAttribute("role");
 
 const backButton = iconButton("arrow-left", "Back (Alt+Left)");
 const forwardButton = iconButton("arrow-right", "Forward (Alt+Right)");
-const targetIcon = icon("circle-large-outline");
-const targetState = h("span", { class: "follow-state", text: "Following" });
+const targetIcon = h("span", { class: "target-icon" });
 const targetName = h("span", { class: "name", text: "—", role: "button", tabindex: "0" });
 const pinButton = iconButton("pin", "Pin: stay on this object instead of following the editor", {
   pressed: false,
@@ -174,7 +197,6 @@ const target = h(
   "span",
   { class: "target", role: "group", "aria-label": "Graph target" },
   targetIcon,
-  targetState,
   targetName,
   pinButton,
 );
@@ -188,8 +210,8 @@ const modeButtons: Record<GraphMode, HTMLButtonElement> = {
   catalogue: h("button", {
     type: "button",
     "aria-pressed": "false",
-    text: "Catalogue",
-    title: "Every object",
+    text: "Overview",
+    title: "Every object, by ATT&CK tactic",
   }),
   chains: h("button", {
     type: "button",
@@ -221,6 +243,20 @@ const depthPick = new PickButton({
   },
 });
 depthPick.setItems(HOP_ITEMS);
+const arrangePick = new PickButton({
+  label: "Arrange",
+  title: "Arrange the objects",
+  placeHolder: "Arrange the objects",
+  onChange: (value) => {
+    settings.arrange = value === "links" ? "links" : "tactic";
+    save();
+    render({ fit: true });
+  },
+});
+arrangePick.setItems([
+  { value: "tactic", label: "By tactic" },
+  { value: "links", label: "By links" },
+]);
 const kindsBox = h("div", { role: "group", "aria-label": "Kinds of node to show" });
 const platformPick = new PickButton({
   label: "Platform",
@@ -272,29 +308,28 @@ const searchBox = h("input", {
 const searchCount = h("span", { class: "count", "aria-live": "polite" });
 const search = h("span", { class: "search" }, icon("search"), searchBox, searchCount);
 const fitButton = iconButton("screen-full", "Fit the graph to the panel (0)");
-const relayoutButton = iconButton("refresh", "Lay the graph out again");
-const listButton = iconButton("list-tree", "View as list", { pressed: false });
+const menuItem = (text: string, data: Record<string, string> = {}): HTMLButtonElement =>
+  h("button", { type: "button", class: "item", role: "menuitem", text, ...data });
+const relayoutButton = menuItem("Lay out again");
+const listButton = menuItem("View as list");
 const detailsButton = iconButton("layout-sidebar-right", "Show the details pane", { pressed: true });
 const exportPopup = h(
   "div",
   { class: "popup", role: "menu" },
-  h("button", { type: "button", class: "item", role: "menuitem", "data-format": "svg", text: "SVG…" }),
-  h("button", { type: "button", class: "item", role: "menuitem", "data-format": "png", text: "PNG…" }),
-  h("button", {
-    type: "button",
-    class: "item",
-    role: "menuitem",
-    "data-format": "mermaid",
-    text: "Mermaid…",
-  }),
+  listButton,
+  relayoutButton,
+  h("span", { class: "rule", role: "separator" }),
+  menuItem("Export as SVG…", { "data-format": "svg" }),
+  menuItem("Export as PNG…", { "data-format": "png" }),
+  menuItem("Export as Mermaid…", { "data-format": "mermaid" }),
 );
 const exportMenu = h(
   "details",
   { class: "menu right" },
   h(
     "summary",
-    { class: "icon-button", role: "button", "aria-label": "Export", title: "Export" },
-    icon("export"),
+    { class: "icon-button", role: "button", "aria-label": "More actions", title: "More actions" },
+    icon("ellipsis"),
   ),
   exportPopup,
 );
@@ -302,30 +337,32 @@ const exportMenu = h(
 const toolbar = h(
   "div",
   { class: "toolbar", role: "toolbar", "aria-label": "Graph" },
-  h("span", { class: "group", role: "group", "aria-label": "History" }, backButton, forwardButton),
-  h("span", { class: "group" }, target),
-  h("span", { class: "group", role: "group", "aria-label": "Scope" }, modeGroup, depthPick.element),
-  h("span", { class: "group" }, filtersMenu, search),
-  h("span", { class: "spacer" }),
   h(
     "span",
-    { class: "group", role: "group", "aria-label": "View" },
-    fitButton,
-    relayoutButton,
-    listButton,
-    detailsButton,
+    { class: "group", role: "group", "aria-label": "Scope" },
+    modeGroup,
+    depthPick.element,
+    arrangePick.element,
   ),
-  h("span", { class: "group" }, exportMenu),
+  h("span", { class: "group grow" }, search, filtersMenu),
+  h("span", { class: "group", role: "group", "aria-label": "View" }, fitButton, detailsButton, exportMenu),
 );
 const progress = h("div", { class: "progress", role: "progressbar", "aria-label": "Loading", hidden: false });
 const statusLine = h("div", { class: "status", role: "status", "aria-live": "polite" });
+const contextLine = h(
+  "div",
+  { class: "context" },
+  h("span", { class: "history", role: "group", "aria-label": "History" }, backButton, forwardButton),
+  target,
+  statusLine,
+);
 const canvas = h("div", {
   id: "canvas",
   tabindex: "0",
   role: "application",
   "aria-roledescription": "graph",
   "aria-label":
-    "Graph. Arrow keys move between nodes, Enter opens, Escape clears the selection, plus and minus expand or collapse the selected node (or zoom), 0 fits, Shift+F10 opens the node's menu. View as list reads it as a tree.",
+    "Graph. Arrow keys move between nodes, Enter opens, Escape clears the selection, plus and minus expand or collapse the selected node (or zoom, with none selected and in the overview), 0 fits, Shift+F10 opens the node's menu. View as list reads it as a tree.",
 });
 const list = h("ul", { id: "list", role: "tree", "aria-label": "Graph as a list", hidden: true });
 const stateBox = h("div", { class: "state", hidden: true });
@@ -352,25 +389,37 @@ const splitter = h("div", {
 const details = h("aside", { class: "details", "aria-label": "Details", tabindex: "-1" });
 const body = h("div", { class: "body" }, main, splitter, details);
 const legend = h("div", { class: "legend", "aria-label": "Legend" });
-root.append(toolbar, progress, statusLine, body, legend);
+root.append(toolbar, progress, contextLine, body, legend);
 
 function renderLegend(): void {
   const entry = (...children: (Node | string)[]): HTMLElement => h("span", { class: "entry" }, ...children);
+  // What is in view, and no more: a legend of things that are not there explains nothing.
+  const kinds = new Set(view.nodes.map((node) => node.kind));
+  const errors = view.nodes.some((node) => node.kind !== "missing" && hasErrors(node, problems));
   legend.replaceChildren(
-    entry(h("span", { class: "line out", "aria-hidden": "true" }), "→ out"),
-    entry(h("span", { class: "line in", "aria-hidden": "true" }), "← in"),
-    h("span", { class: "sep", "aria-hidden": "true" }),
-    ...ALL_KINDS.filter((kind) => kind !== "missing" && (settings.kinds.includes(kind) || mode === "chains"))
-      .filter((kind) => mode !== "chains" || kind === "threat")
-      .map((kind) => {
-        const visual = NODE_ICONS[kind];
-        const glyph = icon(visual.codicon);
-        glyph.style.color = `var(${themeVar(visual.themeColor)})`;
-        return entry(glyph, KIND_LABELS[kind]);
-      }),
-    h("span", { class: "sep", "aria-hidden": "true" }),
-    entry(h("span", { class: "line missing", "aria-hidden": "true" }), icon("warning", "error"), "missing"),
-    entry(h("span", { class: "error", "aria-hidden": "true", text: "✗" }), "has errors"),
+    ...ALL_KINDS.filter((kind) => kind !== "missing" && kinds.has(kind)).map((kind) => {
+      return entry(kindIcon(kind), KIND_LABELS[kind]);
+    }),
+    ...(view.nodes.some((node) => gaps.has(node.id))
+      ? [entry(h("span", { class: "gap-mark", "aria-hidden": "true" }), "Threat with no rule")]
+      : []),
+    ...(kinds.has("missing")
+      ? [
+          entry(
+            h("span", { class: "line missing", "aria-hidden": "true" }),
+            icon("warning", "error"),
+            "Missing reference",
+          ),
+        ]
+      : []),
+    ...(errors ? [entry(h("span", { class: "error", "aria-hidden": "true", text: "✗" }), "Has errors")] : []),
+    ...(view.edges.length > 0
+      ? [
+          h("span", { class: "sep", "aria-hidden": "true" }),
+          entry(h("span", { class: "line out", "aria-hidden": "true" }), "Links from the selected object"),
+          entry(h("span", { class: "line in", "aria-hidden": "true" }), "Links to it"),
+        ]
+      : []),
   );
 }
 
@@ -384,13 +433,9 @@ function renderKinds(): void {
           ? [...new Set([...settings.kinds, kind])]
           : settings.kinds.filter((known) => known !== kind);
         save();
-        renderLegend();
         render();
       });
-      const visual = NODE_ICONS[kind];
-      const glyph = icon(visual.codicon);
-      glyph.style.color = `var(${themeVar(visual.themeColor)})`;
-      return h("label", {}, box, glyph, KIND_LABELS[kind]);
+      return h("label", {}, box, kindIcon(kind), KIND_LABELS[kind]);
     }),
   );
 }
@@ -410,7 +455,6 @@ function cssVar(name: string): string {
 interface Palette extends ExportPalette {
   readonly focus: string;
   readonly match: string;
-  readonly muted: string;
   readonly out: string;
   readonly in: string;
   readonly contrast: string | undefined;
@@ -418,14 +462,21 @@ interface Palette extends ExportPalette {
 
 function palette(): Palette {
   const color = (name: string, fallback: string): string => canvasColor(cssVar(name), fallback).color;
+  const background = canvasColor(cssVar("--vscode-editor-background"), "#1e1e1e");
   const foreground = color("--vscode-editor-foreground", color("--vscode-foreground", "#888888"));
   const kinds = Object.fromEntries(
     ALL_KINDS.map((kind) => [kind, color(themeVar(NODE_ICONS[kind].themeColor), foreground)]),
   ) as Record<NodeKind, string>;
   const contrast = cssVar("--vscode-contrastBorder");
   return {
-    background: color("--vscode-editor-background", "#1e1e1e"),
+    background: background.color,
     foreground,
+    card: color("--vscode-editorWidget-background", color("--vscode-sideBar-background", "#252526")),
+    // Themes give this border an opacity; a card's line is as faint as the ones around it.
+    border: blend(
+      canvasColor(cssVar("--vscode-editorWidget-border") || cssVar("--vscode-panel-border"), "#80808059"),
+      background,
+    ),
     edge: color("--vscode-editorLineNumber-foreground", color("--vscode-descriptionForeground", foreground)),
     error: color("--vscode-errorForeground", "#f14c4c"),
     font: cssVar("--vscode-font-family") || "sans-serif",
@@ -439,32 +490,55 @@ function palette(): Palette {
   };
 }
 
+/** The text of a node's name: its size, and where it starts and ends on the card. */
+const FONT_SIZE = 12;
+const TITLE_SIZE = 15;
+const TITLE_SCALE = (TITLE_SIZE / FONT_SIZE) * 1.08;
+const TEXT_LEFT = 32;
+const TEXT_WIDTH = CARD.width - TEXT_LEFT - 10;
+
+/** Beyond this many nodes a canvas has no glyphs; the card's own outline says the kind then. */
+const LARGE_SHAPES: Readonly<Partial<Record<NodeKind, cytoscape.Css.NodeShape>>> = {
+  threat: "cut-rectangle",
+  objective: "round-rectangle",
+  signal: "round-tag",
+  technique: "barrel",
+  actor: "concave-hexagon",
+};
+
 function stylesheet(large: boolean): cytoscape.StylesheetJson {
   const colors = palette();
-  const border = colors.contrast ?? colors.background;
+  const border = colors.contrast ?? colors.border;
   const sheet: cytoscape.StylesheetJson = [
     {
       selector: "node",
       style: {
-        width: 24,
-        height: 24,
-        "background-color": colors.foreground,
-        "background-width": "62%",
-        "background-height": "62%",
-        "background-clip": "none",
-        "border-width": colors.contrast ? 2 : 1,
+        // A card: the kind's icon at the left, the name in the space beside it.
+        shape: "round-rectangle",
+        width: CARD.width,
+        height: CARD.height,
+        "background-color": colors.card,
+        "background-width": 16,
+        "background-height": 16,
+        "background-position-x": "10px",
+        "background-position-y": "50%",
+        "background-image-containment": "over",
+        "border-width": 1,
         "border-color": border,
         label: "data(display)",
         color: colors.foreground,
         "font-family": colors.font,
-        "font-size": 11,
-        "text-valign": "bottom",
-        "text-halign": "center",
-        "text-margin-y": 4,
-        // Labels come truncated (truncate()): Cytoscape's own ellipsis measures each label character by
-        // character, seconds of the first frame at 5,000 nodes. The tooltip has the full name.
-        "text-wrap": "none",
-        "min-zoomed-font-size": large ? 9 : 6,
+        "font-size": FONT_SIZE,
+        "line-height": 1.15,
+        "text-valign": "center",
+        "text-halign": "right",
+        "text-margin-x": TEXT_LEFT - CARD.width,
+        "text-justification": "left",
+        // Names come wrapped and cut (fitLabel): Cytoscape measures each label character by character,
+        // seconds of the first frame at 5,000 nodes. The tooltip has the full name.
+        "text-wrap": "wrap",
+        "text-max-width": "10000px",
+        "min-zoomed-font-size": large ? 9 : 5,
         "overlay-opacity": 0,
         "transition-property": "opacity",
         "transition-duration": 0,
@@ -472,18 +546,51 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
     },
     ...ALL_KINDS.map((kind) => {
       // Above 1,500 nodes the glyphs cost a draw each per frame and are too small to see: shapes only.
-      const glyph = large
-        ? undefined
-        : glyphUri(NODE_ICONS[kind].codicon, kind === "missing" ? colors.error : colors.background);
+      const glyph = large ? undefined : kindUri(kind, kind === "missing" ? colors.error : colors.kinds[kind]);
       return {
         selector: `node[kind = "${kind}"]`,
-        style: {
-          shape: KIND_SHAPES[kind] as cytoscape.Css.NodeShape,
-          "background-color": colors.kinds[kind],
-          ...(glyph ? { "background-image": glyph } : {}),
-        },
+        style: glyph
+          ? { "background-image": glyph }
+          : {
+              shape: LARGE_SHAPES[kind] ?? "rectangle",
+              "background-color": colors.kinds[kind],
+              "background-opacity": 0.3,
+            },
       };
     }),
+    // On the overview's cards an object is a row: its icon and one line of its name.
+    {
+      selector: "node.row",
+      style: {
+        height: ROW.height - 4,
+        ...(large ? {} : { "background-opacity": 0 }),
+        "border-width": 0,
+      },
+    },
+    { selector: "node.gap", style: { "background-image-opacity": 0.45, color: colors.muted } },
+    {
+      selector: "node.group",
+      style: {
+        shape: "round-rectangle",
+        "corner-radius": "8px",
+        width: "data(width)",
+        height: "data(height)",
+        "background-color": colors.card,
+        "background-opacity": 1,
+        "border-width": 1,
+        "border-color": border,
+        "font-size": TITLE_SIZE,
+        "font-weight": "bold",
+        "text-valign": "top",
+        "text-margin-x": (group: cytoscape.NodeSingular) => 14 - (group.data("width") as number),
+        "text-margin-y": 28,
+        "min-zoomed-font-size": 0,
+        "z-index": 0,
+        "z-index-compare": "manual",
+        // The card is the ground its rows stand on: a click on it zooms, nothing drags it.
+        "overlay-opacity": 0,
+      },
+    },
     {
       selector: 'node[kind = "missing"]',
       style: {
@@ -494,8 +601,8 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
         color: colors.error,
       },
     },
-    { selector: "node.error", style: { "border-width": 3, "border-color": colors.error } },
-    { selector: "node.focus", style: { "font-weight": "bold" } },
+    { selector: "node.error", style: { "border-width": 2, "border-color": colors.error } },
+    { selector: "node.focus", style: { "border-width": 2, "border-color": colors.focus } },
     {
       selector: "edge",
       style: {
@@ -504,7 +611,11 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
         "target-arrow-color": colors.edge,
         "target-arrow-shape": "triangle",
         "arrow-scale": 0.8,
-        "curve-style": large ? "straight" : "bezier",
+        // Left to right between columns, so an edge reads as a line from card to card.
+        "curve-style": large ? "straight" : "round-taxi",
+        "taxi-direction": "horizontal",
+        "taxi-radius": 8,
+        "taxi-turn": "50%",
         "font-family": colors.font,
         "font-size": 10,
         color: colors.muted,
@@ -516,20 +627,24 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
         "overlay-opacity": 0,
       },
     },
+    { selector: "edge.down", style: { "taxi-direction": "vertical" } },
     { selector: "edge.labelled", style: { label: "data(label)" } },
+    // The overview's links run from card to card across the whole board: only the pointed-at object's show.
+    { selector: "edge.quiet", style: { opacity: 0, events: "no", "curve-style": "bezier" } },
     {
       selector: "edge.missing",
       style: { "line-style": "dashed", "line-color": colors.error, "target-arrow-color": colors.error },
     },
     // In and out: the selected (or hovered) node's edges and neighbours, everything else dimmed.
     { selector: `.${DIM_CLASS}`, style: { opacity: 0.16 } },
+    { selector: `node.row.${DIM_CLASS}`, style: { opacity: 0.7 } },
+    { selector: `edge.quiet.${DIM_CLASS}`, style: { opacity: 0 } },
     {
       selector: "node.em-center",
       style: {
-        "outline-width": 3,
+        "outline-width": 2,
         "outline-color": colors.focus,
-        "outline-offset": 2,
-        "font-weight": "bold",
+        "outline-offset": 1,
         "z-index": 20,
       },
     },
@@ -560,6 +675,7 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
         "arrow-scale": 1.2,
         label: "data(label)",
         color: colors.foreground,
+        opacity: 1,
         "z-index": 10,
       },
     },
@@ -572,6 +688,7 @@ function stylesheet(large: boolean): cytoscape.StylesheetJson {
         "arrow-scale": 1.2,
         label: "data(label)",
         color: colors.foreground,
+        opacity: 1,
         "z-index": 10,
       },
     },
@@ -613,33 +730,50 @@ function ensureCanvas(large: boolean): cytoscape.Core {
     ...(large ? { pixelRatio: 1 } : {}),
     ...(viewport ?? {}),
   });
-  core.on("tap", "node", (event) => {
+  const onTitle = (event: cytoscape.EventObject): boolean => {
+    const box = event.target as cytoscape.NodeSingular;
+    return event.position.y < box.position("y") - box.height() / 2 + TITLE;
+  };
+  const isGroup = (event: cytoscape.EventObject): boolean =>
+    event.target !== core && (event.target as cytoscape.SingularElementArgument).hasClass("group");
+  core.on("tap", "node[kind]", (event) => {
     hideOverlays();
     select(event.target.id(), { center: false });
   });
-  core.on("dbltap", "node", (event) => {
+  core.on("dbltap", "node[kind]", (event) => {
     hideOverlays();
     channel.post("open", event.target.id());
   });
-  core.on("cxttap", "node", (event) => {
+  core.on("cxttap", "node[kind]", (event) => {
     select(event.target.id(), { center: false });
     showContextMenu(event.target.id(), event.renderedPosition);
   });
   core.on("tap", (event) => {
-    if (event.target === core) {
+    if (event.target === core || isGroup(event)) {
       hideOverlays();
       clearSelection();
     }
   });
-  core.on("mouseover", "node", (event) => {
+  core.on("dbltap", "node.group", (event) => zoomToGroup(event.target.id()));
+  // A card's title brings it closer, as a click on a heading would.
+  core.on("tap", "node.group", (event) => {
+    if (onTitle(event)) zoomToGroup(event.target.id());
+  });
+  core.on("mousemove", "node.group", (event) => {
+    canvas.style.cursor = onTitle(event) ? "zoom-in" : "";
+  });
+  core.on("mouseout", "node.group", () => {
+    canvas.style.cursor = "";
+  });
+  core.on("mouseover", "node[kind]", (event) => {
     hover(event.target.id());
     showTooltip(event.target.id(), event.renderedPosition);
   });
-  core.on("mouseout", "node", () => {
+  core.on("mouseout", "node[kind]", () => {
     tooltip.hidden = true;
     hover(undefined);
   });
-  core.on("dragfree", "node", (event) => {
+  core.on("dragfree", "node[kind]", (event) => {
     const node = event.target as cytoscape.NodeSingular;
     positions.set(node.id(), { ...node.position() });
   });
@@ -707,7 +841,8 @@ class Emphasis {
     const core = cy;
     if (!core) return;
     const generation = ++this.generation;
-    const all = core.elements().toArray();
+    // The cards behind the rows stay as they are.
+    const all = core.elements().not(".group").toArray();
     const run = (part: readonly cytoscape.SingularElementArgument[]): void => {
       core.batch(() => {
         for (const ele of part) ele.toggleClass(DIM_CLASS, this.dimmed && !this.applied.has(ele.id()));
@@ -730,6 +865,9 @@ class Emphasis {
 
 const emphasis = new Emphasis();
 
+/** Up to this many nodes the whole graph stays as legible as the selected node's neighbours. */
+const UNDIMMED_LIMIT = 20;
+
 /** Show the in/out emphasis of the hovered node, else the selected one. */
 function refreshEmphasis(): void {
   if (!cy || settings.list) return;
@@ -738,7 +876,11 @@ function refreshEmphasis(): void {
   const shown = id && cy.getElementById(id).nonempty() ? id : undefined;
   // A hover on a large view colours the neighbourhood without dimming the rest (that costs a frame).
   const small = view.nodes.length + view.edges.length <= DIM_LIMIT;
-  const dim = shown !== undefined && (small || hovered === undefined || selected !== undefined);
+  // A graph that is read whole needs no dimming: the coloured links say what is linked.
+  const dim =
+    shown !== undefined &&
+    view.nodes.length > UNDIMMED_LIMIT &&
+    (small || hovered === undefined || selected !== undefined);
   emphasis.apply(emphasisOf(viewIndex, shown), dim);
   performance.measure(hovered ? "graph:hover" : "graph:select", { start: started });
 }
@@ -764,15 +906,56 @@ function viewKey(): string {
     platform,
     status,
     problemsOnly: settings.problemsOnly,
+    arrange: settings.arrange,
   });
 }
+
+/** Whether the view can be a board of tactics: the overview, and more chains than a drawing can show. */
+const canBoard = (): boolean =>
+  mode === "catalogue" || (mode === "chains" && view.nodes.length > VERTICAL_LIMIT);
+const onBoard = (): boolean => settings.arrange === "tactic" && canBoard();
 
 function nodeErrors(): Set<string> {
   return new Set(view.nodes.filter((node) => hasErrors(node, problems)).map((node) => node.id));
 }
 
-/** The characters of a node's label on the canvas (about 150 px at 11 px). */
-const LABEL_LIMIT = 26;
+/** The width of a text in the cards' font. */
+let ruler: CanvasRenderingContext2D | null | undefined;
+let rulerFont = "";
+const measured = new Map<string, number>();
+function measure(text: string): number {
+  ruler ??= document.createElement("canvas").getContext("2d");
+  const font = `${FONT_SIZE}px ${cssVar("--vscode-font-family") || "sans-serif"}`;
+  if (ruler && rulerFont !== font) {
+    ruler.font = font;
+    rulerFont = font;
+    measured.clear();
+  }
+  let width = measured.get(text);
+  if (width === undefined) {
+    width = ruler?.measureText(text).width ?? text.length * 6.5;
+    measured.set(text, width);
+  }
+  return width;
+}
+
+/** Each name on the canvas, by the name and its lines: a redraw measures only the names that are new. */
+const labels = new Map<string, string>();
+function displayOf(node: GraphNode, error: boolean, lines: number): string {
+  const key = `${lines} ${error} ${node.label}`;
+  let display = labels.get(key);
+  if (display === undefined) {
+    display = fitLabel(`${error ? "✗ " : ""}${node.label}`, TEXT_WIDTH, lines, measure);
+    labels.set(key, display);
+  }
+  return display;
+}
+
+/** The longest title that fits a card. */
+function titleOf({ titles, width }: BoardGroup): string {
+  // The measure is the rows' font; a title is larger and bold.
+  return titles.find((title) => measure(title) * TITLE_SCALE <= width - 28) ?? titles.at(-1) ?? "";
+}
 
 /** At most this many new nodes join a drawn view beside their neighbours; more lay it out again. */
 const INCREMENTAL_LIMIT = 80;
@@ -798,8 +981,18 @@ function render(options: RenderOptions = {}): void {
   viewIndex = new Incidence(view.edges);
   const ids = `${view.nodes.map((n) => n.id).join("\n")}|${view.edges.map((e) => e.id).join("\n")}`;
   let grown: string[] = [];
-  if (!sameView || options.relayout) {
-    positions = layout(view.nodes, view.edges, mode);
+  const leftBoard = groups.length > 0 && !onBoard();
+  if (leftBoard) groups = [];
+  if (onBoard()) {
+    // Cheap at any size, and the same objects make the same board.
+    if (!sameView || options.relayout || ids !== lastIds) {
+      const board = boardLayout(view.nodes, canvasSize().width / canvasSize().height, gaps);
+      positions = board.positions;
+      groups = board.groups;
+    }
+    vertical = false;
+  } else if (!sameView || options.relayout || leftBoard || (vertical && ids !== lastIds)) {
+    ({ positions, vertical } = fittedLayout(view.nodes, view.edges, mode, canvasSize()));
   } else if (ids !== lastIds) {
     const added = view.nodes.filter((node) => !positions.has(node.id)).map((node) => node.id);
     for (const id of [...positions.keys()]) if (!nodesById.has(id)) positions.delete(id);
@@ -824,6 +1017,7 @@ function render(options: RenderOptions = {}): void {
 
   updateToolbar();
   updateStatus();
+  renderLegend();
   if (showEmptyFocus()) return;
   if (settings.list) renderList();
   else drawCanvas(!sameView || options.fit === true, grown, options.growFrom);
@@ -855,7 +1049,19 @@ function drawCanvas(fit: boolean, grown: readonly string[], growFrom: string | u
   core.resize();
   const errors = nodeErrors();
   const focusSet = new Set(focus);
-  const labelled = view.edges.length <= 300;
+  const board = groups.length > 0;
+  // What a link says is read on a small graph; on a large one, the pointed-at object's links say it.
+  const labelled = !board && view.edges.length <= 40;
+  const lines = board ? 1 : 2;
+  const nodeClasses = (node: GraphNode, error: boolean, focused: boolean): string =>
+    [
+      error ? "error" : "",
+      focused ? "focus" : "",
+      board ? "row" : "",
+      board && gaps.has(node.id) ? "gap" : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
   const grow = new Set(grown);
   const animate = grown.length > 0 && !reducedMotion();
   const added: string[] = [];
@@ -867,10 +1073,20 @@ function drawCanvas(fit: boolean, grown: readonly string[], growFrom: string | u
     core.elements().forEach((element) => {
       if (!wanted.has(element.id())) element.remove();
     });
+    for (const group of groups) {
+      const { id, x, y, width, height } = group;
+      fresh.push({
+        group: "nodes",
+        data: { id, display: titleOf(group), width, height },
+        position: { x, y },
+        classes: "group",
+        grabbable: false,
+      });
+    }
     for (const node of view.nodes) {
       const position = positions.get(node.id) ?? { x: 0, y: 0 };
       const error = errors.has(node.id) && node.kind !== "missing";
-      const display = truncate(`${error ? "✗ " : ""}${node.label}`, LABEL_LIMIT);
+      const display = displayOf(node, error, lines);
       const focused = mode === "focus" && focusSet.has(node.id);
       const existing = core.getElementById(node.id);
       if (existing.nonempty()) {
@@ -878,8 +1094,10 @@ function drawCanvas(fit: boolean, grown: readonly string[], growFrom: string | u
           existing.data({ display, kind: node.kind });
         const at = existing.position();
         if (at.x !== position.x || at.y !== position.y) existing.position(position);
-        if (existing.hasClass("error") !== error) existing.toggleClass("error", error);
-        if (existing.hasClass("focus") !== focused) existing.toggleClass("focus", focused);
+        const classes = nodeClasses(node, error, focused).split(" ");
+        for (const name of ["error", "focus", "row", "gap"])
+          if (existing.hasClass(name) !== classes.includes(name))
+            existing.toggleClass(name, classes.includes(name));
       } else {
         const start = animate && grow.has(node.id) && growFrom ? positions.get(growFrom) : undefined;
         added.push(node.id);
@@ -887,7 +1105,7 @@ function drawCanvas(fit: boolean, grown: readonly string[], growFrom: string | u
           group: "nodes",
           data: { id: node.id, display, kind: node.kind },
           position: { ...(start ?? position) },
-          classes: [error ? "error" : "", focused ? "focus" : ""].filter(Boolean).join(" "),
+          classes: nodeClasses(node, error, focused),
         });
       }
     }
@@ -897,12 +1115,21 @@ function drawCanvas(fit: boolean, grown: readonly string[], growFrom: string | u
       if (existing.nonempty()) {
         if (existing.data("label") !== label) existing.data({ label });
         if (existing.hasClass("labelled") !== labelled) existing.toggleClass("labelled", labelled);
+        if (existing.hasClass("quiet") !== board) existing.toggleClass("quiet", board);
+        if (existing.hasClass("down") !== vertical) existing.toggleClass("down", vertical);
       } else {
         added.push(edge.id);
         fresh.push({
           group: "edges",
           data: { id: edge.id, source: edge.source, target: edge.target, label },
-          classes: [edge.missing ? "missing" : "", labelled ? "labelled" : ""].filter(Boolean).join(" "),
+          classes: [
+            edge.missing ? "missing" : "",
+            labelled ? "labelled" : "",
+            board ? "quiet" : "",
+            vertical ? "down" : "",
+          ]
+            .filter(Boolean)
+            .join(" "),
         });
       }
     }
@@ -964,25 +1191,63 @@ function fitView(): void {
   autoFit = true;
   // From the laid-out positions, not Cytoscape's bounding box: that measures every label (a second at
   // 2,000 nodes). The box is padded for the labels under the nodes.
-  const box = bounds(
-    [...nodesById.keys()].map((id) => positions.get(id)).filter((p): p is Point => p !== undefined),
-  );
+  const box = groups.length
+    ? boundsOf(groups)
+    : bounds([...nodesById.keys()].map((id) => positions.get(id)).filter((p): p is Point => p !== undefined));
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   if (box.width === 0 || width === 0 || height === 0) return;
-  const padding = 30;
+  const padding = 16;
   // A small graph would be drawn huge: cap the zoom.
   const zoom = Math.max(
     cy.minZoom(),
-    Math.min(1.25, (width - 2 * padding) / box.width, (height - 2 * padding) / (box.height + 16)),
+    Math.min(1.1, (width - 2 * padding) / box.width, (height - 2 * padding) / box.height),
   );
   cy.viewport({
     zoom,
     pan: {
       x: width / 2 - (box.x + box.width / 2) * zoom,
-      y: height / 2 - (box.y + box.height / 2 + 8) * zoom,
+      y: height / 2 - (box.y + box.height / 2) * zoom,
     },
   });
+}
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The box around cards given by their centres. */
+function boundsOf(cards: readonly Box[]): Box {
+  const x = Math.min(...cards.map((c) => c.x - c.width / 2));
+  const y = Math.min(...cards.map((c) => c.y - c.height / 2));
+  return {
+    x,
+    y,
+    width: Math.max(...cards.map((c) => c.x + c.width / 2)) - x,
+    height: Math.max(...cards.map((c) => c.y + c.height / 2)) - y,
+  };
+}
+
+/** The canvas's size, also while a list or a message is in its place. */
+function canvasSize(): { width: number; height: number } {
+  return { width: main.clientWidth || 1200, height: main.clientHeight || 800 };
+}
+
+/** A tactic's card, as large as it reads well. */
+function zoomToGroup(id: string): void {
+  const group = groups.find((g) => g.id === id);
+  if (!cy || !group) return;
+  autoFit = false;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const zoom = Math.min(1.1, (width - 32) / group.width, Math.max(0.8, (height - 32) / group.height));
+  const top = Math.max(group.y - group.height / 2 - 16 / zoom, group.y - height / 2 / zoom);
+  const next = { zoom, pan: { x: width / 2 - group.x * zoom, y: -top * zoom } };
+  if (reducedMotion() || cyLarge) cy.viewport(next);
+  else cy.animate(next, { duration: 220, easing: "ease-out" });
 }
 
 let matches = new Set<string>();
@@ -1018,7 +1283,7 @@ function showEmptyFocus(): boolean {
       ...(total > 0
         ? [
             {
-              label: `Show the whole catalogue (${total} nodes)`,
+              label: `Show all ${total.toLocaleString("en")} objects`,
               run: () => setMode("catalogue"),
               secondary: unknown,
             },
@@ -1156,15 +1421,20 @@ function expandable(id: string): number {
   }).length;
 }
 
+/** The node that "+" or "−" would do something for. Placing them again must not bring dead buttons back. */
+let toolsFor: string | undefined;
+
 /** The "+" and "−" beside the selected node: what they would do (on selection and redraw). */
 function updateNodeTools(): void {
+  toolsFor = undefined;
+  nodeTools.hidden = true;
   const id = selected;
-  if (!cy || !id || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
-    nodeTools.hidden = true;
-    return;
-  }
+  // On the cards by tactic every object has its row, and the buttons would cover the rows beside it.
+  if (!cy || !id || groups.length > 0 || cy.getElementById(id).empty()) return;
   const more = expandable(id);
   const fewer = collapsibleNeighbours(viewIndex, id, new Set([...focus, id])).length;
+  if (more === 0 && fewer === 0) return;
+  toolsFor = id;
   expandButton.disabled = more === 0;
   collapseButton.disabled = fewer === 0;
   const moreLabel =
@@ -1179,14 +1449,14 @@ function updateNodeTools(): void {
 /** The "+" and "−" beside the selected node: where (on every pan and zoom, so no counting here). */
 function placeNodeTools(): void {
   const id = selected;
-  if (!cy || !id || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
+  if (!cy || !id || id !== toolsFor || settings.list || canvas.hidden || cy.getElementById(id).empty()) {
     nodeTools.hidden = true;
     return;
   }
   const box = cy.getElementById(id).renderedBoundingBox({ includeLabels: false });
   nodeTools.hidden = false;
-  nodeTools.style.left = `${Math.round(box.x2 + 6)}px`;
-  nodeTools.style.top = `${Math.round(box.y1 - 30)}px`;
+  nodeTools.style.left = `${Math.round(Math.min(box.x2 - 52, main.clientWidth - 64))}px`;
+  nodeTools.style.top = `${Math.round(Math.max(4, box.y1 - 30))}px`;
 }
 
 expandButton.addEventListener("click", () => {
@@ -1219,7 +1489,9 @@ function renderDetails(): void {
   const viewSettings = viewOptions();
   const hiddenBy =
     found && !nodesById.has(found.node.id) && !passesFilters(found.node, viewSettings)
-      ? `${KIND_LABELS[found.node.kind]} is filtered out, or this is not a rule the platform and status filters keep.`
+      ? mode === "chains" && found.node.kind !== "threat"
+        ? "Chains shows threats only."
+        : `${KIND_LABELS[found.node.kind]} is filtered out, or this is not a rule the platform and status filters keep.`
       : undefined;
   // Unchanged pane, unchanged DOM: a hover or a redraw must not move a keyboard user's place in it.
   const key = JSON.stringify([
@@ -1349,7 +1621,11 @@ new ResizeObserver(() => {
     if (!settings.detailsWidth) details.style.width = `${paneWidth()}px`;
     cy?.resize();
     // The panel opening beside the editor grows for a moment: keep a fitted view fitted.
-    if (autoFit && !canvas.hidden) fitView();
+    if (autoFit && !canvas.hidden) {
+      // What is laid out for its canvas is laid out again for its new shape.
+      if (onBoard() || view.nodes.length <= VERTICAL_LIMIT) render({ fit: true, relayout: true });
+      else fitView();
+    }
     placeNodeTools();
   });
 }).observe(main);
@@ -1499,14 +1775,8 @@ function renderList(): void {
     items.push(li);
     return li;
   };
-  const glyph = (kind: NodeKind): HTMLSpanElement => {
-    const visual = NODE_ICONS[kind];
-    const element = icon(visual.codicon);
-    element.style.color = `var(${themeVar(visual.themeColor)})`;
-    return element;
-  };
   const top = groups.map((group) =>
-    treeitem(listKey.group(group.kind), 1, [glyph(group.kind), group.label], group.label, "", () =>
+    treeitem(listKey.group(group.kind), 1, [kindIcon(group.kind), group.label], group.label, "", () =>
       group.nodes.map((entry) => {
         const { node } = entry;
         const problem = hasErrors(node, problems);
@@ -1514,7 +1784,7 @@ function renderList(): void {
         return treeitem(
           listKey.node(node.id),
           2,
-          [glyph(node.kind), h("span", { text: label })],
+          [kindIcon(node.kind), h("span", { text: label })],
           label,
           entry.description,
           entry.relations.length > 0
@@ -1535,7 +1805,7 @@ function renderList(): void {
                           listKey.link(node.id, relation, index),
                           4,
                           [
-                            glyph(item.missing ? "missing" : item.kind),
+                            kindIcon(item.missing ? "missing" : item.kind),
                             h("span", { class: item.missing ? "missing" : "", text: item.label }),
                           ],
                           item.label,
@@ -1829,12 +2099,13 @@ function updateToolbar(): void {
     modeButtons[kind].disabled = !ready;
   }
   depthPick.setValue(String(settings.depth));
-  depthPick.element.disabled = !ready || mode !== "focus";
+  depthPick.element.hidden = mode !== "focus";
+  depthPick.element.disabled = !ready;
+  arrangePick.setValue(settings.arrange);
+  arrangePick.element.hidden = !canBoard();
+  arrangePick.element.disabled = !ready;
   problemsBox.checked = settings.problemsOnly;
-  listButton.setAttribute("aria-pressed", String(settings.list));
-  const listLabel = settings.list ? "View as graph" : "View as list";
-  listButton.title = listLabel;
-  listButton.setAttribute("aria-label", listLabel);
+  listButton.textContent = settings.list ? "View as graph" : "View as list";
   detailsButton.setAttribute("aria-pressed", String(settings.details));
   const detailsLabel = settings.details ? "Hide the details pane" : "Show the details pane";
   detailsButton.title = detailsLabel;
@@ -1867,14 +2138,12 @@ function updateTarget(): void {
   const id = focus[0];
   const node = id ? detailsIndex?.node(id) : undefined;
   const more = mode === "focus" && focus.length > 1 ? ` +${focus.length - 1}` : "";
-  const name = node ? `${node.label}${more}` : "no object";
-  targetName.textContent = name;
+  targetName.textContent = node ? `${node.label}${more}` : "No object open";
+  targetName.classList.toggle("none", !node);
   targetName.title = node
     ? `${node.label}${node.path ? `\n${node.path}` : ""}\nClick to select it.`
     : "Open a Tide object in the editor to follow it.";
-  const visual = node ? NODE_ICONS[node.kind] : undefined;
-  targetIcon.className = `codicon codicon-${visual?.codicon ?? "type-hierarchy"}`;
-  targetState.textContent = following ? "Following" : "Pinned";
+  targetIcon.replaceChildren(node ? kindIcon(node.kind) : icon("type-hierarchy"));
   pinButton.setAttribute("aria-pressed", String(!following));
   pinButton
     .querySelector(".codicon")
@@ -1886,11 +2155,13 @@ function updateTarget(): void {
   pinButton.setAttribute("aria-label", pinLabel);
 }
 
+const plural = (count: number, word: string): string =>
+  `${count.toLocaleString("en")} ${word}${count === 1 ? "" : "s"}`;
+
 function updateStatus(): void {
   if (!data || !model || !mode) return;
   const parts: string[] = [];
-  if (mode === "focus") parts.push(`${settings.depth} ${settings.depth === 1 ? "hop" : "hops"}`);
-  parts.push(`${view.nodes.length} nodes, ${view.edges.length} edges`);
+  parts.push(plural(view.nodes.length, "object"), plural(view.edges.length, "link"));
   if (overrides.added.size + overrides.removed.size > 0)
     parts.push(`${overrides.added.size} expanded, ${overrides.removed.size} collapsed`);
   if (searchText.trim()) parts.push(matches.size === 1 ? "1 match" : `${matches.size} matches`);
@@ -1902,7 +2173,6 @@ function updateStatus(): void {
 
 function setMode(next: GraphMode): void {
   mode = next;
-  renderLegend();
   render({ fit: true });
 }
 
@@ -1923,7 +2193,6 @@ function clearFilters(): void {
   statusPick.setValue("");
   save();
   renderKinds();
-  renderLegend();
   render({ fit: true });
 }
 
@@ -1999,8 +2268,12 @@ searchBox.addEventListener("keydown", (event) => {
   if (first) focusOn([first]);
 });
 fitButton.addEventListener("click", fitView);
-relayoutButton.addEventListener("click", () => render({ fit: true, relayout: true }));
+relayoutButton.addEventListener("click", () => {
+  exportMenu.open = false;
+  render({ fit: true, relayout: true });
+});
 listButton.addEventListener("click", () => {
+  exportMenu.open = false;
   settings.list = !settings.list;
   save();
   render({ fit: true });
@@ -2018,7 +2291,7 @@ detailsButton.addEventListener("click", () => {
 });
 exportPopup.addEventListener("click", (event) => {
   const format = (event.target as HTMLElement).closest<HTMLElement>("[data-format]")?.dataset.format;
-  exportMenu.open = false;
+  if (format) exportMenu.open = false;
   if (format === "svg" || format === "png" || format === "mermaid") exportGraph(format);
 });
 for (const menu of [filtersMenu, exportMenu]) {
@@ -2042,13 +2315,13 @@ canvas.addEventListener("keydown", (event) => {
   if (direction && !event.altKey) {
     moveSelection(direction);
   } else if (event.key === "+" || event.key === "=") {
-    if (selected && nodesById.has(selected)) expand(selected);
+    if (selected && nodesById.has(selected) && groups.length === 0) expand(selected);
     else {
       autoFit = false;
       cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: center() });
     }
   } else if (event.key === "-" || event.key === "_") {
-    if (selected && nodesById.has(selected)) collapse(selected);
+    if (selected && nodesById.has(selected) && groups.length === 0) collapse(selected);
     else {
       autoFit = false;
       cy.zoom({ level: cy.zoom() / 1.25, renderedPosition: center() });
@@ -2135,14 +2408,24 @@ function exportGraph(format: ExportFormat): void {
     if (settings.list) renderList();
     return;
   }
+  const errors = nodeErrors();
   const current = new Map(positions);
-  cy?.nodes().forEach((node) => {
+  cy?.nodes("[kind]").forEach((node) => {
     current.set(node.id(), { ...node.position() });
   });
   channel.post("export", {
     format,
     data: toSvg(
-      { nodes: view.nodes, edges: view.edges, positions: current, errors: nodeErrors() },
+      {
+        nodes: view.nodes,
+        edges: view.edges,
+        positions: current,
+        errors,
+        label: (node) =>
+          displayOf(node, errors.has(node.id) && node.kind !== "missing", groups.length > 0 ? 1 : 2),
+        groups: groups.map((group) => ({ ...group, title: titleOf(group) })),
+        icon: kindSvg,
+      },
       colors,
       `opentide graph: ${data?.folder ?? ""}`,
     ),
@@ -2154,6 +2437,7 @@ function exportGraph(format: ExportFormat): void {
 function setModel(next: GraphModel): void {
   model = next;
   modelIndex = new Incidence(next.edges);
+  gaps = undetected(next.nodes, next.edges);
   detailsIndex = new DetailsIndex(next);
 }
 
@@ -2181,7 +2465,6 @@ channel.on("data", (next) => {
     case "model":
       setModel(received.model);
       if (received.first && !mode) mode = initialMode(received.model, focus.length > 0);
-      if (received.first) renderLegend();
       render({ fit: received.first });
   }
 });
@@ -2190,7 +2473,7 @@ channel.on("data", (next) => {
 let availableActions: readonly NodeAction[] = [];
 channel.on("actions", (next) => {
   availableActions = next;
-  // Show Relations in the details pane depends on them.
+  // Show Details in the pane depends on them.
   paneKey = "";
   renderDetails();
 });
@@ -2228,7 +2511,6 @@ channel.on("focus", (request) => {
   }
   focus = ids;
   mode = request.mode ?? "focus";
-  renderLegend();
   render({ fit: true });
   if (id) select(id, { center: false });
   if (settings.list && id) revealInList(id);

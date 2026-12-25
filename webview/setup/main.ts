@@ -280,14 +280,11 @@ function platformsStep(a: SetupAnswers, init: WizardInit): HTMLElement {
         }),
         " ",
         h("label", { attrs: { for: id }, text: p.label }),
-        p.enabled ? mount(badge("enabled", "muted")) : null,
+        p.enabled ? h("span", { class: "ot-hint", text: " already enabled" }) : null,
       ]),
+      h("td", { class: "muted", text: p.languages ?? "" }),
       h("td", { class: "can" }, [yes(p.canDeploy, "deploy")]),
-      h("td", { class: "can" }, [
-        p.canValidate
-          ? h("span", { text: p.languages ?? "" }, [mount(icon("check", "validates"))])
-          : yes(false, "validation"),
-      ]),
+      h("td", { class: "can" }, [yes(p.canValidate, "check on your tenant")]),
       h("td", { class: "can" }, [yes(p.canQuery, "query")]),
     ]);
   });
@@ -304,9 +301,10 @@ function platformsStep(a: SetupAnswers, init: WizardInit): HTMLElement {
       h("thead", {}, [
         h("tr", {}, [
           h("th", { text: "Platform", attrs: { scope: "col" } }),
-          h("th", { text: "Deploy", attrs: { scope: "col" } }),
-          h("th", { text: "Validate", attrs: { scope: "col" } }),
-          h("th", { text: "Query", attrs: { scope: "col" } }),
+          h("th", { text: "Checks offline", attrs: { scope: "col" } }),
+          h("th", { text: "Deploys", attrs: { scope: "col" } }),
+          h("th", { text: "Checks on your tenant", attrs: { scope: "col" } }),
+          h("th", { text: "Runs queries", attrs: { scope: "col" } }),
         ]),
       ]),
       h("tbody", {}, rows),
@@ -698,9 +696,13 @@ function footer(): HTMLElement {
         )
       : null;
   if (state.step < 5) {
-    const problems =
-      state.answers && state.init
-        ? validateAnswers(state.answers, state.init.mode).filter((p) => p.step - 1 === state.step)
+    // Once the step was left, or Review reached: a step just opened has nothing to fix yet.
+    const reviewed = state.visited.has(5);
+    const [problem] =
+      state.answers && state.init && (reviewed || state.attempted.has(state.step))
+        ? validateAnswers(state.answers, state.init.mode).filter(
+            (p) => p.step - 1 === state.step && (reviewed || !p.overall),
+          )
         : [];
     return h("footer", {}, [
       back,
@@ -716,12 +718,7 @@ function footer(): HTMLElement {
           },
         }),
       ),
-      problems.length
-        ? h("span", {
-            class: "footer-note",
-            text: `${problems.length} thing${problems.length === 1 ? "" : "s"} to fix on this step`,
-          })
-        : null,
+      problem ? h("span", { class: "footer-note", text: problem.message }) : null,
     ]);
   }
   const blocked = !state.review || state.review.problems.length > 0 || Boolean(state.review.error);
@@ -753,6 +750,7 @@ function footer(): HTMLElement {
   ]);
 }
 
+const promise = h("p", { class: "ot-hint", text: "Nothing is written until you review it and apply." });
 const stepsHost = h("div");
 const bodyHost = h("section", { class: "step-body" });
 const footerHost = h("div");
@@ -778,13 +776,15 @@ function renderChrome(): void {
       steps: states.map(({ step, state: s }, i) => ({
         id: String(step),
         label: STEP_NAMES[step] ?? "",
-        number: init.mode === "existing" ? i + 2 : i + 1,
+        number: i + 1,
         state: s,
         disabled: Boolean(state.progress && !state.progress.done) || Boolean(state.finished),
       })),
       onSelect: (id) => go(Number(id)),
     }),
   );
+  // Once applied, the steps and the promise that nothing is written yet are over.
+  promise.hidden = stepsHost.hidden = Boolean(state.finished);
   replace(footerHost, footer());
 }
 
@@ -815,11 +815,13 @@ function render(): void {
     replace(
       root,
       h("header", { class: "wizard-head" }, [
-        h("h1", { text: init.mode === "new" ? "Set up a detection repository" : "Add to this repository" }),
-        h("p", {
-          class: "ot-hint",
-          text: `In ${init.folderName}. Each step is an opentide setup flag; nothing is written until you apply.`,
+        h("h1", {
+          text:
+            init.mode === "new"
+              ? `Set up ${init.folderName} as a detection repository`
+              : `Add to ${init.folderName}`,
         }),
+        promise,
       ]),
       stepsHost,
       bodyHost,
@@ -871,7 +873,6 @@ table.platforms { border-collapse: collapse; margin-top: var(--ot-space-2); }
 table.platforms td, table.platforms th { padding: var(--ot-space-1) var(--ot-space-3); }
 table.platforms tr.on td:first-child { font-weight: 600; }
 table.platforms td.can { text-align: center; }
-table.platforms td .ot-tag { margin-left: var(--ot-space-2); }
 footer { display: flex; gap: var(--ot-space-2); align-items: center; margin-top: var(--ot-space-6); padding-top: var(--ot-space-3); border-top: 1px solid var(--ot-border); }
 .footer-note { color: var(--ot-warning); font-size: var(--ot-font-sm); }
 .review-step { margin: var(--ot-space-3) 0; }

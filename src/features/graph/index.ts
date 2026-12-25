@@ -63,8 +63,11 @@ class GraphPanel implements vscode.Disposable {
   /** The node (or, before the catalogue loads, the file) the graph is on. */
   private target: string | undefined;
   /** Follow the active editor, or pinned; the file awaited before the catalogue loads. */
-  private readonly follower = new EditorFollow<vscode.TextEditor>(FOLLOW_DELAY_MS, (editor) =>
-    this.follow(editor),
+  private readonly follower = new EditorFollow<vscode.TextEditor>(
+    FOLLOW_DELAY_MS,
+    (editor) => this.follow(editor),
+    undefined,
+    (a, b) => a.document === b.document,
   );
   private readonly disposables: vscode.Disposable[] = [];
 
@@ -122,11 +125,10 @@ class GraphPanel implements vscode.Disposable {
     }
     // An explicit request retargets the graph even when it is pinned; the pin then holds the new object,
     // and a follow still waiting for its delay must not move it on.
-    if (focus) this.follower.explicitRequest();
+    if (focus || file !== undefined) this.follower.explicitRequest(editor);
     if (focus?.ids[0]) this.target = focus.ids[0];
     if (focus) this.pendingFocus = focus;
-    else if (!this.pendingFocus && this.follower.following)
-      this.pendingFocus = this.editorFocus(vscode.window.activeTextEditor, false);
+    else if (!this.pendingFocus && this.follower.following) this.awaitEditor();
     const editorFile = vscode.window.activeTextEditor?.document.uri;
     const wanted = file ?? (editorFile?.scheme === "file" ? editorFile.fsPath : undefined);
     this.follower.awaitFile(
@@ -163,7 +165,7 @@ class GraphPanel implements vscode.Disposable {
     this.ready = false;
     this.opened = opened;
     opened.panel.title = this.title();
-    if (this.follower.following) this.pendingFocus = this.editorFocus(vscode.window.activeTextEditor, false);
+    if (this.follower.following) this.awaitEditor();
     this.wire(opened);
   }
 
@@ -179,10 +181,11 @@ class GraphPanel implements vscode.Disposable {
         this.ready = true;
         this.problemsSent.reset();
         this.modelSent.reset();
+        // Before the objects: the page opens on the one asked for, not on all of them first.
+        this.flushFocus();
         this.postData();
         this.postProblems();
         void opened.channel.post("follow", { following: this.follower.following });
-        this.flushFocus();
         void this.postActions(opened);
       }),
       channel.on("resync", () => {
@@ -246,15 +249,20 @@ class GraphPanel implements vscode.Disposable {
   }
 
   private flushFocus(): void {
-    if (!this.opened || !this.ready || !this.pendingFocus) return;
-    void this.opened.channel.post("focus", this.pendingFocus);
+    if (!this.opened || !this.ready) return;
+    const focus = this.pendingFocus;
     this.pendingFocus = undefined;
+    if (focus) void this.opened.channel.post("focus", focus);
+  }
+
+  /** The active editor's object is what the graph opens on. */
+  private awaitEditor(): void {
+    const focus = this.editorFocus(vscode.window.activeTextEditor, false);
+    if (focus) this.pendingFocus = focus;
   }
 
   private onCatalog(state: CatalogState): void {
     if (!this.opened || state.folder !== this.folder?.path) return;
-    this.postData();
-    this.postProblems();
     const awaited = state.catalog ? this.follower.takeAwaited() : undefined;
     if (awaited && state.catalog) {
       const { path, explicit } = awaited;
@@ -264,6 +272,8 @@ class GraphPanel implements vscode.Disposable {
         this.flushFocus();
       }
     }
+    this.postData();
+    this.postProblems();
   }
 
   /** The node of the object open in `editor`, as a focus request. */
@@ -283,8 +293,8 @@ class GraphPanel implements vscode.Disposable {
     if (folder?.path !== this.folder.path) return;
     const focus = this.editorFocus(editor, false);
     if (focus) {
-      this.target = focus.ids[0];
       this.pendingFocus = focus;
+      this.target = focus.ids[0];
       this.flushFocus();
     } else if (!this.state()?.catalog && editor.document.uri.scheme === "file") {
       // Before the catalogue loads: the file, focused once it arrives.
@@ -475,6 +485,13 @@ export default defineFeature({
           );
         }
         return graph.show(folder, id ? { ids: [id], explicit: true } : undefined, target.fsPath);
+      }),
+      ctx.status.addMenuItem({
+        label: "$(type-hierarchy) Graph",
+        description: "how threats, objectives and rules connect",
+        command: "opentide.graph.open",
+        order: 40,
+        when: () => ctx.folders.all.length > 0 && ctx.backend.availability().available,
       }),
     );
   },

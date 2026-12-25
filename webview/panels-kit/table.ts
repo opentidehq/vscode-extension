@@ -155,6 +155,7 @@ export class VirtualTable {
       columns.map((c) => c.name),
       (c, r) => this.model.text(r, c).length,
       rows.length,
+      { charWidth: this.charWidth() },
     );
     this.widths = columns.map((c, i) => this.chosenWidths.get(c.name) ?? guessed[i] ?? 120);
     const previous = this.pendingColumn ?? this.columnPick.value;
@@ -354,6 +355,17 @@ export class VirtualTable {
       announce(`${this.model.columns[index]?.name ?? "Column"} ${this.widths[index]} pixels wide`);
   }
 
+  /** A character of a cell in the user's editor font: with a guess, a timestamp was cut short. */
+  private charWidth(): number {
+    const probe = h("span", { class: "vt-td", text: "0".repeat(50) });
+    probe.style.cssText = "position: absolute; visibility: hidden; padding: 0";
+    this.body.append(probe);
+    const { width } = probe.getBoundingClientRect();
+    probe.remove();
+    // Nothing is laid out while the panel is hidden.
+    return width > 0 ? width / 50 : 7.5;
+  }
+
   /** Fit a column to its header and the visible cells. */
   private fit(index: number): void {
     const name = this.model.columns[index]?.name ?? "";
@@ -364,7 +376,7 @@ export class VirtualTable {
         return row === undefined ? 0 : this.model.text(row, index).length;
       },
       this.shown.length,
-      { sample: 500 },
+      { sample: 500, charWidth: this.charWidth() },
     );
     if (width) this.resize(index, width - (this.widths[index] ?? width));
   }

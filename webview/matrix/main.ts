@@ -2,9 +2,9 @@
 // The grid scrolls in both directions inside its own area, with the tactic headers sticky; a cell's hover
 // card names its top rules; a click lists them in the aside. A state update with the same layout patches
 // the cells in place (counts, shading) instead of rebuilding the grid.
+import { platformName } from "../../src/core/platformNames";
 import {
   button,
-  chip,
   emptyState,
   errorState,
   keyHint,
@@ -14,6 +14,7 @@ import {
   toolbar,
 } from "../../src/core/webview/kit/components";
 import { snapColumn } from "../../src/core/webview/kit/virtual";
+import type { VChild } from "../../src/core/webview/kit/vnode";
 import type {
   Cell,
   CellDetail,
@@ -25,7 +26,7 @@ import type {
 import { type MatrixProtocol, type MatrixState, webviewValidators } from "../../src/features/matrix/protocol";
 import { restoreUi, type UiState } from "../../src/features/matrix/uistate";
 import { addStyles, announce, h, mount, replace, setClass, setText } from "../panels-kit/dom";
-import { hideHoverCard, hoverCard } from "../panels-kit/menu";
+import { hideHoverCard, hoverCard, menuButton } from "../panels-kit/menu";
 import { PickButton } from "../panels-kit/pick";
 import { createChannel, vscodeApi } from "../shared/channel";
 
@@ -51,7 +52,6 @@ let cellsById = new Map<string, Cell>();
 
 // The regions, built once.
 const header = h("div");
-const filters = h("div");
 const progress = h("div", { class: "region-progress" });
 const legendRegion = h("div");
 const message = h("div");
@@ -92,7 +92,7 @@ let scrollRestored = false;
 const layout = h("div", { class: "layout" }, [scroller, aside]);
 const unknown = h("div");
 const placeholder = h("div");
-replace(root, header, filters, progress, legendRegion, message, placeholder, layout, unknown);
+replace(root, header, progress, message, placeholder, layout, unknown, legendRegion);
 
 channel.on("state", (next) => {
   state = next;
@@ -113,7 +113,7 @@ channel.on("focus", (technique) => {
   focusCell(focused);
 });
 
-replace(header, toolbar({ title: "ATT&CK coverage", context: [chip({ text: "Loading…", tone: "muted" })] }));
+replace(header, toolbar({ title: "ATT&CK coverage" }));
 replace(progress, progressBar({ active: true, label: "Reading the catalogue" }));
 layout.hidden = true;
 channel.post("ready", undefined);
@@ -128,7 +128,6 @@ function render(): void {
   );
   if (s.status !== "ready" || !s.view) {
     layout.hidden = true;
-    replace(filters);
     replace(legendRegion);
     replace(unknown);
     replace(message);
@@ -138,7 +137,6 @@ function render(): void {
   replace(placeholder);
   layout.hidden = false;
   const view = s.view;
-  renderFilters(s, view);
   replace(legendRegion, legend(s.filters));
   replace(message, s.message ? h("div", { class: "ot-callout warning", text: s.message }) : null);
   renderGrid(view, s.filters);
@@ -187,28 +185,22 @@ function notReady(s: MatrixState) {
   });
 }
 
+/** One row: what is covered, then what is shown of it, then the actions. */
 function renderHeader(s: MatrixState): void {
-  const view = s.view;
-  const context = [
-    s.folders.length > 1 ? pickFolder(s) : s.folder ? chip({ text: s.folder.name, icon: "folder" }) : null,
-    view
-      ? chip({
-          text: `${view.covered} of ${view.techniques} techniques covered`,
-          icon: "target",
-          tone: view.covered > 0 ? "ok" : "muted",
-          title: "Techniques (not sub-techniques) with at least one rule",
-        })
-      : null,
-    view ? chip({ text: `${view.rules} rule${view.rules === 1 ? "" : "s"}`, icon: "bell" }) : null,
-    s.refreshing ? h("span", { class: "ot-hint" }, [mount(spinner("Refreshing")), " refreshing"]) : null,
-  ];
+  const { view } = s;
+  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
   replace(
     header,
     toolbar({
-      title: "ATT&CK coverage",
-      context,
+      title: view ? `${view.covered} of ${view.techniques} techniques covered` : "ATT&CK coverage",
+      context: [
+        view ? h("span", { class: "ot-hint", text: `by ${plural(view.rules, "rule")}` }) : null,
+        s.folders.length > 1 ? pickFolder(s) : null,
+        s.refreshing ? h("span", { class: "ot-hint" }, [mount(spinner("Refreshing")), " refreshing"]) : null,
+      ],
       label: "Matrix",
       actions: [
+        ...(view && s.status === "ready" ? filters(s, view) : []),
         button({
           label: "Refresh",
           variant: "icon",
@@ -218,11 +210,11 @@ function renderHeader(s: MatrixState): void {
         }),
         s.features.navigator
           ? button({
-              label: "Export Navigator layer",
-              variant: "secondary",
+              label: "Export as an ATT&CK Navigator layer",
+              variant: "icon",
               icon: "export",
               focusKey: "navigator",
-              title: "opentide generate exports navigator",
+              title: "Export as an ATT&CK Navigator layer (opentide generate exports navigator)",
               onClick: () => channel.post("exportNavigator", undefined),
             })
           : null,
@@ -263,12 +255,10 @@ function select(
   value: string,
   options: readonly [string, string][],
   onChange: (value: string) => void,
-  disabled = false,
-) {
-  const name = label.trim();
+): HTMLElement {
   const pick = new PickButton({
-    label: name,
-    title: name,
+    label,
+    title: label,
     focusKey: `select:${label}`,
     onChange,
   });
@@ -276,33 +266,28 @@ function select(
     options.map(([v, text]) => ({ value: v, label: text })),
     value,
   );
-  pick.element.disabled = disabled;
-  return h("span", { class: "ot-pick-field" }, [label, pick.element]);
-}
-
-function toggle(label: string, checked: boolean, onChange: (checked: boolean) => void, title?: string) {
-  return h("label", { class: "toggle", ...(title ? { title } : {}) }, [
-    h("input", {
-      attrs: { type: "checkbox", checked, "data-focus": `toggle:${label}` },
-      on: { change: (event) => onChange((event.target as HTMLInputElement).checked) },
-    }),
-    label,
-  ]);
+  return pick.element;
 }
 
 /** The options, plus the filter's own value when the data lacks it, so the select shows what filters. */
-function withCurrent(values: readonly string[], current: string | undefined): [string, string][] {
-  const options = values.map((v): [string, string] => [v, v]);
-  if (current && !values.includes(current)) options.push([current, `${current} (not in this folder)`]);
+function withCurrent(
+  values: readonly string[],
+  current: string | undefined,
+  name: (value: string) => string = (value) => value,
+): [string, string][] {
+  const options = values.map((v): [string, string] => [v, name(v)]);
+  if (current && !values.includes(current)) options.push([current, `${name(current)} (not in this folder)`]);
   return options;
 }
 
-function renderFilters(s: MatrixState, view: MatrixView): void {
+/** What the grid shows: the layer, the platform (and tenant, when rules are deployed), a name to find. */
+function filters(s: MatrixState, view: MatrixView): VChild[] {
   const f = s.filters;
   // The find box keeps its element (and the caret) across renders.
   const find =
-    filters.querySelector<HTMLInputElement>("input[type=search]") ??
+    header.querySelector<HTMLInputElement>("input[type=search]") ??
     h("input", {
+      class: "find",
       attrs: {
         type: "search",
         placeholder: "Find technique",
@@ -318,64 +303,87 @@ function renderFilters(s: MatrixState, view: MatrixView): void {
       },
     });
   if (find.value !== ui.find) find.value = ui.find;
-  replace(
-    filters,
-    h("div", { class: "ot-bar", attrs: { role: "group", "aria-label": "Filters" } }, [
-      segmented({
-        name: "layer",
-        label: "Layer",
-        value: f.layer,
-        options: [
-          { value: "rules", label: "Rules", title: "Rules only" },
-          { value: "planned", label: "+ Planned", title: "Rules and objectives without rules" },
-          {
-            value: "unaddressed",
-            label: "+ Unaddressed",
-            title: "Rules, planned objectives and threats with no objective",
-          },
-        ],
-        onChange: (layer) => setFilters({ layer: layer as Layer }),
-      }),
-      select(
-        "Platform ",
-        f.platform ?? "",
-        [["", "All"], ...withCurrent(view.platforms, f.platform)],
-        (platform) => setFilters({ platform: platform || undefined }),
-      ),
-      select(
-        "Tenant ",
-        f.tenant ?? "",
-        [
-          ["", view.tenants.length ? "All" : "No deployments recorded"],
-          ...withCurrent(view.tenants, f.tenant),
-        ],
-        (tenant) => setFilters({ tenant: tenant || undefined }),
-        // A set filter must stay clearable, even with nothing to choose from.
-        view.tenants.length === 0 && !f.tenant,
-      ),
-      h("span", { class: "ot-divider", attrs: { "aria-hidden": "true" } }),
-      toggle(
-        "Exclude INERT",
-        f.excludeInert,
-        (excludeInert) => setFilters({ excludeInert }),
-        "Leave out rules whose blocks are all INERT (DESIGN and similar statuses)",
-      ),
-      toggle(
-        "Inherited",
-        f.inherited,
-        (inherited) => setFilters({ inherited }),
-        "Count techniques a rule inherits from its objective and threat. Off: only its own, as opentide info coverage counts",
-      ),
-      toggle("Hide empty", ui.hideEmpty, (hideEmpty) => {
-        ui.hideEmpty = hideEmpty;
-        persist();
-        if (state?.view) renderGrid(state.view, state.filters);
-      }),
-      h("span", { class: "ot-spacer" }),
-      find,
-    ]),
-  );
+  const name = (id: string) => platformName(id).short;
+  return [
+    find,
+    segmented({
+      name: "layer",
+      label: "Layer",
+      value: f.layer,
+      options: [
+        { value: "rules", label: "Rules", title: "Rules only" },
+        { value: "planned", label: "+ Planned", title: "Rules, and objectives no rule implements yet" },
+        {
+          value: "unaddressed",
+          label: "+ Unaddressed",
+          title: "Rules, planned objectives, and threats with no objective",
+        },
+      ],
+      onChange: (layer) => setFilters({ layer: layer as Layer }),
+    }),
+    select(
+      "Platform",
+      f.platform ?? "",
+      [["", "All platforms"], ...withCurrent(view.platforms, f.platform, name)],
+      (platform) => setFilters({ platform: platform || undefined }),
+    ),
+    // A set filter must stay clearable, even with nothing to choose from.
+    view.tenants.length > 0 || f.tenant
+      ? select(
+          "Tenant",
+          f.tenant ?? "",
+          [["", "All tenants"], ...withCurrent(view.tenants, f.tenant)],
+          (tenant) => setFilters({ tenant: tenant || undefined }),
+        )
+      : null,
+    viewMenu,
+  ];
 }
+
+const redraw = () => {
+  persist();
+  if (state?.view) renderGrid(state.view, state.filters);
+};
+
+/** What few change: kept out of the row, one click away. */
+const viewMenu = menuButton({
+  label: "View options",
+  icon: "settings",
+  variant: "icon",
+  focusKey: "view",
+  items: () => {
+    const f = state?.filters;
+    return [
+      {
+        label: "Hide techniques with nothing",
+        checked: ui.hideEmpty,
+        run: () => {
+          ui.hideEmpty = !ui.hideEmpty;
+          redraw();
+        },
+      },
+      {
+        label: "Show technique ids",
+        checked: ui.ids,
+        run: () => {
+          ui.ids = !ui.ids;
+          redraw();
+        },
+      },
+      "separator",
+      {
+        label: "Count techniques inherited from objectives and threats",
+        checked: f?.inherited === true,
+        run: () => setFilters({ inherited: !f?.inherited }),
+      },
+      {
+        label: "Leave out rules that are only INERT",
+        checked: f?.excludeInert === true,
+        run: () => setFilters({ excludeInert: !f?.excludeInert }),
+      },
+    ];
+  },
+});
 
 const LEVELS = [
   [1, "1"],
@@ -391,7 +399,7 @@ function legend(f: MatrixFilters): HTMLElement {
     [
       h("span", { class: "legend-item" }, [
         h("span", { class: "swatch gap", attrs: { "aria-hidden": "true" } }),
-        "gap (0)",
+        "No rule",
       ]),
       ...LEVELS.map(([level, text]) =>
         h("span", { class: "legend-item" }, [
@@ -402,16 +410,17 @@ function legend(f: MatrixFilters): HTMLElement {
       f.layer !== "rules"
         ? h("span", { class: "legend-item" }, [
             h("span", { class: "codicon codicon-clock planned" }),
-            "planned objective",
+            "Planned objective",
           ])
         : null,
       f.layer === "unaddressed"
         ? h("span", { class: "legend-item" }, [
             h("span", { class: "codicon codicon-warning unaddressed" }),
-            "unaddressed threat",
+            "Unaddressed threat",
           ])
         : null,
-      mount(keyHint("Arrows move · Enter lists rules · + / − sub-techniques · Shift+scroll pans")),
+      h("span", { class: "ot-spacer" }),
+      mount(keyHint("Enter lists the rules · + and − show sub-techniques")),
     ],
   );
 }
@@ -444,6 +453,7 @@ function visible(cells: readonly Cell[]): Cell[] {
  */
 function renderGrid(view: MatrixView, f: MatrixFilters): void {
   const columns = view.columns.map((column) => ({ column, cells: visible(column.cells) }));
+  setClass(matrixElement, "ids", ui.ids);
   const key = JSON.stringify([
     f.layer,
     columns.map(({ column, cells }) => [column.id, cells.map((c) => c.id)]),
@@ -551,7 +561,8 @@ function updateCell(element: HTMLElement, cell: Cell, f: MatrixFilters): void {
   element.setAttribute("aria-selected", detail?.id === cell.id ? "true" : "false");
   if (cell.subtechniques.length) element.setAttribute("aria-expanded", String(expanded));
   const count = element.querySelector(".count");
-  if (count) setText(count, String(cell.rules));
+  // A gap is what has no number: twelve zeros in a column hide the one that is not.
+  if (count) setText(count, cell.rules > 0 ? String(cell.rules) : "");
   const planned = element.querySelector<HTMLElement>(".planned");
   if (planned) {
     const show = f.layer !== "rules" && cell.planned > 0;
@@ -745,6 +756,7 @@ function onKey(event: KeyboardEvent): void {
       break;
     case "Escape":
       hideHoverCard();
+      if (detail) closeDetail();
       break;
     default:
       return;
@@ -774,36 +786,41 @@ function refList(title: string, refs: readonly ObjectRef[], empty_: string, icon
                   onClick: () => channel.post("open", ref.uuid),
                 }),
               ),
-              " ",
-              h("span", {
-                class: `ot-tag ${ref.via === "own" ? "" : "muted"}`,
-                text: ref.via === "own" ? "Technique" : "inherited",
-                title:
-                  ref.via === "own"
-                    ? "Names the technique itself"
-                    : "Inherits it from its objective or threat",
+              h("div", {
+                class: "ot-hint",
+                text: [...ref.statuses, ref.via === "inherited" ? "inherited" : ""]
+                  .filter(Boolean)
+                  .join(", "),
+                ...(ref.via === "inherited"
+                  ? {
+                      title:
+                        "Inherited: its objective or threat names the technique, the rule itself does not",
+                    }
+                  : {}),
               }),
-              ref.statuses.length ? h("div", { class: "ot-hint", text: ref.statuses.join(" · ") }) : null,
             ]),
           ),
         ),
   ]);
 }
 
+/** Close the list, and go back to its cell. */
+function closeDetail(): void {
+  detail = undefined;
+  renderDetail();
+  focusCell(focused);
+  channel.post("select", null);
+}
+aside.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeDetail();
+});
+
 function renderDetail(): void {
   if (!state) return;
   for (const cell of matrixElement.querySelectorAll(".cell.selected")) cell.classList.remove("selected");
-  if (!detail) {
-    replace(
-      aside,
-      emptyState({
-        icon: "target",
-        title: "Pick a technique",
-        body: "Click a cell, or press Enter on it, to list the rules that cover it.",
-      }),
-    );
-    return;
-  }
+  // The grid has the whole panel until a technique is picked.
+  aside.hidden = !detail;
+  if (!detail) return;
   const d = detail;
   // A technique under several tactics is selected in each.
   for (const selectedCell of matrixElement.querySelectorAll(`.cell[data-id="${CSS.escape(d.id)}"]`)) {
@@ -814,10 +831,13 @@ function renderDetail(): void {
   replace(
     aside,
     h("div", { class: "detail-head" }, [
-      h("div", { class: "mono muted", text: d.id }),
-      h("h2", { text: d.name }),
+      h("div", { class: "detail-name" }, [
+        h("h2", { text: d.name }),
+        h("div", { class: "mono muted", text: d.id }),
+      ]),
+      mount(button({ label: "Close", variant: "icon", icon: "close", onClick: closeDetail })),
     ]),
-    refList("Rules", d.rules, "No rule covers it: a gap.", "bell"),
+    refList("Rules", d.rules, "No rule covers it: a gap.", "shield"),
     f.layer !== "rules"
       ? refList("Planned objectives", d.planned, "No objective without rules names it.", "clock")
       : null,
@@ -852,16 +872,18 @@ function renderDetail(): void {
 
 addStyles(`
 .region-progress { margin: 0 calc(-1 * var(--ot-space-4)); }
-.toggle { display: inline-flex; gap: var(--ot-space-1); align-items: center; }
-.legend { display: flex; flex-wrap: wrap; gap: var(--ot-space-1) var(--ot-space-3); align-items: center; margin: var(--ot-space-1) 0 var(--ot-space-2);
+.find { width: 11em; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--ot-space-1) var(--ot-space-3); align-items: center; padding: var(--ot-space-1) 0;
   color: var(--ot-muted); font-size: var(--ot-font-sm); }
+.legend .ot-spacer { flex: 1; }
 .legend-item { display: inline-flex; gap: var(--ot-space-1); align-items: center; }
 #root { display: flex; flex-direction: column; height: calc(100vh - var(--ot-space-4)); }
-.layout { display: flex; gap: var(--ot-space-3); align-items: stretch; flex: 1; min-height: 320px; }
-.matrix-scroll { flex: 1; min-width: 0; overflow: auto; border: 1px solid var(--ot-border); border-radius: var(--ot-radius-2);
+.layout { display: flex; align-items: stretch; flex: 1; min-height: 240px; margin: 0 calc(-1 * var(--ot-space-4)); border-bottom: 1px solid var(--ot-border); }
+.matrix-scroll { flex: 1; min-width: 0; overflow: auto;
   scroll-padding: 40px 4px 8px 4px; }
-.matrix { display: flex; gap: var(--ot-space-1); padding: 0 var(--ot-space-1) var(--ot-space-2); width: max-content; }
-.column { display: flex; flex-direction: column; gap: 3px; width: 168px; }
+.matrix { display: flex; gap: var(--ot-space-2); padding: 0 var(--ot-space-4) var(--ot-space-2); width: max-content; min-width: 100%; box-sizing: border-box; }
+.column { display: flex; flex-direction: column; gap: 2px; flex: 1 0 148px; width: 148px; min-width: 0; }
+.matrix.ids .column { flex-basis: 184px; width: 184px; }
 .ot-kit .column-title { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 1fr auto; gap: 2px var(--ot-space-1);
   margin: 0 0 var(--ot-space-1); padding: var(--ot-space-1) 2px; font-size: var(--ot-font-sm);
   background: var(--vscode-editor-background); border-bottom: 1px solid var(--ot-border); }
@@ -869,25 +891,27 @@ addStyles(`
 .column-count { color: var(--ot-muted); font-weight: normal; font-variant-numeric: tabular-nums; }
 .column-bar { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--ot-border); overflow: hidden; }
 .column-fill { display: block; height: 100%; background: var(--vscode-charts-green); }
-.cell { display: grid; grid-template-columns: 1fr auto; gap: 0 var(--ot-space-1); padding: 3px 5px; border-radius: var(--ot-radius-1);
-  cursor: pointer; border: 1px solid var(--ot-border); font-size: var(--ot-font-sm); line-height: 1.25; min-height: 34px; box-sizing: border-box; }
+.cell { display: flex; align-items: center; gap: var(--ot-space-1); padding: 0 var(--ot-space-1) 0 6px; border-radius: var(--ot-radius-1);
+  cursor: pointer; border: 1px solid transparent; font-size: var(--ot-font-sm); height: 22px; box-sizing: border-box; }
 .cell:hover { border-color: var(--ot-focus); }
 .cell:focus-visible { outline: 2px solid var(--ot-focus); outline-offset: 1px; }
 .cell.selected { outline: 2px solid var(--ot-focus); outline-offset: -1px; }
 .cell.sub { margin-left: 10px; }
-.cell-id { grid-column: 1; font-family: var(--vscode-editor-font-family); font-size: var(--ot-font-xs); color: var(--ot-muted); }
-.cell-name { grid-column: 1; overflow: hidden; text-overflow: ellipsis; }
-.cell-counts { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.cell-id { display: none; flex: 0 0 auto; font-family: var(--vscode-editor-font-family); font-size: var(--ot-font-xs); color: var(--ot-muted); }
+.matrix.ids .cell-id { display: inline; }
+.cell-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cell-counts { flex: 0 0 auto; display: flex; align-items: center; gap: var(--ot-space-1); }
 .count { font-weight: 600; font-variant-numeric: tabular-nums; }
 .cell .expand { padding: 0 4px; min-height: 0; font-size: var(--ot-font-xs); line-height: 14px; border-radius: var(--ot-radius-1);
-  color: var(--ot-muted); background: transparent; border: 1px solid var(--ot-border); }
-.cell .expand:hover { color: var(--vscode-foreground); background: var(--ot-hover); }
-.cell.gap, .swatch.gap { border-style: dashed;
-  background: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--ot-border) 60%, transparent) 4px 5px); }
+  color: inherit; opacity: 0.65; background: transparent; border: 1px solid transparent; }
+.cell .expand:hover { opacity: 1; border-color: currentcolor; }
+.cell.gap { color: var(--ot-muted); }
+.cell.gap, .swatch.gap { background: color-mix(in srgb, var(--ot-border) 28%, transparent); }
 .level-1 { background: color-mix(in srgb, var(--vscode-charts-green) 18%, var(--vscode-editor-background)); }
 .level-2 { background: color-mix(in srgb, var(--vscode-charts-green) 34%, var(--vscode-editor-background)); }
 .level-3 { background: color-mix(in srgb, var(--vscode-charts-green) 52%, var(--vscode-editor-background)); }
-.level-4 { background: color-mix(in srgb, var(--vscode-charts-green) 70%, var(--vscode-editor-background)); border-width: 2px; }
+.level-4 { background: color-mix(in srgb, var(--vscode-charts-green) 70%, var(--vscode-editor-background)); }
+.vscode-high-contrast .cell.gap { border: 1px dashed var(--ot-border); }
 .vscode-high-contrast .cell.level-1 { border-width: 1px; border-color: var(--vscode-charts-green); }
 .vscode-high-contrast .cell.level-2, .vscode-high-contrast .cell.level-3 { border-width: 2px; border-color: var(--vscode-charts-green); }
 .vscode-high-contrast .cell.level-4 { border-width: 3px; border-color: var(--vscode-charts-green); }
@@ -899,9 +923,12 @@ addStyles(`
 .planned { color: var(--vscode-charts-yellow); }
 .unaddressed { color: var(--ot-error); font-weight: 600; }
 .swatch { display: inline-block; width: 16px; height: 12px; border-radius: 2px; border: 1px solid var(--ot-border); box-sizing: border-box; }
-.detail { flex: 0 0 300px; overflow: auto; border: 1px solid var(--ot-border); border-radius: var(--ot-radius-2); padding: var(--ot-space-2) var(--ot-space-3); }
-.detail .ot-state { margin: var(--ot-space-6) auto; }
-.detail-head h2 { margin: 2px 0 var(--ot-space-2); }
+.detail { flex: 0 0 300px; overflow: auto; border-left: 1px solid var(--ot-border); padding: var(--ot-space-2) var(--ot-space-3);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background)); }
+.detail-head { display: flex; align-items: flex-start; gap: var(--ot-space-2); margin-bottom: var(--ot-space-2); }
+.detail-name { flex: 1; min-width: 0; }
+.detail-head h2 { margin: 0; }
+[hidden] { display: none !important; }
 .refs-section h3 { display: flex; align-items: center; gap: var(--ot-space-1); }
 .refs { list-style: none; padding: 0; margin: 0; }
 .refs li { margin: var(--ot-space-1) 0; }
@@ -910,8 +937,8 @@ addStyles(`
 .card-gap { color: var(--ot-muted); }
 .card-rules { margin: var(--ot-space-1) 0; padding-left: 18px; }
 .matrix-skeleton { display: flex; gap: var(--ot-space-1); flex: 1; overflow: hidden; }
-.skeleton-column { display: flex; flex-direction: column; gap: 3px; width: 168px; }
-.skeleton-cell { height: 34px; border-radius: 2px; background: var(--ot-border); opacity: 0.35; animation: ot-pulse 1.4s ease-in-out infinite; }
+.skeleton-column { display: flex; flex-direction: column; gap: 2px; width: 148px; }
+.skeleton-cell { height: 22px; border-radius: 2px; background: var(--ot-border); opacity: 0.35; animation: ot-pulse 1.4s ease-in-out infinite; }
 @media (max-width: 720px) { #root { height: auto; } .layout { flex-direction: column; flex: none; } .matrix-scroll { height: 55vh; flex: none; }
-  .detail { flex: none; max-height: 45vh; } }
+  .detail { flex: none; max-height: 45vh; border-left: none; border-top: 1px solid var(--ot-border); } }
 `);

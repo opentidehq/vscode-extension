@@ -1,4 +1,4 @@
-// The opentide sidebar (SPEC §9, #15): Catalogue, Coverage, Platforms & tenants, Health, Activity.
+// The opentide sidebar (SPEC §9, #15): Catalogue, Details, Coverage, Platforms & tenants, Health, Activity.
 // Glue only: the models are the vscode-free modules next to this file.
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -10,6 +10,7 @@ import type { RunResult } from "../../core/backend/backend";
 import { BackendError } from "../../core/backend/types";
 import type { FeatureContext } from "../../core/context";
 import { defineFeature } from "../../core/feature";
+import { platformFlag, platformName, platformToml } from "../../core/platformNames";
 import {
   type Handover,
   newObjectHandover,
@@ -22,6 +23,7 @@ import {
 import { activityNodes, rerunPlan, runningCount } from "./activity";
 import {
   buildCatalogue,
+  DEFAULT_GROUP_BY,
   GROUP_BY_LABELS,
   type GroupBy,
   isEmptyRepository,
@@ -41,7 +43,6 @@ import {
 } from "./health";
 import { debounce, Loader } from "./loader";
 import type { NodeRef, TreeNode } from "./node";
-import { platformFlag, platformName, platformToml } from "./platformNames";
 import {
   type PlatformInfo,
   parsePlatforms,
@@ -115,11 +116,11 @@ export default defineFeature({
 
 class Sidebar implements vscode.Disposable {
   private readonly disposables: vscode.Disposable[] = [];
-  private readonly catalogue = new NodeTree(VIEWS.catalogue);
-  private readonly coverage = new NodeTree(VIEWS.coverage);
-  private readonly platforms = new NodeTree(VIEWS.platforms);
-  private readonly health = new NodeTree(VIEWS.health);
-  private readonly activity = new NodeTree(VIEWS.activity);
+  private readonly catalogue = new NodeTree(VIEWS.catalogue, "Catalogue");
+  private readonly coverage = new NodeTree(VIEWS.coverage, "Coverage");
+  private readonly platforms = new NodeTree(VIEWS.platforms, "Platforms & Tenants");
+  private readonly health = new NodeTree(VIEWS.health, "Health");
+  private readonly activity = new NodeTree(VIEWS.activity, "Activity");
   private groupBy: GroupBy;
   private filter: string | undefined;
   private healthOnline = false;
@@ -129,7 +130,7 @@ class Sidebar implements vscode.Disposable {
 
   constructor(private readonly ctx: FeatureContext) {
     const stored = ctx.extension.workspaceState.get<string>(GROUP_BY_KEY);
-    this.groupBy = stored && stored in GROUP_BY_LABELS ? (stored as GroupBy) : "chain";
+    this.groupBy = stored && stored in GROUP_BY_LABELS ? (stored as GroupBy) : DEFAULT_GROUP_BY;
     this.platformsLoader = new Loader<readonly FolderResult<PlatformsValue>[]>({
       isVisible: () => this.platforms.view.visible,
       load: () => this.forEachFolder((folder) => this.loadPlatforms(folder)),
@@ -299,14 +300,14 @@ class Sidebar implements vscode.Disposable {
         nodes: (checks, folder, prefix) => healthNodes(checks, folder, prefix),
         extra: (results) => {
           const summary = summarize(results.flatMap((r) => r.value ?? []));
-          const attention = summary.failed + summary.warnings;
           return {
             description: summaryText(summary),
-            ...(attention > 0
+            // The number on the opentide icon is for what is broken: a warning waits in the view.
+            ...(summary.failed > 0
               ? {
                   badge: {
-                    value: attention,
-                    tooltip: `${summary.failed} failed, ${summary.warnings} warnings`,
+                    value: summary.failed,
+                    tooltip: `${summary.failed} health check${summary.failed === 1 ? "" : "s"} failed`,
                   },
                 }
               : {}),
@@ -344,6 +345,13 @@ class Sidebar implements vscode.Disposable {
       resolved && !availability.available && availability.code === "editor-only",
     );
     setContext("opentide.sidebar.filtered", Boolean(this.filter));
+    // Named for the exception: until the extension runs the keys are unset, and the views are laid out as for a
+    // trusted repository. A view that only appeared later (VS Code's own `isWorkspaceTrusted` comes seconds
+    // after the first layout) would move the others, and open at a fraction of its size.
+    setContext("opentide.sidebar.untrusted", !this.ctx.trust.isTrusted);
+    void this.ctx.folders
+      .ready()
+      .then(() => setContext("opentide.sidebar.noRepository", this.ctx.folders.all.length === 0));
   }
 
   // ── events ──────────────────────────────────────────────────────────────────────────────────────────
@@ -405,9 +413,18 @@ class Sidebar implements vscode.Disposable {
         }
       }),
       ctx.status.addMenuItem({
-        label: "$(heart) Show health (doctor)",
+        label: "$(heart) Health checks",
+        description: "opentide doctor",
         command: `${VIEWS.health}.focus`,
-        order: 60,
+        order: 100,
+        when: () => this.availability().available,
+      }),
+      ctx.status.addMenuItem({
+        label: "$(history) Recent commands",
+        description: "every opentide command the extension ran",
+        command: `${VIEWS.activity}.focus`,
+        order: 101,
+        when: () => this.availability().available,
       }),
     );
   }

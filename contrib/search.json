@@ -3,7 +3,7 @@
     "commands": [
       {
         "command": "opentide.search.open",
-        "title": "Find Detection\u2026",
+        "title": "Find Detection…",
         "category": "opentide",
         "icon": "$(search)"
       },
@@ -15,7 +15,7 @@
       },
       {
         "command": "opentide.search.editQuery",
-        "title": "Search\u2026",
+        "title": "Search…",
         "category": "opentide",
         "icon": "$(search)"
       },
@@ -26,6 +26,12 @@
         "icon": "$(clear-all)"
       },
       {
+        "command": "opentide.search.closePanel",
+        "title": "Close Search Panel",
+        "category": "opentide",
+        "icon": "$(close)"
+      },
+      {
         "command": "opentide.search.refreshPanel",
         "title": "Refresh Search",
         "category": "opentide",
@@ -33,7 +39,7 @@
       },
       {
         "command": "opentide.search.saveSearch",
-        "title": "Save Search\u2026",
+        "title": "Save Search…",
         "category": "opentide",
         "icon": "$(save)"
       },
@@ -118,19 +124,23 @@
         },
         {
           "command": "opentide.search.saveSearch",
-          "when": "opentide.search.hasQuery && !virtualWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.search.validate",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
         },
         {
           "command": "opentide.search.showInGraph",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog"
+          "when": "false"
         },
         {
           "command": "opentide.search.previewDeploy",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.closePanel",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -153,6 +163,11 @@
           "command": "opentide.search.refreshPanel",
           "when": "view == opentide.search.panel",
           "group": "navigation@4"
+        },
+        {
+          "command": "opentide.search.closePanel",
+          "when": "view == opentide.search.panel",
+          "group": "navigation@5"
         },
         {
           "command": "opentide.search.validate",
@@ -218,8 +233,8 @@
           "name": "Search",
           "contextualTitle": "opentide",
           "icon": "$(search)",
-          "visibility": "collapsed",
-          "when": "!virtualWorkspace"
+          "when": "opentide.search.panelOpen && !virtualWorkspace",
+          "initialSize": 700
         }
       ]
     },
@@ -232,7 +247,7 @@
       {
         "view": "opentide.search.panel",
         "when": "workspaceFolderCount > 0 && isWorkspaceTrusted",
-        "contents": "Search the catalogue with the filters of Find Detection, then narrow it down by type, platform, status or technique, and validate, graph or preview the deploy of many results at once.\n[Search\u2026](command:opentide.search.editQuery)"
+        "contents": "Search the catalogue with the filters of Find Detection, then narrow it down by type, platform, status or technique, and validate, graph or preview the deploy of many results at once.\n[Search…](command:opentide.search.editQuery)"
       },
       {
         "view": "opentide.search.panel",

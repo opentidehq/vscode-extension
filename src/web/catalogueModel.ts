@@ -195,9 +195,9 @@ export class WebIndex {
   /** Threats, objectives and rules, each in its group (Group By: Type). */
   byType(): WebNode[] {
     const groups: [Family, string][] = [
-      ["threat", "Threats"],
-      ["objective", "Objectives"],
       ["rule", "Rules"],
+      ["objective", "Objectives"],
+      ["threat", "Threats"],
       ["other", "Other objects"],
     ];
     return groups.flatMap(([family, label]) => {

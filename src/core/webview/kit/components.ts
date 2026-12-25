@@ -270,8 +270,9 @@ export function emptyState(spec: {
  * than one primary button.
  */
 export function errorState(spec: {
-  readonly title: string;
-  readonly body?: string;
+  /** Text, or pieces of it (kit/code.ts `messageText`). */
+  readonly title: string | readonly VChild[];
+  readonly body?: string | readonly VChild[];
   readonly code?: string;
   readonly action?: ActionSpec;
   readonly secondary?: readonly ActionSpec[];
@@ -283,8 +284,10 @@ export function errorState(spec: {
   ];
   return v("section", { class: "ot-state error", attrs: { role: "alert" } }, [
     icon("error", undefined, "ot-state-icon"),
-    v("h2", { class: "ot-state-title", text: spec.title }),
-    spec.body ? v("p", { class: "ot-state-body", text: spec.body }) : null,
+    v("h2", { class: "ot-state-title" }, typeof spec.title === "string" ? [spec.title] : spec.title),
+    spec.body
+      ? v("p", { class: "ot-state-body" }, typeof spec.body === "string" ? [spec.body] : spec.body)
+      : null,
     spec.code ? v("code", { class: "ot-state-code", text: spec.code }) : null,
     actions(spec.action, secondary),
   ]);

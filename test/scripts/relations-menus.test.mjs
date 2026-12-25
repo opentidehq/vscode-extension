@@ -1,4 +1,4 @@
-// The Relations view and the relation entry points in the manifest: where the view sits, which actions
+// The Details view and the relation entry points in the manifest: where the view sits, which actions
 // each object row has in every sidebar view, and the when clauses that keep the editor entries on Tide
 // YAML and the pin and unpin buttons apart.
 import * as assert from "node:assert/strict";
@@ -20,19 +20,14 @@ const inlineOn = (view) =>
     .sort((a, b) => a.group.localeCompare(b.group))
     .map((m) => m.command);
 
-describe("the Relations view in the manifest", () => {
+describe("the Details view in the manifest", () => {
   it("sits right under the Catalogue", () => {
     const ids = views.opentide.map((v) => v.id);
     assert.equal(ids.indexOf(RELATIONS), ids.indexOf("opentide.sidebar.catalogue") + 1);
   });
 
-  it("gives object rows the same inline actions in the Catalogue, Coverage and Relations", () => {
-    const expected = [
-      "opentide.relations.openToSide",
-      "opentide.relations.show",
-      "opentide.sidebar.showInGraph",
-      "opentide.sidebar.validate",
-    ];
+  it("gives object rows the same inline actions in the Catalogue, Coverage and Details: two, the rest on a right click", () => {
+    const expected = ["opentide.sidebar.showInGraph", "opentide.relations.openToSide"];
     for (const view of OBJECT_VIEWS) assert.deepEqual(inlineOn(view), expected, view);
   });
 
@@ -53,7 +48,7 @@ describe("the Relations view in the manifest", () => {
       assert.match(entry.when, /opentide\.hasInfoCatalog/, entry.when);
   });
 
-  it("offers Show Relations on Tide YAML in the editor title and context menu, and in the palette", () => {
+  it("offers Show Details on Tide YAML in the editor title and context menu, and in the palette", () => {
     for (const menu of ["editor/title", "editor/context"]) {
       const entry = menus[menu].find((m) => m.command === "opentide.relations.show");
       assert.ok(entry, menu);
@@ -83,21 +78,29 @@ describe("the Relations view in the manifest", () => {
     }
   });
 
-  it("has a welcome per state: no folder, not a repository, nothing open (trusted or not), a virtual workspace", () => {
+  it("is hidden without a repository, and has a welcome for nothing open (trusted or not), and in a virtual workspace", () => {
+    const view = views.opentide.find((v) => v.id === RELATIONS);
+    assert.equal(view.when, "workspaceFolderCount > 0 && !opentide.sidebar.noRepository");
     const welcomes = pkg.contributes.viewsWelcome.filter((w) => w.view === RELATIONS);
     assert.deepEqual(
       welcomes.map((w) => w.when),
       [
-        "workspaceFolderCount == 0",
-        "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
         "opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
         "opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
         "virtualWorkspace",
       ],
     );
-    assert.match(welcomes[3].contents, /\(command:opentide\.relations\.show\)/);
-    assert.match(welcomes[4].contents, /\(command:workbench\.trust\.manage\)/);
+    assert.match(welcomes[1].contents, /\(command:workbench\.trust\.manage\)/);
+  });
+
+  it("has the names the code gives the views: VS Code shows an empty title for a described view without one", () => {
+    const root = new URL("../../src/features/sidebar/", import.meta.url);
+    const code = ["index.ts", "relationsView.ts"]
+      .map((f) => readFileSync(new URL(f, root), "utf8"))
+      .join("\n");
+    const titles = [...code.matchAll(/new NodeTree\([\w.]+, "([^"]+)"\)/g)].map((m) => m[1]).sort();
+    const names = views.opentide.filter((v) => v.id.startsWith("opentide.sidebar.")).map((v) => v.name);
+    assert.deepEqual(titles, names.sort());
   });
 
   it("turns the CodeLens on by default, with a setting to turn it off", () => {

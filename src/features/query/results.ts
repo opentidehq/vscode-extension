@@ -1,4 +1,7 @@
 // `opentide --json query` documents as the results panel shows them. vscode-free.
+import { type CodeTokens, codeTokens } from "../../core/highlight/excerpts";
+import { languageId, languageOfPlatform } from "../../core/highlight/frame";
+import type { Highlighter } from "../../core/highlight/highlighter";
 import type { Column, Row } from "./format";
 import { type TableViewState, tableViewState } from "./format";
 import type { QueryPanelState, TenantErrorKind, TenantProgress, TenantTab } from "./protocol";
@@ -172,6 +175,19 @@ export function formatMs(ms: number): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)} s`;
   const minutes = Math.floor(ms / 60_000);
   return `${minutes} min ${Math.round((ms % 60_000) / 1000)} s`;
+}
+
+/** The state with its queries, and the code its messages quote, in the language they are written in. */
+export function withCode(state: QueryPanelState, highlighter: Highlighter): QueryPanelState {
+  const platform = languageOfPlatform(state.platformId);
+  const own = state.tabs.map((tab) => (tab.language ? languageId(tab.language) : undefined) ?? platform);
+  const code = Object.assign(
+    codeTokens(highlighter, own[0] ?? platform, [state.query], [state.failure?.message]),
+    ...state.tabs.map((tab, i) =>
+      codeTokens(highlighter, own[i], [tab.sent], [tab.error, tab.detail, ...tab.warnings]),
+    ),
+  ) as CodeTokens;
+  return { ...state, code };
 }
 
 /**

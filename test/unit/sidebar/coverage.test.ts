@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
 
+import { buildMatrix } from "../../../src/features/matrix/model";
 import {
   buildCoverageView,
   computeCoverage,
@@ -23,19 +24,21 @@ describe("sidebar: coverage", () => {
         ["T1003.001", 2],
       ],
     );
-    assert.deepEqual(coverage.summary, { techniques: 3, covered: 2 });
-    assert.equal(summaryText(coverage.summary), "3 techniques · 2 covered");
+    // The matrix's measure: its techniques, sub-techniques counted under their parent.
+    assert.deepEqual(coverage.summary, { techniques: 2, covered: 1, named: 3 });
+    assert.equal(summaryText(coverage.summary), "1 of 2 techniques");
+    assert.equal(summaryText({ techniques: 230, covered: 13 }), "13 of 230 techniques");
   });
 
   it("marks gaps in text as well as colour, and lists the rules under a technique", () => {
     const nodes = coverageNodes(computeCoverage(catalog()), ROOT);
     const tactic = nodes[0];
     assert.equal(tactic?.label, "Credential Access");
-    assert.equal(tactic?.description, "1 of 1 covered");
+    assert.equal(tactic?.description, "1 of 1");
     const parent = tactic?.children?.[0];
     assert.equal(parent?.label, "T1003 OS Credential Dumping");
     const gap = parent?.children?.[0];
-    assert.equal(gap?.description, "0 rules · gap");
+    assert.equal(gap?.description, "no rule");
     assert.equal(gap?.contextValue, "technique.gap");
     assert.deepEqual(gap?.ref, { kind: "technique", folder: ROOT, id: "T1003.006" });
     const covered = parent?.children?.[1];
@@ -59,10 +62,18 @@ describe("sidebar: coverage", () => {
     assert.equal(coverage.tactics.at(-1)?.name, "Other techniques");
   });
 
-  it("summarises the view, badges the gaps and flags an empty or older-opentide state", () => {
+  it("counts what the ATT&CK matrix counts, whatever the techniques the objects name", () => {
+    const doc = catalog();
+    const matrix = buildMatrix(doc);
+    const { summary } = computeCoverage(doc);
+    assert.deepEqual([summary.techniques, summary.covered], [matrix.techniques, matrix.covered]);
+  });
+
+  it("summarises the view and flags an empty or older-opentide state; a gap is no badge", () => {
     const view = buildCoverageView([{ path: ROOT, name: "repo", state: ready() }]);
-    assert.equal(view.description, "3 techniques · 2 covered");
-    assert.deepEqual(view.badge, { value: 1, tooltip: "1 technique without a rule" });
+    assert.equal(view.description, "1 of 2 techniques");
+    // The number on the opentide icon is for what is broken; every repository has gaps.
+    assert.equal(view.badge, undefined);
     assert.equal(view.empty, false);
     const empty = buildCoverageView([
       { path: ROOT, name: "repo", state: ready({ ...catalog(), objects: [] }) },

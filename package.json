@@ -594,6 +594,21 @@
             ],
             "markdownDescription": "Whether VS Code asks the language server for the diagnostics of the workspace's closed files (`workspace/diagnostic`). It does so again 2 seconds after each answer, and an opentide older than 1.0.0rc3 re-analyses every closed file each time, on the thread that answers completions: stalls of seconds at a thousand objects. With `auto` those servers are not asked, **so the problems of closed files leave the Problems panel for them**; the files you have open keep theirs, and `opentide validate` (on save, on startup, from the palette) still reports the workspace."
           },
+          "opentide.diagnostics.notes": {
+            "type": "string",
+            "enum": [
+              "openFiles",
+              "allFiles"
+            ],
+            "default": "openFiles",
+            "scope": "window",
+            "order": 9,
+            "enumDescriptions": [
+              "The files you have open. Errors and warnings are listed for every file.",
+              "Every file of the workspace."
+            ],
+            "markdownDescription": "Which files' notes (information and hints: recommended metadata, query style) the Problems panel lists. They fail no check, and a repository can have hundreds."
+          },
           "opentide.trace.server": {
             "type": "string",
             "enum": [
@@ -765,7 +780,7 @@
           "opentide.relations.codeLens": {
             "type": "boolean",
             "default": true,
-            "markdownDescription": "Show a CodeLens on an object's `name:` line that sums up its relations both ways (`Implements → Detect LSASS memory access · ← Implemented by 3 rules`); click it to show the Relations view. Needs an opentide with `info catalog`."
+            "markdownDescription": "Show a CodeLens on an object's `name:` line that sums up its relations both ways (`Implements → Detect LSASS memory access · ← Implemented by 3 rules`); click it to show the Details view. Needs an opentide with `info catalog`."
           }
         }
       }
@@ -840,6 +855,11 @@
         "title": "Run the Dry Run Again",
         "category": "opentide",
         "icon": "$(refresh)"
+      },
+      {
+        "command": "opentide.deployPlan.planAll",
+        "title": "Plan All Rules",
+        "category": "opentide"
       },
       {
         "command": "opentide.deployPlan.cancel",
@@ -1143,6 +1163,12 @@
         "icon": "$(clear-all)"
       },
       {
+        "command": "opentide.search.closePanel",
+        "title": "Close Search Panel",
+        "category": "opentide",
+        "icon": "$(close)"
+      },
+      {
         "command": "opentide.search.refreshPanel",
         "title": "Refresh Search",
         "category": "opentide",
@@ -1394,9 +1420,9 @@
       },
       {
         "command": "opentide.relations.show",
-        "title": "Show Relations",
+        "title": "Show Details",
         "category": "opentide",
-        "icon": "$(references)"
+        "icon": "$(list-selection)"
       },
       {
         "command": "opentide.relations.open",
@@ -1411,19 +1437,25 @@
       },
       {
         "command": "opentide.relations.pin",
-        "title": "Pin Relations to This Object",
+        "title": "Pin Details to This Object",
         "category": "opentide",
         "icon": "$(pin)"
       },
       {
         "command": "opentide.relations.unpin",
-        "title": "Unpin Relations (Follow the Editor)",
+        "title": "Unpin Details (Follow the Editor)",
         "category": "opentide",
         "icon": "$(pinned)"
       },
       {
+        "command": "opentide.relations.explain",
+        "title": "Explain This Problem",
+        "category": "opentide",
+        "icon": "$(question)"
+      },
+      {
         "command": "opentide.relations.retry",
-        "title": "Retry Relations",
+        "title": "Retry Details",
         "category": "opentide",
         "icon": "$(refresh)"
       },
@@ -1482,19 +1514,23 @@
         },
         {
           "command": "opentide.deployPlan.refresh",
-          "when": "opentide.deployPlan.active && !opentide.deployPlan.running"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.cancel",
-          "when": "opentide.deployPlan.running"
+          "when": "false"
+        },
+        {
+          "command": "opentide.deployPlan.planAll",
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.filter",
-          "when": "opentide.deployPlan.hasPlan"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.options",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.openChange",
@@ -1514,15 +1550,15 @@
         },
         {
           "command": "opentide.deployPlan.copyDryRun",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyDeploy",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.deployPlan.copyCiStep",
-          "when": "opentide.deployPlan.active"
+          "when": "false"
         },
         {
           "command": "opentide.diagnostics.validateWorkspace",
@@ -1558,7 +1594,7 @@
         },
         {
           "command": "opentide.graph.showInGraph",
-          "when": "isWorkspaceTrusted && opentide.hasWorkspace && (opentide.hasInfoCatalog || opentide.editorOnly) && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/"
+          "when": "false"
         },
         {
           "command": "opentide.matrix.open",
@@ -1718,19 +1754,23 @@
         },
         {
           "command": "opentide.search.saveSearch",
-          "when": "opentide.search.hasQuery && !virtualWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.search.validate",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
         },
         {
           "command": "opentide.search.showInGraph",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog"
+          "when": "false"
         },
         {
           "command": "opentide.search.previewDeploy",
-          "when": "opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli"
+          "when": "false"
+        },
+        {
+          "command": "opentide.search.closePanel",
+          "when": "false"
         },
         {
           "command": "opentide.setup.open",
@@ -1834,11 +1874,11 @@
         },
         {
           "command": "opentide.sidebar.refreshCatalogue",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshPlatforms",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.refreshHealth",
@@ -1850,7 +1890,7 @@
         },
         {
           "command": "opentide.sidebar.copyReport",
-          "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace"
+          "when": "false"
         },
         {
           "command": "opentide.sidebar.groupBy",
@@ -1862,7 +1902,7 @@
         },
         {
           "command": "opentide.sidebar.clearFilter",
-          "when": "opentide.sidebar.filtered"
+          "when": "false"
         },
         {
           "command": "opentide.relations.show",
@@ -1878,11 +1918,11 @@
         },
         {
           "command": "opentide.relations.pin",
-          "when": "opentide.relations.hasTarget && !opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.unpin",
-          "when": "opentide.relations.pinned"
+          "when": "false"
         },
         {
           "command": "opentide.relations.retry",
@@ -1890,11 +1930,19 @@
         },
         {
           "command": "opentide.relations.back",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
         },
         {
           "command": "opentide.relations.forward",
-          "when": "opentide.relations.hasTarget"
+          "when": "false"
+        },
+        {
+          "command": "opentide.relations.explain",
+          "when": "false"
+        },
+        {
+          "command": "opentide.sidebar.clearActivity",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -1912,6 +1960,11 @@
           "command": "opentide.deployPlan.filter",
           "group": "navigation@2",
           "when": "view == opentide.deployPlan.view && opentide.deployPlan.hasPlan"
+        },
+        {
+          "command": "opentide.deployPlan.planAll",
+          "group": "1_options@2",
+          "when": "view == opentide.deployPlan.view && !opentide.deployPlan.running"
         },
         {
           "command": "opentide.deployPlan.options",
@@ -1954,6 +2007,11 @@
           "group": "navigation@4"
         },
         {
+          "command": "opentide.search.closePanel",
+          "when": "view == opentide.search.panel",
+          "group": "navigation@5"
+        },
+        {
           "command": "opentide.search.validate",
           "when": "view == opentide.search.panel && opentide.search.hasQuery && isWorkspaceTrusted && opentide.hasCli",
           "group": "1_results@1"
@@ -1976,22 +2034,22 @@
         {
           "command": "opentide.sidebar.refreshCatalogue",
           "when": "view == opentide.sidebar.catalogue && isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace",
-          "group": "navigation@2"
+          "group": "navigation@4"
         },
         {
           "command": "opentide.sidebar.filter",
           "when": "view == opentide.sidebar.catalogue && opentide.hasWorkspace && !opentide.sidebar.filtered",
-          "group": "navigation@3"
+          "group": "navigation@2"
         },
         {
           "command": "opentide.sidebar.clearFilter",
           "when": "view == opentide.sidebar.catalogue && opentide.sidebar.filtered",
-          "group": "navigation@3"
+          "group": "navigation@2"
         },
         {
           "command": "opentide.sidebar.groupBy",
           "when": "view == opentide.sidebar.catalogue && opentide.hasWorkspace",
-          "group": "navigation@4"
+          "group": "navigation@3"
         },
         {
           "command": "opentide.sidebar.openMatrix",
@@ -2068,7 +2126,7 @@
         {
           "command": "opentide.deployPlan.openRule",
           "group": "1_open@2",
-          "when": "view == opentide.deployPlan.view && viewItem =~ /change/"
+          "when": "view == opentide.deployPlan.view && viewItem =~ /change|notSent rule/"
         },
         {
           "command": "opentide.deployPlan.copyRequest",
@@ -2118,17 +2176,12 @@
         {
           "command": "opentide.relations.openToSide",
           "when": "(view == opentide.sidebar.catalogue || view == opentide.sidebar.coverage || view == opentide.sidebar.relations) && viewItem =~ /^object\\./",
-          "group": "inline@1"
-        },
-        {
-          "command": "opentide.relations.show",
-          "when": "(view == opentide.sidebar.catalogue || view == opentide.sidebar.coverage || view == opentide.sidebar.relations) && viewItem =~ /^(object\\.|signal$)/",
           "group": "inline@2"
         },
         {
           "command": "opentide.sidebar.showInGraph",
           "when": "(view == opentide.sidebar.catalogue || view == opentide.sidebar.coverage || view == opentide.sidebar.relations) && viewItem =~ /^(object\\.|signal$)/ && isWorkspaceTrusted && opentide.hasCli && opentide.hasInfoCatalog",
-          "group": "inline@3"
+          "group": "inline@1"
         },
         {
           "command": "opentide.relations.openToSide",
@@ -2139,11 +2192,6 @@
           "command": "opentide.relations.show",
           "when": "(view == opentide.sidebar.catalogue || view == opentide.sidebar.coverage || view == opentide.sidebar.relations) && viewItem =~ /^(object\\.|signal$)/",
           "group": "0_open@2"
-        },
-        {
-          "command": "opentide.sidebar.validate",
-          "when": "(view == opentide.sidebar.catalogue || view == opentide.sidebar.coverage || view == opentide.sidebar.relations) && viewItem =~ /^object\\./ && isWorkspaceTrusted && opentide.hasCli",
-          "group": "inline@4"
         },
         {
           "command": "opentide.sidebar.validate",
@@ -2279,6 +2327,16 @@
           "command": "opentide.sidebar.copyCommand",
           "when": "view == opentide.sidebar.activity && viewItem =~ /^run/",
           "group": "1_run@2"
+        },
+        {
+          "command": "opentide.relations.explain",
+          "when": "view == opentide.sidebar.relations && viewItem == details.problem && isWorkspaceTrusted && opentide.hasCli",
+          "group": "inline@1"
+        },
+        {
+          "command": "opentide.relations.explain",
+          "when": "view == opentide.sidebar.relations && viewItem == details.problem && isWorkspaceTrusted && opentide.hasCli",
+          "group": "1_check@1"
         }
       ],
       "editor/title": [
@@ -2290,7 +2348,7 @@
         {
           "command": "opentide.diagnostics.validateFile",
           "when": "isWorkspaceTrusted && opentide.hasCli && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file",
-          "group": "navigation@50"
+          "group": "opentide@1"
         },
         {
           "command": "opentide.graph.showInGraph",
@@ -2300,12 +2358,12 @@
         {
           "command": "opentide.runner.openDocs",
           "when": "isWorkspaceTrusted && opentide.hasCli && opentide.hasWorkspace && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file",
-          "group": "navigation@30"
+          "group": "opentide@4"
         },
         {
           "command": "opentide.relations.show",
           "when": "resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/ && resourceScheme == file && opentide.hasWorkspace",
-          "group": "navigation@45"
+          "group": "opentide@5"
         }
       ],
       "explorer/context": [
@@ -2428,50 +2486,163 @@
           "name": "Search",
           "contextualTitle": "opentide",
           "icon": "$(search)",
-          "visibility": "collapsed",
-          "when": "!virtualWorkspace"
+          "when": "opentide.search.panelOpen && !virtualWorkspace",
+          "initialSize": 700
         },
         {
           "id": "opentide.sidebar.catalogue",
           "name": "Catalogue",
           "contextualTitle": "opentide",
-          "icon": "$(library)"
+          "icon": "$(library)",
+          "initialSize": 1000
         },
         {
           "id": "opentide.sidebar.relations",
-          "name": "Relations",
+          "name": "Details",
           "contextualTitle": "opentide",
-          "icon": "$(references)"
+          "icon": "$(list-selection)",
+          "initialSize": 900,
+          "when": "workspaceFolderCount > 0 && !opentide.sidebar.noRepository"
         },
         {
           "id": "opentide.sidebar.coverage",
           "name": "Coverage",
           "contextualTitle": "opentide",
-          "icon": "$(layers)"
+          "icon": "$(layers)",
+          "visibility": "collapsed",
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.platforms",
           "name": "Platforms & Tenants",
           "contextualTitle": "opentide",
           "icon": "$(server)",
-          "visibility": "collapsed"
+          "visibility": "collapsed",
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.health",
           "name": "Health",
           "contextualTitle": "opentide",
           "icon": "$(heart)",
-          "visibility": "collapsed"
+          "visibility": "collapsed",
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 150
         },
         {
           "id": "opentide.sidebar.activity",
           "name": "Activity",
           "contextualTitle": "opentide",
           "icon": "$(history)",
-          "visibility": "collapsed"
+          "visibility": "hidden",
+          "when": "workspaceFolderCount > 0 && !virtualWorkspace && !opentide.sidebar.untrusted && !opentide.sidebar.noRepository && !opentide.sidebar.noRuntime && !opentide.sidebar.editorOnly",
+          "initialSize": 300
         }
       ]
     },
+    "viewsWelcome": [
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == unchanged && isWorkspaceTrusted",
+        "contents": "No rule file changed, so there is nothing to deploy.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      },
+      {
+        "view": "opentide.deployPlan.view",
+        "when": "opentide.deployPlan.empty == nothing && isWorkspaceTrusted",
+        "contents": "The dry run found nothing to deploy with these options.\n[Plan All Rules](command:opentide.deployPlan.planAll)\n[Choose What to Plan…](command:opentide.deployPlan.options)"
+      },
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder with a detection repository to search its catalogue.\n[Open Folder](command:vscode.openFolder)"
+      },
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount > 0 && isWorkspaceTrusted",
+        "contents": "Search the catalogue with the filters of Find Detection, then narrow it down by type, platform, status or technique, and validate, graph or preview the deploy of many results at once.\n[Search…](command:opentide.search.editQuery)"
+      },
+      {
+        "view": "opentide.search.panel",
+        "when": "workspaceFolderCount > 0 && !isWorkspaceTrusted",
+        "contents": "Trust this folder to search its catalogue. In Restricted Mode only the language server runs.\n[Manage Workspace Trust](command:workbench.trust.manage)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
+        "contents": "This folder is not an opentide repository yet.\n[Create a Detection Repository Here](command:opentide.setup.open)\n[Open an Existing Repository](command:vscode.openFolder)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && opentide.setup.legacyLayout && !virtualWorkspace",
+        "contents": "It has a CoreTIDE layout (Objects/, Configurations/ or global.toml), which opentide does not support: it does not read CoreTIDE content, and there is no migration.\n[What opentide 0.21.0 removed](https://github.com/opentidehq/opentide/releases/tag/v0.21.0)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
+        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)\n[Open an Existing Repository](command:vscode.openFolder)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount == 0",
+        "contents": "Open a folder with a detection repository, or create one.\n[Open Folder](command:vscode.openFolder)\n[Create a Detection Repository…](command:opentide.setup.open)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && !isWorkspaceTrusted",
+        "contents": "Trust this folder to load the catalogue. In Restricted Mode only the language server runs.\n[Manage Workspace Trust](command:workbench.trust.manage)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.noRuntime",
+        "contents": "opentide is not running: the bundled one is off or missing, and no installed one answered.\n[Switch Runtime…](command:opentide.switchRuntime)\n[Show Output](command:opentide.showOutput)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.editorOnly",
+        "contents": "Only the editor features run here. The catalogue, coverage, deploy previews and queries need opentide.\n[Install opentide](command:opentide.installOpentide)\n[Switch Runtime…](command:opentide.switchRuntime)"
+      },
+      {
+        "view": "opentide.sidebar.coverage",
+        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.needsCatalog",
+        "contents": "Coverage needs a newer opentide: one whose `opentide info` has the `catalog` section.\n[Switch Runtime…](command:opentide.switchRuntime)"
+      },
+      {
+        "view": "opentide.sidebar.coverage",
+        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.coverageEmpty",
+        "contents": "No object names an ATT&CK technique yet. Add techniques to an objective or a rule to see what they cover.\n[New Object…](command:opentide.sidebar.newObject)"
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.catalogueEmpty",
+        "contents": "No detections yet. Create a threat, an objective or a rule from a template.\n[New Object…](command:opentide.sidebar.newObject)"
+      },
+      {
+        "view": "opentide.sidebar.activity",
+        "contents": "No commands yet. Every opentide command the extension runs shows here, with its status and its command line, ready to copy into a terminal or CI."
+      },
+      {
+        "view": "opentide.sidebar.catalogue",
+        "when": "virtualWorkspace",
+        "contents": "No threat, objective or rule in objects/ or the paths.toml object folders. In this workspace the catalogue comes from the opentide engine (WASM)'s index; new objects, coverage and deploy previews need opentide in VS Code Desktop."
+      },
+      {
+        "view": "opentide.sidebar.relations",
+        "when": "opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
+        "contents": "Open a rule, an objective or a threat to see its problems, where it runs and what it is linked to."
+      },
+      {
+        "view": "opentide.sidebar.relations",
+        "when": "opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
+        "contents": "Open a rule, an objective or a threat to see its problems and what it is linked to. Trust this folder for its platforms and the full catalogue.\n[Manage Workspace Trust](command:workbench.trust.manage)"
+      },
+      {
+        "view": "opentide.sidebar.relations",
+        "when": "virtualWorkspace",
+        "contents": "Open a rule, an objective or a threat to see its problems and what it is linked to, from the opentide engine (WASM)'s index."
+      }
+    ],
     "grammars": [
       {
         "language": "cql",
@@ -3074,227 +3245,16 @@
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "opentide.search.panel",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository to search its catalogue.\n[Open Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.search.panel",
-        "when": "workspaceFolderCount > 0 && isWorkspaceTrusted",
-        "contents": "Search the catalogue with the filters of Find Detection, then narrow it down by type, platform, status or technique, and validate, graph or preview the deploy of many results at once.\n[Search…](command:opentide.search.editQuery)"
-      },
-      {
-        "view": "opentide.search.panel",
-        "when": "workspaceFolderCount > 0 && !isWorkspaceTrusted",
-        "contents": "Trust this folder to search its catalogue. In Restricted Mode only the language server runs.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet.\n[Create a Detection Repository Here](command:opentide.setup.open)\n[Open an Existing Repository](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && opentide.setup.legacyLayout && !virtualWorkspace",
-        "contents": "It has a CoreTIDE layout (Objects/, Configurations/ or global.toml), which opentide does not support: it does not read CoreTIDE content, and there is no migration.\n[What opentide 0.21.0 removed](https://github.com/opentidehq/opentide/releases/tag/v0.21.0)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)\n[Open an Existing Repository](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository, or create one.\n[Open Folder](command:vscode.openFolder)\n[Create a Detection Repository…](command:opentide.setup.open)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && !isWorkspaceTrusted",
-        "contents": "Trust this folder to load the catalogue. In Restricted Mode only the language server runs.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.noRuntime",
-        "contents": "No opentide runtime. Install opentide in the workspace's environment, or point opentide.path at one.\n[Switch Runtime…](command:opentide.switchRuntime)\n[Show Output](command:opentide.showOutput)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.editorOnly",
-        "contents": "This runtime runs editor features only: the catalogue needs opentide.\n[Install opentide](command:opentide.installOpentide)\n[Switch Runtime…](command:opentide.switchRuntime)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository, or a folder to create one in.\n[Open Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && !isWorkspaceTrusted",
-        "contents": "Trust this folder to see its ATT&CK coverage.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.noRuntime",
-        "contents": "No opentide runtime. Install opentide in the workspace's environment, or point opentide.path at one.\n[Switch Runtime…](command:opentide.switchRuntime)\n[Show Output](command:opentide.showOutput)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.editorOnly",
-        "contents": "This runtime runs editor features only: ATT&CK coverage needs opentide.\n[Install opentide](command:opentide.installOpentide)\n[Switch Runtime…](command:opentide.switchRuntime)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository, or a folder to create one in.\n[Open Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && !isWorkspaceTrusted",
-        "contents": "Trust this folder to see its platforms and tenants.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.noRuntime",
-        "contents": "No opentide runtime. Install opentide in the workspace's environment, or point opentide.path at one.\n[Switch Runtime…](command:opentide.switchRuntime)\n[Show Output](command:opentide.showOutput)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.editorOnly",
-        "contents": "This runtime runs editor features only: the Platforms & Tenants view needs opentide.\n[Install opentide](command:opentide.installOpentide)\n[Switch Runtime…](command:opentide.switchRuntime)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository, or a folder to create one in.\n[Open Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && !isWorkspaceTrusted",
-        "contents": "Trust this folder to run opentide doctor.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.noRuntime",
-        "contents": "No opentide runtime. Install opentide in the workspace's environment, or point opentide.path at one.\n[Switch Runtime…](command:opentide.switchRuntime)\n[Show Output](command:opentide.showOutput)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount > 0 && opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.editorOnly",
-        "contents": "This runtime runs editor features only: opentide doctor needs opentide.\n[Install opentide](command:opentide.installOpentide)\n[Switch Runtime…](command:opentide.switchRuntime)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet.\n[Set Up a Detection Repository…](command:opentide.setup.open)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet.\n[Set Up a Detection Repository…](command:opentide.setup.open)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet.\n[Set Up a Detection Repository…](command:opentide.setup.open)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.needsCatalog",
-        "contents": "Coverage needs a newer opentide: one whose `opentide info` has the `catalog` section.\n[Switch Runtime…](command:opentide.switchRuntime)"
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.coverageEmpty",
-        "contents": "No object names an ATT&CK technique yet. Add techniques to an objective or a rule to see what they cover.\n[New Object…](command:opentide.sidebar.newObject)"
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "opentide.hasWorkspace && isWorkspaceTrusted && opentide.sidebar.catalogueEmpty",
-        "contents": "No detections yet. Create a threat, an objective or a rule from a template.\n[New Object…](command:opentide.sidebar.newObject)"
-      },
-      {
-        "view": "opentide.sidebar.activity",
-        "contents": "No commands yet. Every opentide command the extension runs shows here, with its status and its command line, ready to copy into a terminal or CI."
-      },
-      {
-        "view": "opentide.sidebar.catalogue",
-        "when": "virtualWorkspace",
-        "contents": "No threat, objective or rule in objects/ or the paths.toml object folders. In this workspace the catalogue comes from the opentide engine (WASM)'s index; new objects, coverage and deploy previews need opentide in VS Code Desktop."
-      },
-      {
-        "view": "opentide.sidebar.coverage",
-        "when": "virtualWorkspace",
-        "contents": "ATT&CK coverage comes from opentide, which runs only on a local folder in VS Code Desktop. In this workspace the opentide engine (WASM) gives the editor features, the Catalogue and Relations.\n[Open a Local Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.platforms",
-        "when": "virtualWorkspace",
-        "contents": "Platforms and tenants come from opentide, which runs only on a local folder in VS Code Desktop. In this workspace the opentide engine (WASM) gives the editor features, the Catalogue and Relations.\n[Open a Local Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.health",
-        "when": "virtualWorkspace",
-        "contents": "The health checks come from opentide, which runs only on a local folder in VS Code Desktop. In this workspace the opentide engine (WASM) gives the editor features, the Catalogue and Relations.\n[Open a Local Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "workspaceFolderCount == 0",
-        "contents": "Open a folder with a detection repository to see how its threats, objectives and rules relate.\n[Open Folder](command:vscode.openFolder)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet.\n[Set Up a Detection Repository…](command:opentide.setup.open)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "workspaceFolderCount > 0 && !opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "This folder is not an opentide repository yet. Trust it to set one up here.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "opentide.hasWorkspace && isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "Open a threat, objective or rule. This view follows the editor and shows what the object points to (→) and what points to it (←).\n[Show Relations of the Active Editor](command:opentide.relations.show)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "opentide.hasWorkspace && !isWorkspaceTrusted && !virtualWorkspace",
-        "contents": "Open a threat, objective or rule to see what it points to (→) and what points to it (←), from the language server's index. Trust this folder for the full catalogue.\n[Manage Workspace Trust](command:workbench.trust.manage)"
-      },
-      {
-        "view": "opentide.sidebar.relations",
-        "when": "virtualWorkspace",
-        "contents": "Open a threat, objective or rule. This view follows the editor and shows what the object points to (→) and what points to it (←), from the opentide engine (WASM)'s index.\n[Show Relations of the Active Editor](command:opentide.relations.show)"
-      }
-    ],
     "walkthroughs": [
       {
         "id": "opentide.gettingStarted",
         "title": "Get started with opentide",
-        "description": "From an empty folder to a validated detection, its ATT&CK coverage and a deploy preview.",
+        "description": "From an empty folder to a checked detection, what it covers in ATT&CK, and a preview of its deploy.",
         "steps": [
           {
             "id": "ready",
             "title": "opentide is ready",
-            "description": "The extension bundles opentide, so it works without installing Python, the graph and the ATT&CK matrix included. The status bar shows which opentide runs.\n[Show the Runtime](command:opentide.statusMenu)\n[Use My Environment's opentide…](command:opentide.switchRuntime)",
+            "description": "There is nothing to install: the extension carries opentide itself, and checks your files as CI does.\n[Check the Runtime](command:opentide.statusMenu)",
             "media": {
               "markdown": "media/walkthrough/ready.md"
             },
@@ -3306,7 +3266,7 @@
           {
             "id": "setup",
             "title": "Set up a detection repository",
-            "description": "A wizard over `opentide setup`: platforms, CI, agents and hooks. Review lists every file before anything is written.\n[Set Up Repository…](command:opentide.setup.open)",
+            "description": "Pick your platforms, CI, agents and hooks. You see every file before anything is written.\n[Set Up Repository…](command:opentide.setup.open)",
             "media": {
               "svg": "media/walkthrough/setup.svg",
               "altText": "The setup wizard's Review step, listing the files opentide setup will create or merge."
@@ -3319,7 +3279,7 @@
           {
             "id": "create",
             "title": "Create your first detection",
-            "description": "Start a rule from a template, then step through its placeholders with Next Placeholder (Ctrl+Alt+.; Ctrl+Alt+, goes back).\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
+            "description": "A rule starts from a template. Next Placeholder (Ctrl+Alt+.) takes you to each value to fill in, and Ctrl+Alt+, goes back.\n[New Rule…](command:opentide.setup.step?%5B%22create%22%5D)",
             "media": {
               "markdown": "media/walkthrough/create.md"
             },
@@ -3333,7 +3293,7 @@
           {
             "id": "validate",
             "title": "Validate it",
-            "description": "Problems fill as you type; Validate checks the whole repository as CI does.\n[Validate Workspace](command:opentide.setup.step?%5B%22validate%22%5D)",
+            "description": "Problems show as you type. Validate Workspace checks every file, as CI does.\n[Validate Workspace](command:opentide.setup.step?%5B%22validate%22%5D)",
             "media": {
               "markdown": "media/walkthrough/validate.md"
             },
@@ -3345,7 +3305,7 @@
           {
             "id": "fit",
             "title": "See how it fits",
-            "description": "The graph shows what the rule implements; the ATT&CK matrix shows what the repository covers.\n[Show the Graph](command:opentide.setup.step?%5B%22graph%22%5D)\n[Open the ATT&CK Matrix](command:opentide.setup.step?%5B%22matrix%22%5D)",
+            "description": "The graph shows the objective a rule implements and the threats behind it. The ATT&CK matrix shows what your rules cover, and what they don't.\n[Show the Graph](command:opentide.setup.step?%5B%22graph%22%5D)\n[Open the ATT&CK Matrix](command:opentide.setup.step?%5B%22matrix%22%5D)",
             "media": {
               "svg": "media/walkthrough/fit.svg",
               "altText": "A threat, its objective and two rules, and the ATT&CK technique they cover."
@@ -3361,7 +3321,7 @@
           {
             "id": "fitNeedsCatalog",
             "title": "See how it fits",
-            "description": "The graph and the ATT&CK matrix show what each rule implements and what the repository covers. They need an opentide with `info catalog`, newer than the one running now: use a newer opentide in the repository's environment, or set opentide.path.\n[Use My Environment's opentide…](command:opentide.switchRuntime)",
+            "description": "The graph and the ATT&CK matrix show how each rule fits and what your rules cover. The opentide running now is too old for them: switch to the bundled one, or update yours.\n[Switch Runtime…](command:opentide.switchRuntime)",
             "when": "!opentide.hasInfoCatalog",
             "media": {
               "svg": "media/walkthrough/fit.svg",
@@ -3375,7 +3335,7 @@
           {
             "id": "deploy",
             "title": "Preview a deploy",
-            "description": "A dry run: what each rule would send to each tenant, sending nothing.\n[Preview a Deploy](command:opentide.setup.step?%5B%22deploy%22%5D)",
+            "description": "See what each rule would send to each tenant. It is a dry run: nothing is sent.\n[Preview a Deploy](command:opentide.setup.step?%5B%22deploy%22%5D)",
             "media": {
               "markdown": "media/walkthrough/deploy.md"
             },
@@ -3386,7 +3346,7 @@
           {
             "id": "agent",
             "title": "Bring your agent",
-            "description": "MCP is on for VS Code agents: the extension provides opentide's MCP server. For Cursor, Claude Code and other hosts, and to install the opentidehq/skills Agent Plugin (recommended), use Bring Your Agent…\n[Bring Your Agent…](command:opentide.setup.agents)",
+            "description": "Agents in VS Code already have opentide's MCP server from the extension. Bring Your Agent… sets up Cursor, Claude Code and others, and installs the opentide skills.\n[Bring Your Agent…](command:opentide.setup.agents)",
             "when": "!opentide.agents.forkMcp",
             "media": {
               "markdown": "media/walkthrough/agent.md"
@@ -3398,7 +3358,7 @@
           {
             "id": "agentFork",
             "title": "Bring your agent",
-            "description": "Add opentide's MCP server to this editor's MCP settings (Kiro, Devin Desktop or Windsurf; Cursor and VS Code get it from the extension), and install the opentidehq/skills Agent Plugin (recommended) with Bring Your Agent…\n[Add opentide to This Editor's MCP Settings](command:opentide.setup.step?%5B%22editorMcp%22%5D)\n[Bring Your Agent…](command:opentide.setup.agents)",
+            "description": "Add opentide's MCP server to this editor's settings, then install the opentide skills with Bring Your Agent…\n[Add opentide to This Editor's MCP Settings](command:opentide.setup.step?%5B%22editorMcp%22%5D)\n[Bring Your Agent…](command:opentide.setup.agents)",
             "when": "opentide.agents.forkMcp",
             "media": {
               "markdown": "media/walkthrough/agent.md"

@@ -114,6 +114,13 @@ export default defineFeature({
         },
       ),
       { dispose: () => matrix?.dispose() },
+      ctx.status.addMenuItem({
+        label: "$(table) ATT&CK matrix",
+        description: "what the rules cover, and the gaps",
+        command: "opentide.matrix.open",
+        order: 41,
+        when: () => ctx.folders.all.length > 0 && ctx.backend.availability().available,
+      }),
     );
   },
 });
@@ -328,9 +335,10 @@ class MatrixPanel implements vscode.Disposable {
     if (this.selected) this.postDetail(this.selected);
   }
 
-  private select(technique: string): void {
-    this.selected = technique;
-    this.postDetail(technique);
+  private select(technique: string | null): void {
+    this.selected = technique ?? undefined;
+    if (technique === null) void this.view.channel.post("detail", null);
+    else this.postDetail(technique);
   }
 
   private postDetail(technique: string): void {

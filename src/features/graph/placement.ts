@@ -102,9 +102,16 @@ export class EditorFollow<E> {
   private on = true;
   private last: E | undefined;
   private awaited: AwaitedFile | undefined;
+  /** The editor an explicit request was made from: only another one moves the graph on. */
+  private askedFrom: E | undefined;
   private readonly debounced: Debounced<E>;
 
-  constructor(delay: number, run: (editor: E) => void, timers?: Timers) {
+  constructor(
+    delay: number,
+    run: (editor: E) => void,
+    timers?: Timers,
+    private readonly same: (a: E, b: E) => boolean = Object.is,
+  ) {
     this.debounced = new Debounced<E>(delay, run, timers);
   }
 
@@ -125,6 +132,9 @@ export class EditorFollow<E> {
   editorChanged(editor: E | undefined, panelOpen: boolean): void {
     if (editor === undefined) return;
     this.last = editor;
+    // Opening the panel beside the editor makes VS Code report that same editor again.
+    if (this.askedFrom !== undefined && this.same(this.askedFrom, editor)) return;
+    this.askedFrom = undefined;
     if (panelOpen && this.on) this.debounced.push(editor);
   }
 
@@ -134,15 +144,20 @@ export class EditorFollow<E> {
    */
   setFollowing(following: boolean): E | undefined {
     this.on = following;
+    this.askedFrom = undefined;
     if (following) return this.last;
     this.debounced.cancel();
     if (this.awaited && !this.awaited.explicit) this.awaited = undefined;
     return undefined;
   }
 
-  /** An explicit request (Show in Graph, a reveal) wins over a follow still waiting for its delay. */
-  explicitRequest(): void {
+  /**
+   * An explicit request (Show in Graph, a reveal) wins over a follow still waiting for its delay, and over
+   * the editor it was made from.
+   */
+  explicitRequest(from: E | undefined): void {
     this.debounced.cancel();
+    this.askedFrom = from;
   }
 
   awaitFile(file: AwaitedFile | undefined): void {
@@ -160,6 +175,7 @@ export class EditorFollow<E> {
   reset(): void {
     this.on = true;
     this.awaited = undefined;
+    this.askedFrom = undefined;
     this.debounced.cancel();
   }
 

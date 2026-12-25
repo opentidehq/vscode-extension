@@ -9,11 +9,9 @@ describe("graph details pane", () => {
   const headers = (id: string, direction: "outgoing" | "incoming") =>
     index.details(id)?.[direction].map((g) => g.header);
 
-  it("describes a rule: its icon, kind, and what it implements, with the shared words and arrows", () => {
+  it("describes a rule: its kind, and what it implements, with the shared words and arrows", () => {
     const rule = index.details(UUID.rule);
     assert.equal(rule?.kindLabel, "Rule");
-    assert.equal(rule?.icon, "bell");
-    assert.equal(rule?.themeColor, "charts.green");
     assert.deepEqual(headers(UUID.rule, "outgoing"), ["Implements 1 →", "Technique 1 →", "On platform 2 →"]);
     assert.deepEqual(
       rule?.outgoing[0]?.items.map((i) => [i.id, i.label, i.kind]),
@@ -36,6 +34,7 @@ describe("graph details pane", () => {
     assert.deepEqual(headers(techniqueId("T1003.001"), "incoming"), ["← Used by 2"]);
     const chain = index.details(UUID.threat)?.outgoing.find((g) => g.kind === "chains");
     assert.equal(chain?.header, "Precedes 1 →");
+    assert.equal(chain?.words, "Precedes", "for the pane, which says the direction above it");
     assert.equal(chain?.relation, "sequence::preceeds");
     assert.deepEqual(headers(UUID.lateral, "incoming"), ["← Preceded by 1"]);
   });
@@ -46,7 +45,7 @@ describe("graph details pane", () => {
     assert.equal(item?.missing, true);
     assert.equal(item?.kind, "missing");
     assert.deepEqual(headers(missingId(UUID.missing), "incoming"), ["← Implemented by 1"]);
-    assert.equal(index.details(missingId(UUID.missing))?.icon, "warning");
+    assert.equal(index.details(missingId(UUID.missing))?.node.kind, "missing");
   });
 
   it("answers nothing for an unknown node, and lists every link target in pane order", () => {

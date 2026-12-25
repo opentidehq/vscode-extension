@@ -33,7 +33,7 @@
         },
         {
           "command": "opentide.graph.showInGraph",
-          "when": "isWorkspaceTrusted && opentide.hasWorkspace && (opentide.hasInfoCatalog || opentide.editorOnly) && resourceLangId =~ /^opentide-(yaml|threat|objective|rule)$/"
+          "when": "false"
         }
       ],
       "editor/context": [

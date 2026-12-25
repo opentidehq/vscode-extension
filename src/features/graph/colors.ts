@@ -8,6 +8,17 @@ export interface CanvasColor {
   readonly opacity: number;
 }
 
+/** `top` as it looks on `under`: one solid colour, for what is drawn without an opacity of its own. */
+export function blend(top: CanvasColor, under: CanvasColor): string {
+  const channels = (color: string): number[] | undefined =>
+    /^rgb\((\d+), (\d+), (\d+)\)$/.exec(color)?.slice(1).map(Number);
+  const over = channels(top.color);
+  const below = channels(under.color);
+  if (!over || !below || top.opacity === 1) return top.color;
+  const mixed = over.map((value, i) => Math.round(value * top.opacity + (below[i] ?? 0) * (1 - top.opacity)));
+  return `rgb(${mixed.join(", ")})`;
+}
+
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
 export function canvasColor(value: string | undefined, fallback: string): CanvasColor {

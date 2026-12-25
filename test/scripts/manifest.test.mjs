@@ -294,6 +294,32 @@ describe("package.json", () => {
     assert.equal(byId.sql, undefined);
   });
 
+  it("lists each command once in the palette, and none that only means something in its view", () => {
+    const { commands, menus } = pkg.contributes;
+    const hidden = new Set(menus.commandPalette.filter((m) => m.when === "false").map((m) => m.command));
+    const listed = commands.filter((c) => !hidden.has(c.command));
+    const titles = listed.map((c) => c.title);
+    assert.deepEqual(
+      titles.filter((title, i) => titles.indexOf(title) !== i),
+      [],
+      "two commands with one title",
+    );
+    // Those are buttons of a view: hidden here, they must be there.
+    const elsewhere = new Set(
+      Object.entries(menus).flatMap(([menu, items]) =>
+        menu === "commandPalette" ? [] : items.map((item) => item.command),
+      ),
+    );
+    for (const command of [
+      "opentide.relations.back",
+      "opentide.deployPlan.options",
+      "opentide.search.validate",
+    ]) {
+      assert.ok(hidden.has(command), command);
+      assert.ok(elsewhere.has(command), command);
+    }
+  });
+
   it("activates on an opentide workspace and on its languages", () => {
     assert.ok(pkg.activationEvents.includes("workspaceContains:.opentide/**"));
     assert.ok(pkg.activationEvents.includes("onLanguage:opentide-yaml"));

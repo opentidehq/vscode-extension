@@ -64,7 +64,12 @@ export default defineFeature({
       command("opentide.runner.fixFilenames", () => palette.fixFilenames()),
       vscode.tasks.registerTaskProvider(TASK_TYPE, new OpentideTaskProvider(ctx)),
       new TerminalIntegration(ctx),
-      ctx.status.addMenuItem({ label: "$(play) Run command…", command: "opentide.runner.run", order: 90 }),
+      ctx.status.addMenuItem({
+        label: "$(play) Run a command…",
+        command: "opentide.runner.run",
+        order: 90,
+        when: () => ctx.backend.availability().available,
+      }),
     );
   },
 });

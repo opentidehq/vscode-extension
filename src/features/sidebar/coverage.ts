@@ -7,6 +7,7 @@ import { type RelationIndex, relationIndexOf } from "../../core/catalog/relation
 import { type LoadedObject, loadedObjects } from "../../core/catalog/rows";
 import type { CatalogState } from "../../core/catalog/store";
 import type { CatalogDocument } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 import { branch, filterNodes, messageNode, type TreeNode, type ViewModel } from "./node";
 import { objectTooltip } from "./relationsModel";
 
@@ -18,11 +19,14 @@ export interface TechniqueCount {
   readonly subtechniques: readonly TechniqueCount[];
 }
 
+/** What the ATT&CK matrix counts, so the view and the matrix say the same number. */
 export interface CoverageSummary {
-  /** Distinct techniques named by any object (parents added for named sub-techniques). */
+  /** The Enterprise matrix's techniques, a sub-technique under its parent. */
   readonly techniques: number;
-  /** Of those, the ones at least one rule covers. */
+  /** Of those, the ones at least one rule covers, itself or through a sub-technique. */
   readonly covered: number;
+  /** The techniques any object names, in the matrix or not. */
+  readonly named: number;
 }
 
 export interface Coverage {
@@ -91,13 +95,18 @@ export function computeCoverage(doc: CatalogDocument): Coverage {
     .map(count)
     .sort(order);
   if (other.length) tactics.push({ id: "", name: "Other techniques", techniques: other });
-  const all = [...named];
-  const covered = all.filter((id) => rulesFor([id, ...(parents.get(id) ?? [])]).length > 0).length;
-  return { tactics, summary: { techniques: all.length, covered } };
+  const matrix = new Set(
+    doc.attack.tactics.flatMap((tactic) => tactic.techniques.filter((id) => !parentOf(doc, id))),
+  );
+  const covered = [...named].filter(
+    (id) => matrix.has(id) && rulesFor([id, ...(parents.get(id) ?? [])]).length > 0,
+  ).length;
+  return { tactics, summary: { techniques: matrix.size, covered, named: named.size } };
 }
 
-export function summaryText(summary: CoverageSummary): string {
-  return `${summary.techniques} technique${summary.techniques === 1 ? "" : "s"} · ${summary.covered} covered`;
+/** `13 of 230 techniques`: what the matrix's title says too. */
+export function summaryText(summary: Pick<CoverageSummary, "techniques" | "covered">): string {
+  return `${summary.covered} of ${summary.techniques} technique${summary.techniques === 1 ? "" : "s"}`;
 }
 
 /** Tree nodes for one folder's coverage. */
@@ -115,7 +124,9 @@ export function coverageNodes(
       ...t.rules.map((rule): TreeNode => ({
         id: `${id}/rule:${rule.uuid}`,
         label: rule.name,
-        description: rule.path,
+        ...(rule.platforms.length
+          ? { description: rule.platforms.map((p) => platformName(p.id).short).join(" · ") }
+          : {}),
         tooltipMarkdown: objectTooltip(rule, index),
         icon: objectIcon("rule").codicon,
         iconColor: objectIcon("rule").themeColor,
@@ -137,7 +148,7 @@ export function coverageNodes(
       {
         id,
         label: t.name ? `${t.id} ${t.name}` : t.id,
-        description: gap ? "0 rules · gap" : `${t.rules.length} rule${t.rules.length === 1 ? "" : "s"}`,
+        description: gap ? "no rule" : `${t.rules.length} rule${t.rules.length === 1 ? "" : "s"}`,
         tooltip: gap
           ? `${t.id}: named by an object, but no rule covers it`
           : `${t.id}: ${t.rules.length} rule${t.rules.length === 1 ? "" : "s"}`,
@@ -157,8 +168,10 @@ export function coverageNodes(
       {
         id,
         label: tactic.name,
-        description: `${covered} of ${tactic.techniques.length} covered`,
-        tooltip: tactic.id ? `${tactic.id} ${tactic.name}` : tactic.name,
+        description: `${covered} of ${tactic.techniques.length}`,
+        tooltip:
+          `${tactic.id ? `${tactic.id} ` : ""}${tactic.name}\n` +
+          `${covered} of the ${tactic.techniques.length} techniques the threats and objectives name have a rule`,
         icon: "layers",
         contextValue: "tactic",
         search: `${tactic.id}\n${tactic.name}`.toLowerCase(),
@@ -183,6 +196,7 @@ export function buildCoverageView(
   const nodes: TreeNode[] = [];
   let techniques = 0;
   let covered = 0;
+  let named = 0;
   let ready = 0;
   let needsCatalog = false;
   for (const folder of folders) {
@@ -195,6 +209,7 @@ export function buildCoverageView(
       const coverage = computeCoverage(state.catalog);
       techniques += coverage.summary.techniques;
       covered += coverage.summary.covered;
+      named += coverage.summary.named;
       inner = coverageNodes(coverage, folder.path, prefix, relationIndexOf(state.catalog));
     } else if (state.status === "empty" || state.status === "loading") {
       inner = [messageNode(`${prefix}coverage:loading`, "Loading coverage…", "loading~spin")];
@@ -219,18 +234,10 @@ export function buildCoverageView(
       );
     else nodes.push(...inner);
   }
-  const empty = ready > 0 && techniques === 0;
+  const empty = ready > 0 && named === 0;
   return {
     nodes: empty && !multi ? [] : filterNodes(nodes, filter),
     ...(ready > 0 ? { description: summaryText({ techniques, covered }) } : {}),
-    ...(techniques - covered > 0
-      ? {
-          badge: {
-            value: techniques - covered,
-            tooltip: `${techniques - covered} technique${techniques - covered === 1 ? "" : "s"} without a rule`,
-          },
-        }
-      : {}),
     empty,
     needsCatalog,
   };

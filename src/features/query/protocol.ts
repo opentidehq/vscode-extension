@@ -1,4 +1,5 @@
 // Messages between the query results panel and the host. Shared by both sides: no vscode, no DOM.
+import type { CodeTokens } from "../../core/highlight/excerpts";
 import { is, type Protocol, type Validators } from "../../core/webview/protocol";
 import type { Column, CopyFormat, Row } from "./format";
 
@@ -65,6 +66,8 @@ export interface QueryPanelState {
   /** Windows: a vendor search may keep running after Cancel. */
   readonly cancelMayLeaveSearch: boolean;
   readonly query: string | null;
+  /** The tokens of the queries and of the code the messages quote, for their colours. */
+  readonly code?: CodeTokens;
 }
 
 export interface TenantProgress {

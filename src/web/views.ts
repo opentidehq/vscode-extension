@@ -1,28 +1,27 @@
-// The web extension's Catalogue and Relations views and Find Detection, from the engine's index
+// The web extension's Catalogue and Details views and Find Detection, from the engine's index
 // (src/web/catalogueModel.ts). The same view and command ids as the desktop's, so the activity bar and
 // the palette are the ones people know.
 import * as vscode from "vscode";
 
 import type { ServerObject } from "../engine/catalog";
-import {
-  type Family,
-  filterNodes,
-  objectOf,
-  WebIndex,
-  type WebNode,
-  type WebRelation,
-} from "./catalogueModel";
+import { filterNodes, objectOf, WebIndex, type WebNode, type WebRelation } from "./catalogueModel";
 import type { EngineSession } from "./session";
 
-/** The desktop's codicons (src/core/catalog/objectIcons.ts, which the web bundle may not import). */
-const ICONS: Record<Family, string> = {
-  threat: "bug",
-  objective: "target",
-  rule: "bell",
-  signal: "pulse",
-  missing: "warning",
-  other: "symbol-misc",
-};
+/** The types with a drawing of their own (images/objects/), and the codicons of the rest, as on the desktop. */
+const DRAWN: ReadonlySet<string> = new Set(["threat", "objective", "rule"]);
+const CODICONS: Readonly<Record<string, string>> = { signal: "pulse", missing: "warning" };
+
+/** The extension's folder, set when the views are registered. */
+let extensionFolder: vscode.Uri | undefined;
+
+function iconOf(family: string): vscode.ThemeIcon | { light: vscode.Uri; dark: vscode.Uri } {
+  if (!extensionFolder || !DRAWN.has(family)) return new vscode.ThemeIcon(CODICONS[family] ?? "symbol-misc");
+  const images = vscode.Uri.joinPath(extensionFolder, "images", "objects");
+  return {
+    light: vscode.Uri.joinPath(images, `${family}-light.svg`),
+    dark: vscode.Uri.joinPath(images, `${family}-dark.svg`),
+  };
+}
 
 const VERBS: Record<string, [string, string]> = {
   implements: ["Implements", "Implemented by"],
@@ -51,7 +50,7 @@ function nodeItem(node: WebNode): vscode.TreeItem {
   item.id = node.id;
   if (node.description) item.description = node.description;
   if (node.tooltip) item.tooltip = node.tooltip;
-  item.iconPath = new vscode.ThemeIcon(node.uuid ? ICONS[node.family] : "folder");
+  item.iconPath = node.uuid ? iconOf(node.family) : new vscode.ThemeIcon("folder");
   if (node.uri) {
     item.resourceUri = vscode.Uri.parse(node.uri);
     item.command = openCommand(node.uri, node.line);
@@ -60,7 +59,7 @@ function nodeItem(node: WebNode): vscode.TreeItem {
   return item;
 }
 
-/** A Relations row: the object itself, a heading, or a related object. */
+/** A Details row: the object itself, a heading, or a related object. */
 type RelationRow =
   | { kind: "object"; object: ServerObject }
   | { kind: "heading"; label: string; rows: WebRelation[] }
@@ -70,9 +69,9 @@ class CatalogueProvider implements vscode.TreeDataProvider<WebNode> {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.changed.event;
 
-  /** The Catalogue's Filter and Group By, as on the desktop (the web groups by chain or by type). */
+  /** The Catalogue's Filter and Group By, as on the desktop (the web groups by type or by chain). */
   filter: string | undefined;
-  groupBy: "chain" | "type" = "chain";
+  groupBy: "chain" | "type" = "type";
 
   constructor(private readonly session: EngineSession) {}
 
@@ -109,9 +108,7 @@ class RelationsProvider implements vscode.TreeDataProvider<RelationRow> {
     if (row.kind === "object") {
       const item = new vscode.TreeItem(row.object.name, vscode.TreeItemCollapsibleState.None);
       item.description = row.object.object_type;
-      item.iconPath = new vscode.ThemeIcon(
-        ICONS[(row.object.object_type as Family) ?? "other"] ?? "symbol-misc",
-      );
+      item.iconPath = iconOf(row.object.object_type);
       item.command = openCommand(row.object.uri, row.object.range.start.line);
       item.contextValue = `object.${row.object.object_type}`;
       return item;
@@ -124,7 +121,7 @@ class RelationsProvider implements vscode.TreeDataProvider<RelationRow> {
     }
     const { relation } = row;
     const item = new vscode.TreeItem(relation.name, vscode.TreeItemCollapsibleState.None);
-    item.iconPath = new vscode.ThemeIcon(ICONS[relation.family]);
+    item.iconPath = iconOf(relation.family);
     if (relation.missing) {
       item.description = "no object has this UUID";
       item.tooltip = relation.uuid;
@@ -158,7 +155,8 @@ class RelationsProvider implements vscode.TreeDataProvider<RelationRow> {
 }
 
 /** Register the views and Find Detection; they follow the session's index. */
-export function registerViews(session: EngineSession): vscode.Disposable {
+export function registerViews(session: EngineSession, extensionUri: vscode.Uri): vscode.Disposable {
+  extensionFolder = extensionUri;
   const catalogue = new CatalogueProvider(session);
   const relations = new RelationsProvider(session);
   const catalogueView = vscode.window.createTreeView("opentide.sidebar.catalogue", {
@@ -186,7 +184,7 @@ export function registerViews(session: EngineSession): vscode.Disposable {
     void session.catalog().then((objects) => {
       if (!new WebIndex(objects).objectAt(uri.toString())) return;
       relations.target = uri;
-      relationsView.description = `Following: ${uri.path.split("/").pop() ?? ""}`;
+      relationsView.description = `${uri.path.split("/").pop() ?? ""}`;
       relations.refresh();
     });
   };
@@ -205,7 +203,7 @@ export function registerViews(session: EngineSession): vscode.Disposable {
       const object = objectOf(arg);
       if (object) {
         relations.target = vscode.Uri.parse(object.uri);
-        relationsView.description = `Following: ${relations.target.path.split("/").pop() ?? ""}`;
+        relationsView.description = `${relations.target.path.split("/").pop() ?? ""}`;
         relations.refresh();
       } else follow(vscode.window.activeTextEditor);
       await vscode.commands.executeCommand("opentide.sidebar.relations.focus");
@@ -257,8 +255,8 @@ export function registerViews(session: EngineSession): vscode.Disposable {
           : (
               await vscode.window.showQuickPick(
                 [
+                  { label: "Rules, objectives and threats", value: "type" as const },
                   { label: "Threat chain", value: "chain" as const },
-                  { label: "Type", value: "type" as const },
                 ],
                 { title: "Group the Catalogue by" },
               )
@@ -276,7 +274,8 @@ async function findDetection(session: EngineSession): Promise<void> {
   const index = new WebIndex(await session.catalog());
   type Item = vscode.QuickPickItem & { object: ServerObject };
   const items: Item[] = index.objects.map((object) => ({
-    label: `$(${ICONS[(object.object_type as Family) ?? "other"] ?? "symbol-misc"}) ${object.name || object.uuid}`,
+    label: object.name || object.uuid,
+    iconPath: iconOf(object.object_type),
     description: object.object_type,
     detail: `${vscode.workspace.asRelativePath(vscode.Uri.parse(object.uri))} · ${object.uuid}`,
     object,

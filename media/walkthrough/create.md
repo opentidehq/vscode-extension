@@ -1,11 +1,23 @@
 # Create your first detection
 
-A detection in opentide is three objects that point at each other:
+A detection is three objects that point at each other:
 
-- a **threat** describes what an attacker does, with its ATT&CK techniques;
-- an **objective** says what you want to detect about it;
-- a **rule** is the query that detects it, per platform.
+- a **threat** is what an attacker does, with its ATT&CK techniques;
+- an **objective** is what you want to detect about it;
+- a **rule** is the query that detects it, for each platform. Its `detection_model` is the objective.
 
-**New Rule…** runs `opentide new rule`, opens the file it wrote and puts the cursor on the first placeholder. **Next Placeholder** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>.</kbd>, also on macOS) moves to the next one and **Previous Placeholder** (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>,</kbd>) back; `Tab` keeps indenting.
+```opentide-rule
+name: Suspicious LSASS access
+metadata:
+  schema: rule::1.0
+  tlp: amber
+detection_model: 04149254-2a5b-4c1e-9f0e-3c1d2b5a6e7f
+configurations:
+  sentinel:
+    query: |
+      DeviceProcessEvents
+      | where FileName =~ "procdump.exe"
+      | where ProcessCommandLine has "lsass"
+```
 
-The Catalogue in the opentide sidebar shows the new rule under its objective as soon as you save.
+**New Rule…** writes the file, opens it and puts the cursor on the first placeholder. Save it, and it is in the **Catalogue**.

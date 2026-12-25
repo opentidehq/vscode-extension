@@ -125,8 +125,9 @@ export async function ensureCredentials(
   const missing = [...new Set(tenants.flatMap((tenant) => missingVariables(tenant, stored)))];
   if (missing.length === 0) return true;
   const names = missing.map((name) => `$${name}`).join(", ");
+  const unset = missing.length === 1 ? "which is not set" : "which are not set";
   const answer = await vscode.window.showWarningMessage(
-    `${tenants.length === 1 ? tenants[0]?.name : "These tenants"} need${tenants.length === 1 ? "s" : ""} ${names}, which is not set.`,
+    `${tenants.length === 1 ? tenants[0]?.name : "These tenants"} need${tenants.length === 1 ? "s" : ""} ${names}, ${unset}.`,
     "Set Credential…",
     "Run Anyway",
   );

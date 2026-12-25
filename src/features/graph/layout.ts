@@ -28,8 +28,10 @@ export interface Point {
 
 export type Positions = ReadonlyMap<string, Point>;
 
-/** The box dagre reserves per node: the shape plus its label underneath. */
-export const NODE_BOX = { width: 170, height: 56 } as const;
+/** A node's card: its icon and two lines of its name. */
+export const CARD = { width: 216, height: 42 } as const;
+/** The box a layout reserves per node: the card and a little air. */
+export const NODE_BOX = { width: 232, height: 50 } as const;
 
 /**
  * The direction an edge takes in the layout, so threats sit left, then objectives, signals and rules,
@@ -100,12 +102,52 @@ export function layout(
   return wrapRanks(positions);
 }
 
-function dagreLayout(core: readonly GraphNode[], edges: readonly GraphEdge[]): Map<string, Point> {
+/** Up to this many nodes a view may run top to bottom, where that suits its canvas better. */
+export const VERTICAL_LIMIT = 40;
+
+export interface FittedLayout {
+  readonly positions: Map<string, Point>;
+  /** Threats at the top and rules at the bottom, not left and right. */
+  readonly vertical: boolean;
+}
+
+/**
+ * The layout whose names are the largest when all of it is in a canvas of `size`: left to right, or top
+ * to bottom for a small graph beside an editor, where a chain of three does not fit side by side.
+ */
+export function fittedLayout(
+  nodes: readonly GraphNode[],
+  edges: readonly GraphEdge[],
+  mode: GraphMode | undefined,
+  size: { readonly width: number; readonly height: number },
+): FittedLayout {
+  const across = layout(nodes, edges, mode);
+  const scaleOf = (positions: Map<string, Point>): number => {
+    const box = bounds(positions.values());
+    return Math.min(1, size.width / box.width, size.height / box.height);
+  };
+  const satellite = new Set<NodeKind>(SATELLITE_KINDS);
+  if (nodes.length > VERTICAL_LIMIT || nodes.some((node) => satellite.has(node.kind)))
+    return { positions: across, vertical: false };
+  const scale = scaleOf(across);
+  if (scale >= 1) return { positions: across, vertical: false };
+  const down = dagreLayout(nodes, edges, true);
+  // Side by side is what the rest of the graph looks like: top to bottom has to be worth it.
+  return scaleOf(down) > scale * 1.15
+    ? { positions: down, vertical: true }
+    : { positions: across, vertical: false };
+}
+
+function dagreLayout(
+  core: readonly GraphNode[],
+  edges: readonly GraphEdge[],
+  vertical = false,
+): Map<string, Point> {
   const graph = new dagre.graphlib.Graph({ multigraph: true });
   graph.setGraph({
-    rankdir: "LR",
-    nodesep: NODE_SEP,
-    ranksep: RANK_SEP,
+    rankdir: vertical ? "TB" : "LR",
+    nodesep: vertical ? 2 * NODE_SEP : NODE_SEP,
+    ranksep: vertical ? 40 : RANK_SEP,
     marginx: MARGIN,
     marginy: MARGIN,
     ...(core.length > LARGE_LAYOUT ? { ranker: "longest-path" } : {}),

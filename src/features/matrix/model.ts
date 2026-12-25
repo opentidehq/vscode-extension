@@ -2,6 +2,7 @@
 // and which objects name each technique. vscode-free.
 import { type LoadedObject, loadedObjects } from "../../core/catalog/rows";
 import type { CatalogDocument, CatalogObject } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
 
 export type Layer = "rules" | "planned" | "unaddressed";
 
@@ -27,7 +28,7 @@ export interface ObjectRef {
   readonly path: string;
   /** How it names the technique (or one of its sub-techniques): its own field, or inherited. */
   readonly via: "own" | "inherited";
-  /** `platform: STATUS` of each block, for rules. */
+  /** The platform and status of each block, for rules. */
   readonly statuses: readonly string[];
 }
 
@@ -268,7 +269,11 @@ export function cellDetail(
                 type: object.type,
                 path: object.path,
                 via,
-                statuses: object.platforms.map((p) => (p.status ? `${p.id}: ${p.status}` : p.id)),
+                statuses: object.platforms.map((p) =>
+                  p.status
+                    ? `${platformName(p.id).short} ${p.status.toLowerCase()}`
+                    : platformName(p.id).short,
+                ),
               },
             ]
           : [];

@@ -1,6 +1,6 @@
-// The Relations view (SPEC §9): one object, what it points to (→) and what points to it (←), from the
-// catalogue's RelationIndex or, without `info catalog`, from the language server's index. Also the
-// tooltips and the CodeLens text every sidebar surface shares. vscode-free.
+// The Details view (SPEC §9): one object, its problems and platforms (details.ts), what it points to (→) and
+// what points to it (←), from the catalogue's RelationIndex or, without `info catalog`, from the language
+// server's index. Also the tooltips and the CodeLens text every sidebar surface shares. vscode-free.
 import * as path from "node:path";
 
 import { countOf, kindName, objectIcon } from "../../core/catalog/objectIcons";
@@ -19,9 +19,11 @@ import {
 import { isLoaded } from "../../core/catalog/rows";
 import { type ServerObject, serverRelations } from "../../core/catalog/serverCatalog";
 import { fileUriPath } from "../../core/catalog/symbols";
-import type { CatalogDocument, CatalogPlatform } from "../../core/catalog/types";
+import type { CatalogDeployment, CatalogDocument, CatalogPlatform } from "../../core/catalog/types";
+import { platformName } from "../../core/platformNames";
+import type { Range0 } from "../../core/positions";
+import { type Facts, platformsNode, problemsNode } from "./details";
 import { messageNode, type TreeNode, type ViewModel } from "./node";
-import { platformName } from "./platformNames";
 
 /** An object as the Relations view shows it, from either source. */
 export interface RelObject {
@@ -35,6 +37,7 @@ export interface RelObject {
   /** 0-based line of its `name:`. */
   readonly line: number;
   readonly platforms: readonly CatalogPlatform[];
+  readonly deployment: readonly CatalogDeployment[];
 }
 
 export interface RelSignal {
@@ -122,6 +125,7 @@ export function graphFromCatalog(
     file: o.file_path,
     line: Math.max(0, o.line - 1),
     platforms: o.platforms,
+    deployment: o.deployment,
   }));
   const graph = new RelationGraph(
     "catalog",
@@ -161,6 +165,7 @@ export function graphFromServer(
       file,
       line: object.range.start.line,
       platforms: [],
+      deployment: [],
     });
   }
   const graph = new RelationGraph(
@@ -326,6 +331,10 @@ export interface RelationsTarget {
 export interface RelationsOpen {
   readonly file: string;
   readonly line: number;
+  /** Select this range instead of the line's start (a problem). */
+  readonly range?: Range0;
+  /** Put the cursor on this text (a platform's block), when it is in the file. */
+  readonly find?: string;
   /** A signal: open its objective at the signal's `uuid:` (found in the text when no line is known). */
   readonly signal?: string;
   /** Open where the object already shows rather than beside (the header row). */
@@ -371,6 +380,8 @@ export type RelationsState =
       readonly graph: RelationGraph;
       readonly uuid: string;
       readonly folderName?: string;
+      /** The object's problems and platforms; undefined for a signal. */
+      readonly facts?: Facts;
     }
   /** An object file the index does not have (new, or it did not load). */
   | { readonly kind: "not-indexed"; readonly name: string; readonly file: string; readonly folder: string }
@@ -395,11 +406,12 @@ function header(graph: RelationGraph, uuid: string, folderName: string | undefin
   const type = object?.type ?? "signal";
   const name = object?.name ?? signal?.name ?? uuid;
   const icon = objectIcon(type);
-  const where = object?.path ?? (owner ? `in ${owner.name}` : "");
-  const description = folderName ? [folderName, where].filter(Boolean).join(" · ") : where;
+  const description = [kindName(type), folderName, owner ? `in ${owner.name}` : ""]
+    .filter(Boolean)
+    .join(" · ");
   const base = {
     id: `rel:${uuid}`,
-    label: `${kindName(type)} · ${name}`,
+    label: name,
     description,
     icon: icon.codicon,
     iconColor: icon.themeColor,
@@ -513,7 +525,10 @@ function relationRow(graph: RelationGraph, relation: Relation, parentId: string)
     return {
       id,
       label: object.name || object.path,
-      description: object.path,
+      // The path is in the tooltip: in a narrow sidebar it only cuts the name off.
+      ...(object.platforms.length
+        ? { description: object.platforms.map((p) => platformName(p.id).short).join(" · ") }
+        : {}),
       tooltipMarkdown: objectTooltip(object, graph.index),
       icon: icon.codicon,
       iconColor: icon.themeColor,
@@ -591,7 +606,10 @@ function groups(graph: RelationGraph, uuid: string, name: string): TreeNode[] {
   return [...build("out", outgoing), ...build("in", incoming)];
 }
 
-/** The Relations view's model. `pinned` only changes the view's description. */
+/** The view follows the editor, as Outline does, and says so only when it does not. */
+const pinnedNote = (pinned: boolean): { description?: string } => (pinned ? { description: "pinned" } : {});
+
+/** The Details view's model. `pinned` only changes the view's description. */
 export function relationsViewModel(state: RelationsState, pinned: boolean): ViewModel {
   if (state.kind === "none") return { nodes: [] };
   if (state.kind === "loading")
@@ -601,11 +619,11 @@ export function relationsViewModel(state: RelationsState, pinned: boolean): View
       nodes: [
         messageNode("relations:not-indexed", state.name, "file", {
           description: "not in the catalogue yet",
-          tooltip: `${state.file}: save it (or fix what keeps it from loading) to see its relations.`,
+          tooltip: `${state.file}: save it (or fix what keeps it from loading) to see its details.`,
           open: { path: state.file, line: 0 },
         }),
       ],
-      description: `${pinned ? "Pinned" : "Following"}: ${state.name}`,
+      ...pinnedNote(pinned),
     };
   if (state.kind === "unavailable") {
     const nodes: TreeNode[] = [];
@@ -613,7 +631,8 @@ export function relationsViewModel(state: RelationsState, pinned: boolean): View
       const icon = objectIcon(state.family);
       nodes.push({
         id: "relations:symbol",
-        label: `${kindName(state.family)} · ${state.name}`,
+        label: state.name,
+        description: kindName(state.family),
         icon: icon.codicon,
         iconColor: icon.themeColor,
         ...(icon.file ? { iconFile: icon.file } : {}),
@@ -623,15 +642,20 @@ export function relationsViewModel(state: RelationsState, pinned: boolean): View
     nodes.push(unavailableNode(state.reason, state.detail));
     return {
       nodes,
-      ...(state.name ? { description: `${pinned ? "Pinned" : "Following"}: ${state.name}` } : {}),
+      ...pinnedNote(pinned),
     };
   }
   const { graph, uuid } = state;
   const head = header(graph, uuid, state.folderName);
   const name = graph.nameOf(uuid) ?? uuid;
   const children = groups(graph, uuid, name);
+  const { facts } = state;
+  const about = facts
+    ? [problemsNode(facts, `rel:${uuid}`), platformsNode(facts, `rel:${uuid}`, graph.folder)]
+    : [];
   const nodes = [
     head,
+    ...about.filter((node): node is TreeNode => node !== undefined),
     ...(children.length
       ? children
       : [
@@ -642,7 +666,7 @@ export function relationsViewModel(state: RelationsState, pinned: boolean): View
   ];
   return {
     nodes,
-    description: `${pinned ? "Pinned" : "Following"}: ${name}`,
+    ...pinnedNote(pinned),
     ...(graph.source === "server" ? { message: SERVER_MESSAGE } : {}),
   };
 }
@@ -653,24 +677,24 @@ function unavailableNode(
 ): TreeNode {
   switch (reason) {
     case "untrusted":
-      return messageNode("relations:untrusted", "Trust this folder to see relations", "shield", {
+      return messageNode("relations:untrusted", "Trust this folder to see its details", "shield", {
         description: "Manage Workspace Trust…",
         tooltip: "In Restricted Mode the language server runs without an index of relations.",
         command: { command: "workbench.trust.manage", title: "Manage Workspace Trust" },
       });
     case "failed":
-      return messageNode("relations:failed", "The relations did not load", "error", {
+      return messageNode("relations:failed", "The details did not load", "error", {
         ...(detail ? { description: detail, tooltip: detail } : {}),
         command: { command: RETRY_COMMAND, title: "Retry" },
       });
     case "no-server":
-      return messageNode("relations:no-server", "Relations need opentide or its language server", "info", {
+      return messageNode("relations:no-server", "Details need opentide or its language server", "info", {
         description: "Switch Runtime…",
         tooltip: detail ?? "Neither `info catalog` nor the language server's index is available.",
         command: { command: "opentide.switchRuntime", title: "Switch Runtime…" },
       });
     default:
-      return messageNode("relations:needs-newer", "Relations need a newer opentide", "info", {
+      return messageNode("relations:needs-newer", "Details need a newer opentide", "info", {
         description: "Switch Runtime…",
         tooltip:
           detail ?? "This opentide has neither `info catalog` nor a language server with `opentide/catalog`.",

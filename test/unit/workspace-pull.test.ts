@@ -3,6 +3,9 @@ import * as assert from "node:assert/strict";
 import {
   FIXED_WORKSPACE_PULL_VERSION,
   skipWorkspacePull,
+  isNote,
+  notesSetting,
+  withoutNotes,
   workspacePullIsSlow,
   workspacePullSetting,
 } from "../../src/core/runtime/diagnostics";
@@ -42,5 +45,33 @@ describe("workspace/diagnostic pulls (E1)", () => {
     assert.equal(workspacePullSetting("always"), "always");
     assert.equal(workspacePullSetting("never"), "never");
     for (const other of ["auto", undefined, 3, "yes"]) assert.equal(workspacePullSetting(other), "auto");
+  });
+});
+
+describe("the notes of closed files (opentide.diagnostics.notes)", () => {
+  it("are left out of a workspace report; errors, warnings and unchanged reports stay", () => {
+    const item = (severity: number) => ({ severity, message: String(severity) });
+    const chunk = {
+      items: [
+        { kind: "full", uri: "a", resultId: "1", items: [item(0), item(1), item(2), item(3)] },
+        { kind: "unchanged", uri: "b", resultId: "2" },
+        { kind: "full", uri: "c", resultId: "3", items: [item(2)] },
+      ],
+    };
+    assert.deepEqual(withoutNotes(chunk), {
+      items: [
+        { kind: "full", uri: "a", resultId: "1", items: [item(0), item(1)] },
+        { kind: "unchanged", uri: "b", resultId: "2" },
+        // An empty report, not none: it clears what the file had.
+        { kind: "full", uri: "c", resultId: "3", items: [] },
+      ],
+    });
+    assert.equal(chunk.items[0]?.items?.length, 4, "the server's report is not changed in place");
+    assert.deepEqual([0, 1, 2, 3].map(isNote), [false, false, true, true]);
+  });
+
+  it("reads the setting, with openFiles for anything else", () => {
+    assert.equal(notesSetting("allFiles"), "allFiles");
+    for (const other of ["openFiles", undefined, 3, "no"]) assert.equal(notesSetting(other), "openFiles");
   });
 });

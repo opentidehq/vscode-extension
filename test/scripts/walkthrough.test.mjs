@@ -31,17 +31,17 @@ describe("welcome views in virtual and web workspaces", () => {
     }
   });
 
-  it("say instead that the views need a local folder in VS Code Desktop", () => {
-    for (const view of ["coverage", "platforms", "health"]) {
-      const welcome = welcomes.find(
-        (w) => w.view === `opentide.sidebar.${view}` && w.when === "virtualWorkspace",
-      );
-      assert.ok(welcome, view);
-      assert.match(welcome.contents, /local folder in VS Code Desktop/);
-    }
+  it("hide the views that need a local folder, which the Catalogue's welcome says", () => {
+    const views = pkg.contributes.views.opentide;
+    for (const id of ["coverage", "platforms", "health", "activity"])
+      assert.match(views.find((v) => v.id === `opentide.sidebar.${id}`).when, /!virtualWorkspace/, id);
+    const catalogue = welcomes.find(
+      (w) => w.view === "opentide.sidebar.catalogue" && w.when === "virtualWorkspace",
+    );
+    assert.match(catalogue.contents, /need opentide in VS Code Desktop/);
   });
 
-  it("say the Catalogue and Relations come from the engine (WASM) there", () => {
+  it("say the Catalogue and Details come from the engine (WASM) there", () => {
     for (const view of ["catalogue", "relations"]) {
       const welcome = welcomes.find(
         (w) => w.view === `opentide.sidebar.${view}` && w.when === "virtualWorkspace",

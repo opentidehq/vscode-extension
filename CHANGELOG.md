@@ -7,6 +7,50 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+A redesign: the sidebar, the graph, the ATT&CK matrix and the deploy plan answer your question first.
+Queries and YAML are in colour wherever a problem quotes them.
+
+### Added
+
+- **Details.** The view under the Catalogue says what is wrong with the open object, where it runs and what it is
+  linked to. It replaces Relations.
+- **Queries and YAML in colour, wherever they show.** The hover of a problem with a correction, the Details
+  view, explanation pages, query results and a tenant's errors show code in its own language's colours. VS
+  Code shows the messages of the Problems panel as plain text, so those stay plain.
+- **The graph's overview.** Every object on one card per ATT&CK tactic, with how many of the tactic's threats a rule
+  covers. Threats with no rule stand out.
+- **Why a rule is not sent.** The deploy plan lists the rules it leaves out, each with the reason, and offers
+  to plan every rule when none changed.
+- **Tab icons** for the graph, the matrix, query results and setup.
+
+### Changed
+
+- **New icons.** A threat is a flame, an objective a flag and a rule a shield, drawn as outlines like VS Code's
+  own icons. The sidebar, the Explorer, tabs, Find Detection, the graph and its exports all use them.
+- **The Catalogue opens on your rules**, then objectives and threats. Threat chains and the other groupings are
+  under **Group Catalogue By…**.
+- **The sidebar shows two views, and the rest when you ask.** Coverage, Platforms & Tenants and Health start
+  closed, and Activity is hidden. Turn it on in the sidebar's **…** menu.
+- **The Problems panel lists notes for open files only.** Notes fail no check, and a repository can have
+  hundreds. Set `opentide.diagnostics.notes` to `allFiles` to list them all.
+- **The graph opens on the object in the editor**, on cards you can read, with one row of tools.
+- **The ATT&CK matrix shows the whole grid**, one line a technique, and starts with how many techniques your rules
+  cover.
+- **The status bar says `opentide`**, and more only when there is something to do.
+- **Setup counts its steps from 1** and says what is missing once you leave a step. Its table says what
+  opentide does on each platform.
+- **A shorter command palette.** Commands that belong to one view are buttons of that view. Your keybindings
+  still work.
+- **The walkthrough** is shorter, and its examples are in colour.
+
+### Fixed
+
+- **Show in Graph opens on the object you asked for.** It could open on the whole repository instead.
+- **Preview Deploy offers every platform.** Graylog, Exabeam, Google SecOps, Datadog and Bitdefender were
+  missing from its options.
+- **Query results show whole timestamps.** Columns are as wide as their text in your editor's font.
+- **Screen readers say the rows of the deploy plan and the Search view by name**, not by their tooltip.
+
 ## [1.5.1] - 2026-12-24
 
 Sigma and SentinelOne S1QL support, and opentide 1.5.1 inside the extension.

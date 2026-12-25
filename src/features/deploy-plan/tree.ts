@@ -1,16 +1,17 @@
 // The deploy plan as a tree: platform → tenant → change rows, with the counts each level shows, the icon
 // of each action, the summary line and the filters (SPEC §10.5). vscode-free: the view in index.ts turns
 // these nodes into tree items. A plan of 5,000 changes builds in a few milliseconds.
+import { platformName } from "../../core/platformNames";
 import type { Strategy } from "./argv";
-import type { Action, ChangeRow, PayloadRow, PlanView } from "./plan";
+import type { Action, ChangeRow, PayloadRow, PlanView, SkippedRow } from "./plan";
 
 export type NodeKind =
   | "platform"
   | "tenant"
   | "change"
   | "missing"
-  | "skippedGroup"
-  | "skipped"
+  | "notSentGroup"
+  | "notSent"
   | "unmatchedGroup"
   | "unmatched";
 
@@ -96,6 +97,16 @@ export function changeCounts(changes: readonly ChangeRow[]): string {
   return parts.length > 0 ? parts.join(" ") : "no changes";
 }
 
+const ACTION_WORDS: Readonly<Record<string, string>> = { upsert: "create or update" };
+const actionWords = (action: string): string => ACTION_WORDS[action] ?? action;
+
+/** Why a rule's status keeps it out of this plan. */
+function skippedReason(row: SkippedRow): string {
+  if (!row.status) return "left out of this plan";
+  if (row.strategy === "INERT") return `${row.status} is never deployed`;
+  return row.strategy ? `${row.status} is deployed by ${row.strategy}` : `status ${row.status}`;
+}
+
 const byAction = (a: ChangeRow, b: ChangeRow): number =>
   ACTION_ORDER.indexOf(a.action) - ACTION_ORDER.indexOf(b.action) || a.name.localeCompare(b.name);
 
@@ -106,7 +117,7 @@ const byTenant = (a: string | null, b: string | null): number =>
 function changeTooltip(change: ChangeRow, payload: PayloadRow | undefined, tenant: string | null): string {
   const lines = [
     change.name,
-    `${change.action}${change.status ? ` · ${change.status}` : ""}${tenant ? ` · ${tenant}` : ""}`,
+    [actionWords(change.action), change.status, tenant].filter(Boolean).join(" · "),
   ];
   if (change.fails) lines.push("The rule did not compile, so it is not counted.");
   if (payload?.error) lines.push(payload.error);
@@ -116,8 +127,12 @@ function changeTooltip(change: ChangeRow, payload: PayloadRow | undefined, tenan
   return lines.join("\n");
 }
 
-/** The tree of a plan, filtered. */
-export function planTree(plan: PlanView, filter: PlanFilter = {}): PlanTree {
+/** The tree of a plan, filtered. `nameOf` names a rule the plan gives only by uuid. */
+export function planTree(
+  plan: PlanView,
+  filter: PlanFilter = {},
+  nameOf: (uuid: string) => string | undefined = () => undefined,
+): PlanTree {
   const byId = new Map<string, TreeNode>();
   const add = (node: TreeNode): TreeNode => {
     byId.set(node.id, node);
@@ -142,7 +157,7 @@ export function planTree(plan: PlanView, filter: PlanFilter = {}): PlanTree {
           id: n === 0 ? base : `${base}#${n}`,
           kind: "change",
           label: change.name,
-          description: `${change.action}${change.status ? ` · ${change.status}` : ""}`,
+          description: [actionWords(change.action), change.status].filter(Boolean).join(" · "),
           tooltip: changeTooltip(change, payload, tenant.tenant),
           icon: actionIcon(change.action, change.fails),
           expanded: false,
@@ -197,7 +212,7 @@ export function planTree(plan: PlanView, filter: PlanFilter = {}): PlanTree {
       add({
         id: `platform:${platform.platform}`,
         kind: "platform",
-        label: platform.platform,
+        label: platformName(platform.platform).short,
         description: changeCounts(all),
         icon: { id: "cloud" },
         expanded: true,
@@ -207,30 +222,42 @@ export function planTree(plan: PlanView, filter: PlanFilter = {}): PlanTree {
       }),
     );
   }
-  const skipped = plan.skipped.filter((s) => filter.platform === undefined || s.platform === filter.platform);
-  if (skipped.length > 0)
+  const here = (row: { readonly platform: string }) =>
+    filter.platform === undefined || row.platform === filter.platform;
+  const notSent = [
+    ...plan.unrouted.filter(here).map((row) => ({ ...row, rule: nameOf(row.uuid) ?? row.uuid })),
+    ...plan.skipped.filter(here).map((row) => ({
+      uuid: row.uuid,
+      platform: row.platform,
+      rule: row.rule || row.uuid,
+      reason: skippedReason(row),
+    })),
+  ];
+  if (notSent.length > 0)
     roots.push(
       add({
-        id: "skipped",
-        kind: "skippedGroup",
-        label: "Skipped",
-        description: String(skipped.length),
+        id: "notSent",
+        kind: "notSentGroup",
+        label: "Not sent",
+        description: String(notSent.length),
+        tooltip: "Rules this plan leaves out, and why.",
         icon: { id: "debug-step-over" },
-        expanded: false,
-        context: "skippedGroup",
-        children: skipped.map((s, i) =>
+        // The only thing there is to read when nothing else is planned.
+        expanded: roots.length === 0,
+        context: "notSentGroup",
+        children: notSent.map((row, i) =>
           add({
-            id: `skipped:${s.platform}/${s.uuid}#${i}`,
-            kind: "skipped",
-            label: s.rule || s.uuid,
-            description: `${s.platform} · ${s.strategy || s.status}`,
-            tooltip: `${s.rule}\nSkipped on ${s.platform}: status ${s.status}, strategy ${s.strategy}.`,
+            id: `notSent:${row.platform}/${row.uuid}#${i}`,
+            kind: "notSent",
+            label: row.rule,
+            description: `${platformName(row.platform).short} · ${row.reason}`,
+            tooltip: `${row.rule}\nNot sent to ${platformName(row.platform).long}: ${row.reason}.`,
             icon: { id: "circle-slash", color: "disabledForeground" },
             expanded: false,
             children: [],
-            context: "skipped",
-            platform: s.platform,
-            uuid: s.uuid,
+            context: "notSent rule",
+            platform: row.platform,
+            uuid: row.uuid,
           }),
         ),
       }),
@@ -279,33 +306,34 @@ export function filterChoices(plan: PlanView): {
 }
 
 const COUNT_LABELS: readonly (readonly [Action, string])[] = [
-  ["create", "create"],
-  ["update", "update"],
-  ["upsert", "create or update"],
-  ["disable", "disable"],
-  ["delete", "delete"],
+  ["create", "to create"],
+  ["update", "to update"],
+  ["upsert", "to create or update"],
+  ["disable", "to disable"],
+  ["delete", "to delete"],
 ];
 
-/** The view's message: what the run was and what it found ("Dry run · PREVIEW · 3 create or update · 1 skipped"). */
+/** The view's message: "Dry run of all rules (PREVIEW), nothing was deployed: 3 to create or update, 1 not sent." */
 export function planMessage(
   plan: PlanView,
-  strategies: readonly Strategy[],
+  run: { readonly rules: string; readonly strategies: readonly Strategy[] },
   filter: PlanFilter = {},
 ): string {
-  const parts = ["Dry run", strategies.length > 0 ? strategies.join(" + ") : "PREVIEW"];
-  const counted = COUNT_LABELS.flatMap(([action, label]) =>
+  const parts = COUNT_LABELS.flatMap(([action, label]) =>
     plan.counts[action] > 0 ? [`${plan.counts[action]} ${label}`] : [],
   );
-  parts.push(counted.length > 0 ? counted.join(", ") : "no changes");
-  if (plan.skipped.length > 0) parts.push(`${plan.skipped.length} skipped`);
+  if (parts.length === 0) parts.push("no changes");
+  const left = plan.skipped.length + plan.unrouted.length;
+  if (left > 0) parts.push(`${left} not sent`);
   const failed = plan.platforms
     .flatMap((p) => p.tenants.flatMap((t) => t.changes))
     .filter((c) => c.fails).length;
-  if (failed > 0) parts.push(`${failed} failed to compile`);
-  if (plan.unmatched.length > 0) parts.push(`${plan.unmatched.length} not matched`);
-  if (filter.platform !== undefined || filter.tenant !== undefined)
-    parts.push(
-      `filtered: ${[filter.platform, filter.tenant === null ? "no tenant" : filter.tenant].filter((v) => v !== undefined).join(" / ")}`,
-    );
-  return parts.join(" · ");
+  if (failed > 0) parts.push(`${failed} did not compile`);
+  if (plan.unmatched.length > 0) parts.push(`${plan.unmatched.length} not found`);
+  const shown = [
+    filter.platform === undefined ? undefined : platformName(filter.platform).short,
+    filter.tenant === null ? "no tenant" : filter.tenant,
+  ].filter((v) => v !== undefined);
+  const strategies = run.strategies.length > 0 ? run.strategies.join(" + ") : "PREVIEW";
+  return `Dry run of ${run.rules} (${strategies}), nothing was deployed: ${parts.join(", ")}.${shown.length > 0 ? ` Showing only ${shown.join(" / ")}.` : ""}`;
 }

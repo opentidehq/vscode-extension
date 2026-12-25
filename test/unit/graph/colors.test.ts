@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 
-import { canvasColor } from "../../../src/features/graph/colors";
+import { blend, canvasColor } from "../../../src/features/graph/colors";
 
 describe("graph colours", () => {
   it("turns theme hex colours into rgb with opacity", () => {
@@ -19,5 +19,12 @@ describe("graph colours", () => {
     assert.deepEqual(canvasColor("", "#010203"), { color: "rgb(1, 2, 3)", opacity: 1 });
     assert.deepEqual(canvasColor(undefined, ""), { color: "rgb(128, 128, 128)", opacity: 1 });
     assert.deepEqual(canvasColor("Canvas", "#000"), { color: "Canvas", opacity: 1 });
+  });
+
+  it("blends a see-through border with what is under it", () => {
+    const under = canvasColor("#202020", "");
+    assert.equal(blend(canvasColor("#80808080", ""), under), "rgb(80, 80, 80)");
+    assert.equal(blend(canvasColor("#454545", ""), under), "rgb(69, 69, 69)", "a solid colour stays");
+    assert.equal(blend(canvasColor("Canvas", ""), under), "Canvas", "as does one it cannot read");
   });
 });

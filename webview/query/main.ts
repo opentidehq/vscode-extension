@@ -1,6 +1,7 @@
 // The query results panel (SPEC §10.4): what runs where in the toolbar, progress per tenant, one tab per
 // tenant, a virtual table. The page's regions are built once; a state update patches them (the table
 // keeps its rows, scroll and focus unless the rows changed).
+import { codeText, messageText } from "../../src/core/webview/kit/code";
 import {
   button,
   callout,
@@ -159,9 +160,9 @@ function renderHeader(s: QueryPanelState): void {
       tone: "info",
       title: `Contacts ${s.contacts}: the query runs on the tenant (read-only)`,
     }),
+    h("span", { id: "elapsed", class: "ot-hint", attrs: { "aria-live": "off" } }, [elapsedText(s)]),
   ];
   const actions = [
-    h("span", { id: "elapsed", class: "ot-hint", attrs: { "aria-live": "off" } }, [elapsedText(s)]),
     running
       ? button({
           label: "Cancel",
@@ -170,8 +171,8 @@ function renderHeader(s: QueryPanelState): void {
           onClick: () => channel.post("cancel", undefined),
         })
       : button({
-          label: "Re-run",
-          icon: "globe",
+          label: "Run Again",
+          icon: "refresh",
           focusKey: "rerun",
           title: `Run again: contacts ${s.contacts}`,
           disabled: !canStartRun(s.phase),
@@ -383,7 +384,7 @@ function renderPanel(): void {
       replace(
         placeholder,
         errorState({
-          title: failure.message || "The query did not run",
+          title: failure.message ? messageText(failure.message, s.code ?? {}) : "The query did not run",
           code: failure.code,
           ...(failure.action
             ? { action: { label: failure.action, run: () => channel.post("action", failure.code) } }
@@ -399,7 +400,14 @@ function renderPanel(): void {
   }
   if (tab.status === "failed") {
     showTable(false);
-    replace(placeholder, tenantError(tab), ...tab.warnings.map((w) => callout({ tone: "warning", body: w })));
+    const query = tab.sent ?? s.query;
+    replace(
+      placeholder,
+      tenantError(tab),
+      ...tab.warnings.map((w) => callout({ tone: "warning", body: w })),
+      // What the platform refused, next to what it said about it.
+      query && tab.errorKind === "other" ? codeText(query, s.code ?? {}, "ot-failed-query") : null,
+    );
     return;
   }
   replace(
@@ -475,7 +483,7 @@ function tenantError(tab: TenantTab) {
           : `${tab.tenant} failed`;
   return errorState({
     title,
-    body: tab.error ?? "No rows: the tenant reported no reason.",
+    body: tab.error ? messageText(tab.error, state?.code ?? {}) : "No rows: the tenant reported no reason.",
     ...(tab.detail ? { code: tab.detail } : {}),
     action: credentials
       ? {
@@ -483,7 +491,7 @@ function tenantError(tab: TenantTab) {
           icon: "key",
           run: () => channel.post("action", credentialAction(tab.tenant, tab.variables)),
         }
-      : { label: "Re-run", icon: "globe", run: () => channel.post("rerun", undefined) },
+      : { label: "Run Again", icon: "refresh", run: () => channel.post("rerun", undefined) },
     onShowOutput: () => channel.post("action", "output"),
   });
 }
@@ -502,6 +510,7 @@ function renderDetails(): void {
     ["Vendor query id", tab.vendorQueryId],
   ];
   const query = tab.sent ?? s.query;
+  const code = s.code ?? {};
   replace(
     details,
     collapsible({
@@ -522,7 +531,7 @@ function renderDetails(): void {
         query
           ? h("div", {}, [
               h("div", { class: "ot-command-label", text: tab.sent ? "Query as sent" : "Query" }),
-              h("pre", { class: "ot-code", text: query }),
+              codeText(query, code),
             ])
           : null,
       ],
@@ -579,4 +588,5 @@ addStyles(`
 .region-progress { margin: 0 calc(-1 * var(--ot-space-4)); }
 .region-details, .region-footer { margin-top: var(--ot-space-2); }
 .tab-count { min-width: 24px; }
+.ot-failed-query { margin: var(--ot-space-3) auto 0; max-width: 90ch; }
 `);
