@@ -1,6 +1,7 @@
 ---
 name: microsoft-sentinel
-description: Microsoft Sentinel (Azure Log Analytics) hunting, analytic-rule, and detection authoring guidance — table-domain decision matrix, identity/cloud workload schemas (SigninLogs, AuditLogs, AzureActivity, OfficeActivity, CommonSecurityLog), TimeGenerated discipline, ResultType code patterns, NRT vs scheduled rule constraints (and the schedule bounds and query-shape rules opentide validate enforces - sentinel_frequency, sentinel_lookback, kql_rule_search_star, kql_rule_union_star, kql_rule_too_long, kql_function_unavailable), watchlists, ASIM caveats, materialise+arg_max+coalesce TI patterns, row_window_session sessionisation, BehaviorAnalytics/IdentityInfo enrichment. Always pair with kusto-query-language for language-level optimisation. Use for configurations.sentinel blocks in opentide detection rules and Sentinel-first hypotheses.
+license: EUPL-1.2
+description: Microsoft Sentinel (Azure Log Analytics) hunting, analytic-rule, and detection authoring guidance — table-domain decision matrix, identity/cloud workload schemas (SigninLogs, AuditLogs, AzureActivity, OfficeActivity, CommonSecurityLog), TimeGenerated discipline, ResultType code patterns, NRT vs scheduled rule constraints (and the schedule bounds and query-shape rules opentide validate enforces - sentinel_frequency, sentinel_lookback, sentinel_entity_mapping_limit, sentinel_custom_details_limit, kql_rule_search_star, kql_rule_union_star, kql_rule_too_long, kql_function_unavailable), watchlists, ASIM caveats, materialise+arg_max+coalesce TI patterns, row_window_session sessionisation, BehaviorAnalytics/IdentityInfo enrichment. Always pair with kusto-query-language for language-level optimisation. Use for configurations.sentinel blocks in opentide detection rules and Sentinel-first hypotheses.
 ---
 
 # Microsoft Sentinel — hunting & detection
@@ -252,12 +253,21 @@ The schedule and query-shape checks are errors of `opentide validate` (by defaul
 
 A value that is not a duration is `value_error`, not these. Fix: `frequency: 5m` or more, at most `14d`; `lookback` at least the `frequency` and at most 14 days (`frequency: 1h`, `lookback: 2h`). For a rule that must fire as events arrive, use `scheduling.nrt: true` instead of a short frequency. The check enforces the floor (lookback ≥ frequency, which otherwise leaves gaps between runs); the ingestion buffer above is this skill's advice, not something opentide checks: size the lookback to the frequency plus ~5 minutes where the 14-day cap leaves room, not to the frequency exactly.
 
+**Entities and custom details: at most 10 entity mappings, 3 identifiers in each, and 20 custom details.** These are Microsoft's documented limits for an analytics rule, checked by releases after opentide 1.4.1:
+
+| Code | Severity | At | Fires when |
+|---|---|---|---|
+| `sentinel_entity_mapping_limit` | error (`validate`, `schema` check) | `entities`, or `entities.<n>.mappings` | over 10 entity mappings, or over 3 identifiers in one |
+| `sentinel_custom_details_limit` | error (`validate`, `schema` check) | `alert.custom_details` | over 20 details (a repeated `key` counts once) |
+
+Fix: keep the strongest identifiers (for a host, `FullName`, or `HostName` with `DnsDomain`) and the entities an analyst pivots on first; join several columns into one custom detail in the query (`extend Process = strcat(FileName, " ", CommandLine)`).
+
 **Query: name the tables the rule reads, and keep the query within 10,000 characters.** A `sentinel` block's query is checked as an analytics rule, by the `queries` check of `opentide validate` and in the editor (for a query file, `opentide validate query --platform sentinel --position rule --file x.kql` checks it the same way):
 
 | Code | Severity | Fires when | Fix |
 |---|---|---|---|
-| `kql_rule_search_star` | error | a `search` with no `in (...)` list and a bare `*` starts a statement of the query (`T \| search *` after a pipe is not reported, so a clean `validate` does not prove the query is free of it) | start from the tables: `SecurityEvent \| where Account == "admin"`, or `search in (SecurityEvent, SigninLogs) "admin"` |
-| `kql_rule_union_star` | error | a bare `*` among a `union`'s tables, at the start of a statement or after a pipe | `union SecurityEvent, WindowsEvent`; a pattern such as `Sec*` names only the tables it matches and is not reported |
+| `kql_rule_search_star` | error | a `search` with no `in (...)` list and a bare `*` is where a table goes: at the start of a statement and, in releases after opentide 1.4.1, inside a `let`, a `join`, a `union` or a function body too (`T \| search *` after a pipe searches `T` only and is not reported) | start from the tables: `SecurityEvent \| where Account == "admin"`, or `search in (SecurityEvent, SigninLogs) "admin"` |
+| `kql_rule_union_star` | error | a bare `*` among a `union`'s tables, at the start of a statement or after a pipe and, in releases after opentide 1.4.1, inside a `let`, a `join`, a `union` or a function body too | `union SecurityEvent, WindowsEvent`; a pattern such as `Sec*` names only the tables it matches and is not reported |
 | `kql_rule_too_long` | error | over 10,000 characters (counted as characters, not bytes, without blank lines and spaces around the query) | move parts into a saved workspace function and call it, or split the rule |
 
 The `exclusions` deploy appends for a tenant are not counted, so a query just under the limit passes `validate` and can still be refused once deploy adds them: leave headroom. A **hunt's** search (`response.procedure.searches`) may still use `search *` and `union *`; there they stay the performance warnings `kql_unscoped_search` and `kql_unscoped_union`. These checks do not apply to a `microsoft_defender` block.
@@ -359,6 +369,7 @@ Avoid ASIM when:
 - [ ] Analytic rule queries ≤ 10 000 chars, with headroom for deploy-time exclusions (`kql_rule_too_long`).
 - [ ] No `search *` or `union *` in a rule: name the tables (`kql_rule_search_star`, `kql_rule_union_star`).
 - [ ] Scheduled rules: `scheduling.frequency` and `scheduling.lookback` each 5 min – 14 days, lookback ≥ frequency (`sentinel_frequency`, `sentinel_lookback`).
+- [ ] At most 10 entity mappings, 3 identifiers in each, and 20 custom details (`sentinel_entity_mapping_limit`, `sentinel_custom_details_limit`).
 - [ ] No Defender-only function (`FileProfile`, `DeviceFromIP`, `SeenBy`, `AssignedIPAddresses`) in a Sentinel query (`kql_function_unavailable`).
 - [ ] NRT rules: no `TimeGenerated` filter; ≤ 50 NRT rules per workspace.
 - [ ] `materialize()` used when subquery referenced 2+ times.
@@ -409,6 +420,7 @@ When KQL is wired into a `configurations.sentinel` block in an opentide MDR obje
 - **A `REMOVED` rule is read before it is deleted.** ARM answers the `DELETE` of a rule the workspace does not hold with a success, so deploy reads it first. ARM's own not-found for the rule (`404`, `ResourceNotFound` or `NotFound`, the message saying `not found` and naming the rule id) sends no `DELETE`: the row is `skipped`, `already gone from the tenant`, and not counted under `delete`. Any other `404` (a workspace or resource group that does not exist, a wrong route) or refused read fails the rule and deletes nothing: check the tenant's subscription, resource group and workspace.
 - **Tenants sign in to Entra ID** (`.opentide/configurations/platforms/sentinel.toml`) with the app registration's `azure_client_secret` (the default) or, with `auth = "oidc"`, workload identity federation and no stored secret: `azure_oidc_request_url` with `azure_oidc_request_token` (GitHub Actions; the job needs `permissions: id-token: write`), `azure_federated_token`, or `azure_federated_token_file`. The app registration then needs a federated credential with audience `api://AzureADTokenExchange`; its role assignments do not change.
 - **`validate query --platform sentinel --live`** runs each rule's query for one row over the last minute in the workspace. A server error or rate limit still there after the retries leaves the query unverified (`query_unverified`, exit `2`), not rejected: run it again.
+- **Pull-request staging.** A pull request's `PREVIEW` job creates, updates, disables and deletes here as the production job does: the rule's address is derived from its UUID (the analytics rule id), so a rerun finds the rule an earlier run created, and the job records that address in the pull request's inflight id record (`.opentide/inflight/deployment/`). **Closed unmerged:** `opentide deploy retire-staging` deletes the staging copy of a pull request closed without merging, from its inflight id record, after reading the analytics rule at the recorded id (the rule's own UUID) and finding a `Scheduled` or `NRT` rule. Sentinel rules carry no marker, so this is a weaker check than elsewhere. ARM's own not-found counts as deleted; any other `404` fails the copy.
 - Coordinate with `opentide-rule` for the structural placement and `detection-engineering` for hunt-to-rule conversion discipline.
 
 ---

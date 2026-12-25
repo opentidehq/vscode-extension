@@ -19,11 +19,14 @@ Every `SKILL.md` must start with YAML frontmatter:
 ```yaml
 ---
 name: skill-name
+license: EUPL-1.2
 description: Brief description of what this skill does and when to use it
 ---
 ```
 
 The `name` must match the parent directory name (lowercase, hyphens, max 64 characters). The `description` is at most 1024 characters and says when to use the skill; quote it, or use a `>-` block, when it contains `: `, or it is not valid YAML.
+
+Keep `SKILL.md` under 500 lines, a limit marketplaces enforce. Move lookup tables, long examples and step-by-step detail to `references/`, and leave the rules an agent must not miss in `SKILL.md` with a link that says when to read the file.
 
 ## Skills index
 

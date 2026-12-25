@@ -11,6 +11,8 @@
     "kuery": 0.517,
     "lucene": 0.585,
     "opentide-yaml": 0.012,
+    "s1ql": 0.247,
+    "sigma": 0.864,
     "spl": 0.014,
     "yaml>cql": 0.313,
     "yaml>eql": 0,
@@ -20,6 +22,7 @@
     "yaml>kuery": 0.5,
     "yaml>lucene": 0.625,
     "yaml>markdown": 0,
+    "yaml>s1ql": 0,
     "yaml>spl": 0,
     "yara": 0.289,
     "yaral": 0.067

@@ -1,0 +1,40 @@
+resources[*].name = 'a' and resources[0].name = 'b' and a.b['key'] = 'c'
+
+src.process.pid + 1 > tgt.process.pid - 2
+
+* contains 'evil.com'
+// presence on the right is an all-fields node too
+and dataSource.name = *
+
+a = 1 and b = 2 && c = 3 d = 4
+
+net_ipsubnet(dst.ip.address, '10.0.0.0/8')
+
+lower(src.process.name) = 'cmd.exe' and src.process.cmdline.len() > 100
+net_ipsubnet(dst.ip.address, '10.0.0.0/8')
+
+src.process.name contains:matchcase ('cmd.exe', 'powershell.exe')
+endpoint.os != 'linux' dst.port.number >= 1024
+
+src.process.name = 'a' and resources[*].name = 'b' and `x` = 'c' and Source\ User = 'd'
+
+any(src.process.name, tgt.process.name) = 'svchost.exe'
+all(src.process.name, tgt.process.name) contains '.exe'
+
+severity in (3, 4, 5) and a in:anycase ('x', 'y') and b in (true, false)
+
+a = 'single' and b = "double" and c = """it's""" and d = r'\d+' and e = 1_000 and f = 1.5 and g = true and h = false and i != null
+
+a.b * 2 > c.d / 3 % 4
+
+a = 1 or b = 2 || c = 3
+
+(a = 1 or b = 2) and (c = 3)
+
+!(a contains 'x') and not (b = 'y') and !net_rfc1918(dst.ip.address)
+
+$"powershell\s+-enc"
+
+#hash = 'abc'
+
+a.b ? c.d : e.f = 1

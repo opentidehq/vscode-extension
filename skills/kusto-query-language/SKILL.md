@@ -1,5 +1,6 @@
 ---
 name: kusto-query-language
+license: EUPL-1.2
 description: Platform-agnostic Kusto Query Language (KQL) patterns, optimisation rules, anti-patterns, and correlation techniques shared by Microsoft Sentinel and Microsoft Defender Advanced Hunting. Covers operator hierarchy, filter ordering, joins, summarise patterns, commenting discipline, false-positive engineering, IOC templates, and bug-class anti-patterns. Use when authoring or reviewing any KQL — pair with microsoft-sentinel or microsoft-defender for table schemas, ingestion semantics, and platform-native rule constraints.
 ---
 

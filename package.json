@@ -2,7 +2,7 @@
   "name": "opentide",
   "displayName": "opentide",
   "description": "The opentide workbench for detection engineering: live checks for Tide objects and their KQL, SPL, ES|QL, EQL, Kibana KQL, Lucene and Falco queries, templates, catalogue, ATT&CK coverage, query results and deploy previews.",
-  "version": "1.4.2",
+  "version": "1.5.1",
   "publisher": "opentidehq",
   "license": "EUPL-1.2",
   "icon": "images/icon.png",
@@ -98,6 +98,8 @@
     "onLanguage:exabeam",
     "onLanguage:yaral",
     "onLanguage:datadog",
+    "onLanguage:s1ql",
+    "onLanguage:sigma",
     "onMcpCollection:opentide",
     "onWebviewPanel:opentide.graph",
     "onStartupFinished",
@@ -321,6 +323,29 @@
           ".datadog"
         ],
         "configuration": "./language-configuration/datadog.json"
+      },
+      {
+        "id": "s1ql",
+        "aliases": [
+          "SentinelOne S1QL",
+          "S1QL",
+          "s1ql"
+        ],
+        "extensions": [
+          ".s1ql"
+        ],
+        "configuration": "./language-configuration/s1ql.json"
+      },
+      {
+        "id": "sigma",
+        "aliases": [
+          "Sigma",
+          "sigma"
+        ],
+        "extensions": [
+          ".sigma"
+        ],
+        "configuration": "./language-configuration/sigma.json"
       }
     ],
     "viewsContainers": {
@@ -444,6 +469,12 @@
         "editor.semanticHighlighting.enabled": true
       },
       "[datadog]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[s1ql]": {
+        "editor.semanticHighlighting.enabled": true
+      },
+      "[sigma]": {
         "editor.semanticHighlighting.enabled": true
       }
     },
@@ -2488,6 +2519,16 @@
         "path": "./syntaxes/lucene.tmLanguage.json"
       },
       {
+        "language": "s1ql",
+        "scopeName": "source.s1ql",
+        "path": "./syntaxes/s1ql.tmLanguage.json"
+      },
+      {
+        "language": "sigma",
+        "scopeName": "source.sigma",
+        "path": "./syntaxes/sigma.tmLanguage.json"
+      },
+      {
         "language": "spl",
         "scopeName": "source.spl",
         "path": "./syntaxes/spl.tmLanguage.json"
@@ -2506,6 +2547,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2524,6 +2566,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2542,6 +2585,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -2560,6 +2604,7 @@
           "meta.embedded.block.kql": "kql",
           "meta.embedded.block.kuery": "kuery",
           "meta.embedded.block.lucene": "lucene",
+          "meta.embedded.block.s1ql": "s1ql",
           "meta.embedded.block.spl": "spl",
           "meta.embedded.block.yaral": "yaral"
         }
@@ -3558,7 +3603,7 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "3.1.5",
-    "@opentide/wasi-host": "1.4.1",
+    "@opentide/wasi-host": "1.5.1",
     "@vscode/codicons": "0.0.45",
     "@vscode/wasm-wasi": "1.0.1",
     "cytoscape": "3.35.1",

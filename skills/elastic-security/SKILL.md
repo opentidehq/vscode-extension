@@ -1,5 +1,6 @@
 ---
 name: elastic-security
+license: EUPL-1.2
 description: "Elastic Security detection engineering for opentide's `elastic` platform (`configurations.elastic`, `platform::elastic::1.0`): choosing a rule type (custom query in Kibana KQL or Lucene, EQL including sequences, ES|QL, threshold, new terms, indicator match, machine learning), the idioms and pitfalls of each query language, ECS field discipline, index patterns and data views, interval and look-back scheduling against ingestion delay, alert suppression, exceptions, severity and risk overrides, ATT&CK mapping, and how opentide compiles, deploys, validates (offline engine and `--live` rule preview) and runs `opentide query`. Resolves block structure from the engine instead of pinning fields. Use when authoring, reviewing or tuning Elastic-keyed detection rules, or translating a hunt into a Kibana detection rule."
 ---
 
@@ -222,6 +223,7 @@ The compiled `threat` array is derived, never authored: opentide takes the rule'
 ## 11. How opentide compiles and deploys
 
 - **Identity.** Kibana `rule_id` is the rule's `metadata.uuid`. Elastic keeps **no deployment state file**: rules are addressed by UUID. Never change a deployed rule's UUID.
+- **Pull-request staging.** A pull request's `PREVIEW` job creates, updates, disables and deletes here as the production job does: the rule's address is derived from its UUID (Kibana `rule_id`), so a rerun finds the rule an earlier run created, and the job records that address in the pull request's inflight id record (`.opentide/inflight/deployment/`). **Closed unmerged:** `opentide deploy retire-staging` deletes the staging copy of a pull request closed without merging, from its inflight id record, after reading the rule by its `rule_id` and finding the exact tag `opentide`. A rule tagged only `OpenTide` by an earlier release, and a prebuilt rule, are left: delete those by hand. Kibana's own rule-not-found counts as deleted.
 - **Body.** Name from the block's `name` or the rule's; description from the rule; `author` from metadata author and contributors; `references` from public references; tags are `OpenTide`, then the tenant's `setup.tags`, then the block's `tags`. Server-owned fields never leave opentide.
 - **Status.** The status maps to a strategy: active strategies create or update (`enabled` true, or false for `DISABLEMENT`), `DELETION` deletes (a 404 counts as done), inert statuses are skipped.
 - **Upsert.** GET by `rule_id`; 404 creates, 200 updates. A type change deletes then recreates with preserved fields. **Prebuilt (immutable or external) rules are never modified**: duplicate them under your own UUID instead (`opentide generate extract elastic --include-prebuilt` converts them).

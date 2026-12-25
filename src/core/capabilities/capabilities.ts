@@ -12,6 +12,8 @@ export interface CommandsCache {
 }
 
 export interface CapabilitiesDeps {
+  /** The active runtime, resolved on demand: a window with no opentide content has started none. */
+  runtime(): Promise<Runtime | undefined>;
   /** Run `opentide --json commands` with this runtime and return the parsed document. */
   fetch(runtime: Runtime): Promise<unknown>;
   readonly cache: CommandsCache;
@@ -29,6 +31,8 @@ export class Capabilities implements Disposable {
   private tree: CommandTree | undefined;
   private loading: Promise<CommandTree | undefined> | undefined;
   private runtime: Runtime | undefined;
+  /** A tree was asked for: by a (re)start of the runtime, or by the first command of a window without one. */
+  private asked = false;
   private readonly classifiers: Classifier[] = [];
   private readonly emitter = new Emitter<CommandTree | undefined>();
 
@@ -42,20 +46,34 @@ export class Capabilities implements Disposable {
     return this.tree;
   }
 
-  /** Wait for the tree of the current runtime. */
+  /** Wait for the tree of the current runtime. The first command of a window that started none loads it. */
   ready(): Promise<CommandTree | undefined> {
-    return this.loading ?? Promise.resolve(this.tree);
+    if (this.loading || this.asked) return this.loading ?? Promise.resolve(this.tree);
+    const loading = this.deps
+      .runtime()
+      // A restart that began meanwhile loads the tree itself.
+      .then((runtime) => (this.asked ? this.ready() : this.load(runtime)));
+    this.track(loading);
+    return loading;
   }
 
   /** Load the tree for `runtime` (from the cache when its version was seen before). */
   load(runtime: Runtime | undefined): Promise<CommandTree | undefined> {
+    // The restart at activation and a command that was faster ask for the same tree.
+    if (this.asked && this.loading && this.runtime === runtime) return this.loading;
+    this.asked = true;
     this.runtime = runtime;
     const loading = this.doLoad(runtime);
-    this.loading = loading;
-    void loading.finally(() => {
-      if (this.loading === loading) this.loading = undefined;
-    });
+    this.track(loading);
     return loading;
+  }
+
+  private track(loading: Promise<CommandTree | undefined>): void {
+    this.loading = loading;
+    const done = () => {
+      if (this.loading === loading) this.loading = undefined;
+    };
+    loading.then(done, done);
   }
 
   /** Drop the cached tree of the current version and read it again (serve's digest changed). */

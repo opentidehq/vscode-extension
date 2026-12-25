@@ -1,5 +1,6 @@
 ---
 name: threat-hunting
+license: EUPL-1.2
 description: Threat hunting hypothesis discipline using the ABLE framework (Actor, Behaviour, Location, Evidence), hypothesis quality scoring (confidence, relevance, priority, effort, scope), evidence-platform decision matrix, hypothesis archetypes (baseline anomaly, frequency-based, behavioural sequence), data-gap analysis, anti-pattern checks, and the bridge from validated hunts into opentide threats, objectives and detection rules. Use when generating hunt leads from intelligence, scoring hunting hypotheses, decomposing behaviour into observable telemetry, or feeding hunt outcomes back into Threat Vectors and Detection Objectives.
 ---
 
@@ -240,7 +241,7 @@ Before executing:
 4. **Time bounds** — every query has an explicit lookback filter appropriate to the query language (or NRT semantics, intentionally).
 5. **Data gaps** — hypotheses with `HYPOTHESIS_BLOCKED` flagged, not executed.
 
-Where opentide has an offline engine for the platform, check each query before it runs: `opentide validate query --platform <key> --file <query file>` checks it as a search (SentinelOne has none: opentide checks S1QL only on a tenant, for rules), and `opentide validate` checks the hunts a rule carries in `response.procedure.searches` under their `system`.
+Where opentide has an offline engine for the platform, check each query before it runs: `opentide validate query --platform <key> --file <query file>` checks it as a search (except SentinelOne: a `.s1ql` file is read as a rule body, so a hunt's pipes fail there), and `opentide validate` checks the hunts a rule carries in `response.procedure.searches` under their `system`, SentinelOne's PowerQuery included (opentide 1.5.0 and later).
 
 For language-level discipline (filter ordering, operator selection, comments, FP engineering), apply `kusto-query-language` (or the relevant query-language skill).
 

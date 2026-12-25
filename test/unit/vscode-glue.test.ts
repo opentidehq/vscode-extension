@@ -88,9 +88,20 @@ describe("language client pieces", () => {
       "exabeam",
       "yaral",
       "datadog",
+      "s1ql",
+      "sigma",
     ]);
-    // A standalone query file of each language reaches the server (opentide#1922: `.datadog`).
-    for (const pattern of ["**/*.cql", "**/*.yara", "**/*.exabeam", "**/*.yl2", "**/*.datadog"])
+    // A standalone query file of each language reaches the server (opentide#1922: `.datadog`; opentide#1562: `.s1ql`;
+    // opentide#1561: `.sigma`).
+    for (const pattern of [
+      "**/*.cql",
+      "**/*.yara",
+      "**/*.exabeam",
+      "**/*.yl2",
+      "**/*.datadog",
+      "**/*.s1ql",
+      "**/*.sigma",
+    ])
       assert.ok(
         DOCUMENT_SELECTOR.some((f) => "pattern" in f && f.pattern === pattern),
         pattern,
@@ -99,6 +110,12 @@ describe("language client pieces", () => {
       DOCUMENT_SELECTOR.some((f) => "pattern" in f && f.pattern === "**/.opentide/configurations/**/*.toml"),
     );
     assert.ok(DOCUMENT_SELECTOR.some((f) => "pattern" in f && f.pattern === "**/objects/rules/**/*.yaml"));
+    // `.yml` and `.yaml` are Tide's: a Sigma rule in one is read by the server from its text, so no pattern claims them.
+    assert.ok(
+      !DOCUMENT_SELECTOR.some(
+        (f) => "pattern" in f && /\*\.(yml|yaml)$/.test(f.pattern) && !f.pattern.includes("/objects/"),
+      ),
+    );
     assert.ok(!LANGUAGE_IDS.includes("sql"));
   });
 

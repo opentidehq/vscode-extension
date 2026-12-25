@@ -1,5 +1,6 @@
 ---
 name: graylog
+license: EUPL-1.2
 description: "Graylog detection engineering for opentide — event definitions of the Filter & Aggregation type (streams, search query, aggregation condition, group-by, search window and interval, event fields and key, notifications), the Lucene-based Graylog search dialect and its traps (analysed versus keyword fields, case sensitivity and the lower-cased-copy pipeline pattern, leading wildcards, Lucene regex limits, backslash escaping, _exists_, open ranges), Graylog Information Model field naming, how opentide builds each request for Graylog 6.3 to 7.2 and checks the query with /api/search/validate before every save, opentide query, anti-patterns and an authoring checklist. Resolves block structure from the installed engine. Use when authoring or reviewing configurations.graylog blocks of detection rules, Graylog search queries, or Graylog event definitions."
 ---
 
@@ -258,12 +259,12 @@ a collapsed priority earns `graylog_priority_collapsed`. Servers below 6.3.12,
 7.0.16 or 7.1.12 earn `graylog_version_vulnerable` (GHSA-j769-9gv9-65gr, access
 tokens not reliably revoked) — deploy carries on, but tell the owner.
 
-On 7.2+, tags are `opentide` and `opentide.<uuid>` first, then the block `tags`
+On 7.2+, the tag `opentide.<uuid>` is first, then the block `tags`, `opentide`
 and the tenant `tags`, lower-cased, normalised to `[a-z0-9_.-]`, without repeats,
-and cut at Graylog's 64: the two identity tags always fit, and a block tag never
-takes their place. The `opentide.<uuid>` tag is for analysts (and for finding a
-definition after `graylog_create_unconfirmed`); deploy never finds a definition
-by it.
+and cut at Graylog's 64: the cap drops `opentide` but never `opentide.<uuid>`.
+That tag is the rule's marker (§7, *Pull-request staging*). On 6.3, 7.0 and 7.1,
+which keep no tags, the description ends with the paragraph `opentide: <uuid>`
+instead.
 
 ---
 
@@ -289,26 +290,60 @@ skips the check, so a rule stays disableable after Graylog starts refusing it.
 State and lifecycle:
 
 - Graylog's 24-hex definition id lives in `.opentide/states/deployment/`, never
-  in the rule. Commit it. Deploy never lists definitions, nor finds one by title
-  or tag.
+  in the rule. Commit it. Deploy finds a definition with no recorded id by its
+  marker (below), never by title.
 - Every `PUT` carries `?schedule=true|false`; a disable is an unscheduled update.
-  A `PUT` answering 404 re-creates the definition (`graylog_definition_recreated`);
-  under `DISABLEMENT` the id is removed instead (`graylog_definition_missing`).
+  A recorded definition answering 404 is looked up by its marker first and a copy
+  found is adopted; otherwise it is created again (`graylog_definition_recreated`),
+  or under `DISABLEMENT` the id is removed (`graylog_definition_missing`).
 - A deletion reads the definition first: Graylog answers `204` to the `DELETE`
   of an id it does not have. Its own `404` `Event definition <id> doesn't exist`
   sends no `DELETE`, removes the id and reads `skipped`, `already gone from the
   tenant`; any other failed read (a route's `404`, a `403`, a `5xx`) fails the
   rule, deletes nothing and keeps the id.
 - A create that gets no answer is **not retried** (`graylog_create_unconfirmed`):
-  titles are not unique, and a retry could create a duplicate. Find it by title
-  (or the `opentide.<uuid>` tag on 7.2), then delete it or record its id.
+  titles are not unique, and a retry could create a duplicate. Deploy again: the
+  next run finds it by its marker and adopts it, or creates it if Graylog kept none.
 - Deploy never calls `/execute`, which creates real events and notifications.
 - A definition installed by a content pack or Illuminate is not `DEFAULT` scope:
   `graylog_definition_immutable`. Never point a binding at one.
 
 The token's user needs `eventdefinitions:create`, `read`, `edit` and `delete`,
 and `streams:read` on every stream a definition names; a missing stream
-permission is the usual `graylog_forbidden`.
+permission is the usual `graylog_forbidden`. The `Event Definition Creator`
+role alone is not enough: deploy creates nothing for a token that cannot read
+event definitions (opentide 1.5.0). `opentide doctor --live` checks it.
+
+Fields your pipelines write are not in the Graylog Schema: declare them as
+`columns` of the `graylog` log source in `visibility.toml`, and the schema check
+stops flagging them.
+
+### Pull-request staging
+
+From the release after opentide 1.4.1, a pull request's `PREVIEW` job creates
+definitions as well as updating them.
+
+- **Marker.** The tag `opentide.<uuid>` on 7.2+, and on every version the
+  description's last line `opentide: <uuid>` (deploy writes it before 7.2, and
+  still reads it on 7.2+). Do not edit or remove either in Graylog: the match is
+  exact.
+- **Find before create.** A rule with no recorded id is looked up in the
+  unfiltered `GET /api/events/definitions/paginated` (100 a page, one listing per
+  tenant per run). None: created. One: adopted, then updated (or disabled or
+  deleted, as the status says) and its id recorded (`graylog_rule_adopted`,
+  `adopted: true` in `--json`).
+- **Several** definitions with the marker fail the rule
+  (`graylog_rule_duplicated`; a tag on one and the line on another count as two):
+  nothing is written until all but one are deleted on the tenant.
+- **A failed listing**, including one short of its `total` or over 50 pages
+  (5,000 definitions), fails the rule (`graylog_rule_lookup_failed`) and never
+  leads to a create.
+- **Closed unmerged.** `opentide deploy retire-staging` deletes the staging copy of a pull request
+  closed without merging, from the pull request's inflight id record, after reading the rule by its
+  id and checking it carries the marker: a copy without the marker is left, and one the tenant no
+  longer holds counts as deleted.
+- A definition written before this behaviour on 6.3, 7.0 or 7.1 has no marker
+  line: it is found only by its recorded id until its next update adds one.
 
 ---
 

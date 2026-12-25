@@ -7,8 +7,33 @@ those of the opentide release it ships, and every release is stable.
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-24
+
+Sigma and SentinelOne S1QL support, and opentide 1.5.1 inside the extension.
+
+### Upgrade
+
+1. With no opentide installed, the bundled one follows opentide's upgrade steps for 1.4.1 to 1.5.1
+   ([opentide releases](https://github.com/opentidehq/opentide/blob/development/docs/usage/releases.md)).
+   Run `opentide validate` and follow the steps that apply to you.
+
+### Added
+
+- **Sigma.** `.sigma` files are checked, coloured and completed as you type. A HarfangLab rule's
+  `sigma` block is checked against what HarfangLab accepts
+  ([opentide#1561](https://github.com/opentidehq/opentide/issues/1561)).
+- **SentinelOne S1QL.** `.s1ql` files and the queries of SentinelOne rules are highlighted and
+  checked as S1QL 2.0. A hunt's PowerQuery is checked too, and has no highlighting of its own
+  ([opentide#1562](https://github.com/opentidehq/opentide/issues/1562)).
+
 ### Changed
 
+- **The extension carries opentide 1.5.1.** The editor, and the commands run with no opentide
+  installed, get its checks, its fixes and its faster language server
+  ([opentide 1.5.1](https://github.com/opentidehq/opentide/releases/tag/v1.5.1)).
+- **The opentide skills cover opentide 1.5.0.** The bundled skills move from 2.5.4 to 2.6.3, with
+  HarfangLab's Sigma rules, SentinelOne's S1QL 2.0 and pull-request staging on every platform
+  ([opentidehq/skills#75](https://github.com/opentidehq/skills/pull/75)).
 - **An idle window no longer asks for problems every two seconds.** With an installed opentide 1.6 or
   later, the language server keeps the extension's request open until a problem changes. An older
   opentide, and the runtime the extension carries, answer as before
@@ -16,6 +41,9 @@ those of the opentide release it ships, and every release is stable.
 
 ### Fixed
 
+- **An empty folder can be set up.** Create a Detection Repository Here and Set Up Repository said
+  "This opentide has no `setup` command" in a folder with no opentide content, so a new repository
+  could not be started from the extension.
 - **A saved rule with a problem no longer keeps VS Code busy.** When the language server had already
   reported everything `opentide validate` found in an open file, the extension wrote the same empty
   list to the Problems panel 20 times a second until the next edit.

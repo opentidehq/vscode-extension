@@ -1,5 +1,6 @@
 ---
 name: backtest
+license: EUPL-1.2
 description: >-
   Alert budgets and backtesting with opentide: when to run opentide backtest (before merging a new or
   changed rule, --changed in CI, --all to measure the debt), how to read a result (status, level,
