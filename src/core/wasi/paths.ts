@@ -30,13 +30,18 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+type Rewrite = <T>(value: T) => T;
+
 /**
- * Apply `rules` to every string in a JSON value (keys are left alone). A rule matches a path that starts
+ * What applies `rules` to every string in a JSON value (keys are left alone). A rule matches a path that starts
  * with `from` at the start of the string or after a space, quote, `=` or `(`, and ends at `from` itself or at
  * a separator: `/workspace/a` matches `/workspace`, `/workspaces/a` and `/other/workspace/a` do not.
+ *
+ * It runs on every message to and from the module, some of several MB: rules that change nothing (the module sees
+ * the folders where the host has them) cost nothing, and what holds no path is returned as it is, not copied.
  */
-export function rewriteStrings<T>(value: T, rules: readonly Rule[]): T {
-  if (rules.length === 0) return value;
+export function rewriter(rules: readonly Rule[]): Rewrite {
+  if (rules.every((rule) => rule.from === rule.to && !rule.rest)) return (value) => value;
   const ordered = [...rules].sort((a, b) => b.from.length - a.from.length);
   const alternatives = ordered.map((rule) => `(${escapeRegExp(rule.from)})`).join("|");
   const pattern = new RegExp(
@@ -52,16 +57,27 @@ export function rewriteStrings<T>(value: T, rules: readonly Rule[]): T {
       return rule ? rule.to + (rule.rest ? rule.rest(rest) : rest) : (match[0] as string);
     });
   const walk = (node: unknown): unknown => {
-    if (typeof node === "string") return rewrite(node);
-    if (Array.isArray(node)) return node.map(walk);
+    if (typeof node === "string")
+      return ordered.some((rule) => node.includes(rule.from)) ? rewrite(node) : node;
+    if (Array.isArray(node)) {
+      let copy: unknown[] | undefined;
+      for (const [index, child] of node.entries()) {
+        const walked = walk(child);
+        if (walked !== child) (copy ??= [...node])[index] = walked;
+      }
+      return copy ?? node;
+    }
     if (node && typeof node === "object") {
-      const out: Record<string, unknown> = {};
-      for (const [key, child] of Object.entries(node)) out[key] = walk(child);
-      return out;
+      let copy: Record<string, unknown> | undefined;
+      for (const [key, child] of Object.entries(node)) {
+        const walked = walk(child);
+        if (walked !== child) (copy ??= { ...node })[key] = walked;
+      }
+      return copy ?? node;
     }
     return node;
   };
-  return walk(value) as T;
+  return <T>(value: T) => walk(value) as T;
 }
 
 /** The guest path of a workspace folder: `/workspace` for the only one, else `/workspaces/<name>`. */
@@ -89,10 +105,22 @@ const toBackslashes = (text: string): string => text.replaceAll("/", "\\");
 
 /** The host <-> guest mapping of the folders mounted for one WASI process. */
 export class GuestPaths {
+  private readonly intoModule: Rewrite;
+  private readonly outOfModule: Rewrite;
+  private readonly lspIntoModule: Rewrite;
+  private readonly lspOutOfModule: Rewrite;
+
   constructor(
     readonly mounts: readonly Mount[],
     private readonly platform: NodeJS.Platform = process.platform,
-  ) {}
+  ) {
+    const toGuest = this.toGuestRules();
+    const toHost = this.toHostRules();
+    this.intoModule = rewriter(toGuest);
+    this.outOfModule = rewriter(toHost);
+    this.lspIntoModule = rewriter([...this.uriRules(true), ...toGuest]);
+    this.lspOutOfModule = rewriter([...this.uriRules(false), ...toHost]);
+  }
 
   private get windows(): boolean {
     return this.platform === "win32";
@@ -125,32 +153,32 @@ export class GuestPaths {
 
   /** A host path as the module sees it (unchanged when it is under no mounted folder). */
   toGuest(hostPath: string): string {
-    return rewriteStrings(hostPath, this.toGuestRules());
+    return this.intoModule(hostPath);
   }
 
   /** A guest path as the host has it. */
   toHost(guestPath: string): string {
-    return rewriteStrings(guestPath, this.toHostRules());
+    return this.outOfModule(guestPath);
   }
 
   /** Every host path in `value` (a run's params) as the module sees it. */
   paramsToGuest<T>(value: T): T {
-    return rewriteStrings(value, this.toGuestRules());
+    return this.intoModule(value);
   }
 
   /** Every guest path in `value` (a document) as the host has it. */
   documentToHost<T>(value: T): T {
-    return rewriteStrings(value, this.toHostRules());
+    return this.outOfModule(value);
   }
 
   /** A language-server message to the module: the mounted folders' file URIs (and `rootPath`) become guest ones. */
   lspToGuest<T>(message: T): T {
-    return rewriteStrings(message, [...this.uriRules(true), ...this.toGuestRules()]);
+    return this.lspIntoModule(message);
   }
 
   /** A language-server message from the module: guest URIs and paths become the host's. */
   lspToHost<T>(message: T): T {
-    return rewriteStrings(message, [...this.uriRules(false), ...this.toHostRules()]);
+    return this.lspOutOfModule(message);
   }
 
   /** Whether a host path lies in a mounted folder. */

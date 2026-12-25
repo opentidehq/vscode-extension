@@ -27,8 +27,8 @@ import {
   GROUP_BY_LABELS,
   type GroupBy,
   isEmptyRepository,
-  type ProblemCount,
 } from "./catalogue";
+import { setContext } from "./contextKeys";
 import { buildCoverageView } from "./coverage";
 import { DeploymentStatus } from "./deploymentStatus";
 import { type FolderResult, folderViewModel } from "./folderView";
@@ -51,6 +51,7 @@ import {
   tenantCheck,
   tenantVariableNames,
 } from "./platforms";
+import { ProblemCounts } from "./problemCounts";
 import { RELATIONS_VIEW, RelationsView } from "./relationsView";
 import {
   OfferedOnce,
@@ -71,9 +72,6 @@ export const VIEWS = {
 } as const;
 
 const GROUP_BY_KEY = "opentide.sidebar.groupBy";
-
-const setContext = (key: string, value: unknown) =>
-  void vscode.commands.executeCommand("setContext", key, value);
 
 /** The node a command was invoked on: a tree element, or a ref passed as an argument. */
 function refOf(arg: unknown): NodeRef | undefined {
@@ -124,6 +122,23 @@ class Sidebar implements vscode.Disposable {
   private groupBy: GroupBy;
   private filter: string | undefined;
   private healthOnline = false;
+  /** What the Catalogue was last built from: the same again builds nothing. */
+  private builtFrom: readonly unknown[] = [];
+  private readonly problems = new ProblemCounts(
+    (file) => {
+      const { fsPath } = vscode.Uri.file(file);
+      return process.platform === "linux" ? fsPath : fsPath.toLowerCase();
+    },
+    (file) => {
+      let errors = 0;
+      let warnings = 0;
+      for (const { severity } of vscode.languages.getDiagnostics(vscode.Uri.file(file))) {
+        if (severity === vscode.DiagnosticSeverity.Error) errors += 1;
+        else if (severity === vscode.DiagnosticSeverity.Warning) warnings += 1;
+      }
+      return { errors, warnings };
+    },
+  );
   private readonly templatesOffered = new OfferedOnce();
   private readonly platformsLoader: Loader<readonly FolderResult<PlatformsValue>[]>;
   private readonly healthLoader: Loader<readonly FolderResult<readonly DoctorCheck[]>[]>;
@@ -218,22 +233,6 @@ class Sidebar implements vscode.Disposable {
       });
   }
 
-  private problems(): (file: string) => ProblemCount | undefined {
-    const cache = new Map<string, ProblemCount>();
-    return (file) => {
-      let count = cache.get(file);
-      if (!count) {
-        const diagnostics = vscode.languages.getDiagnostics(vscode.Uri.file(file));
-        count = {
-          errors: diagnostics.filter((d) => d.severity === vscode.DiagnosticSeverity.Error).length,
-          warnings: diagnostics.filter((d) => d.severity === vscode.DiagnosticSeverity.Warning).length,
-        };
-        cache.set(file, count);
-      }
-      return count;
-    };
-  }
-
   private catalogFolders() {
     return this.ctx.folders.all.map((f) => ({
       path: f.path,
@@ -252,13 +251,31 @@ class Sidebar implements vscode.Disposable {
     this.updateRuntimeKeys();
   }
 
+  /** Build the Catalogue and Coverage, unless nothing they are built from changed (a refresh that found nothing new). */
   private renderCatalogue(): void {
     const folders = this.catalogFolders();
+    const from = [
+      this.groupBy,
+      this.filter,
+      ...folders.flatMap(({ path: folder, name, state }) => [
+        folder,
+        name,
+        state.status,
+        state.source,
+        state.catalog,
+        state.symbols,
+        state.unavailable,
+        state.error,
+      ]),
+    ];
+    if (from.length === this.builtFrom.length && from.every((value, i) => value === this.builtFrom[i]))
+      return;
+    this.builtFrom = from;
     const model = buildCatalogue({
       folders,
       groupBy: this.groupBy,
       filter: this.filter,
-      problems: this.problems(),
+      problems: (file) => this.problems.of(file),
     });
     this.catalogue.set(model);
     setContext(
@@ -359,7 +376,12 @@ class Sidebar implements vscode.Disposable {
   private wire(): void {
     const ctx = this.ctx;
     const catalogue = debounce(() => this.renderCatalogue(), 50);
-    const diagnostics = debounce(() => this.renderCatalogue(), 500);
+    const files = new Set<string>();
+    const diagnostics = debounce(() => {
+      const changed = this.problems.changed(files);
+      files.clear();
+      if (changed.size > 0) this.catalogue.redrawFiles((file) => changed.has(this.problems.key(file)));
+    }, 500);
     const activity = debounce(() => this.renderActivity(), 100);
     const configurationChanged = (uris: readonly vscode.Uri[]) =>
       uris.some((uri) => /[\\/]\.opentide[\\/]configurations[\\/]/.test(uri.fsPath));
@@ -386,7 +408,10 @@ class Sidebar implements vscode.Disposable {
           this.healthLoader.request();
         }
       }),
-      vscode.languages.onDidChangeDiagnostics(() => diagnostics()),
+      vscode.languages.onDidChangeDiagnostics(({ uris }) => {
+        for (const uri of uris) if (uri.scheme === "file") files.add(uri.fsPath);
+        diagnostics();
+      }),
       ctx.activity.onDidChange(() => activity()),
       ctx.credentials.onDidChange(() => {
         this.platformsLoader.request({ immediate: true });

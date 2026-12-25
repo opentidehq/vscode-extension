@@ -51,10 +51,13 @@ export interface RelSignal {
 /** Where the relations come from: `info catalog`, or the language server's `opentide/catalog`. */
 export type RelationSource = "catalog" | "server";
 
+/** An absolute POSIX path that `resolve` would leave alone: no `//`, no `.` or `..` part, no `/` at the end. */
+const RESOLVED = /^(?:\/(?!\.{1,2}(?:\/|$))[^/]+)+$/;
+
 const fold = (platform: NodeJS.Platform) => {
   const lib = platform === "win32" ? path.win32 : path.posix;
   return (file: string): string => {
-    const resolved = lib.resolve(file);
+    const resolved = platform !== "win32" && RESOLVED.test(file) ? file : lib.resolve(file);
     return platform === "win32" || platform === "darwin" ? resolved.toLowerCase() : resolved;
   };
 };
@@ -420,7 +423,7 @@ function header(graph: RelationGraph, uuid: string, folderName: string | undefin
   if (object)
     return {
       ...base,
-      tooltipMarkdown: objectTooltip(object, graph.index),
+      tooltipMarkdown: () => objectTooltip(object, graph.index),
       contextValue: `object.${object.type}`,
       open: { path: object.file, line: object.line },
       decorate: false,
@@ -429,7 +432,7 @@ function header(graph: RelationGraph, uuid: string, folderName: string | undefin
     };
   return {
     ...base,
-    tooltipMarkdown: signalTooltip(graph, signal, uuid),
+    tooltipMarkdown: () => signalTooltip(graph, signal, uuid),
     contextValue: "signal",
     ref: { kind: "signal", folder: graph.folder, uuid, name, objective: signal?.objective ?? null },
     ...(owner
@@ -529,7 +532,7 @@ function relationRow(graph: RelationGraph, relation: Relation, parentId: string)
       ...(object.platforms.length
         ? { description: object.platforms.map((p) => platformName(p.id).short).join(" · ") }
         : {}),
-      tooltipMarkdown: objectTooltip(object, graph.index),
+      tooltipMarkdown: () => objectTooltip(object, graph.index),
       icon: icon.codicon,
       iconColor: icon.themeColor,
       ...(icon.file ? { iconFile: icon.file } : {}),
@@ -555,7 +558,7 @@ function relationRow(graph: RelationGraph, relation: Relation, parentId: string)
           : owner
             ? `signal of ${owner.name}`
             : "signal",
-      tooltipMarkdown: signalTooltip(graph, signal, signal.uuid),
+      tooltipMarkdown: () => signalTooltip(graph, signal, signal.uuid),
       icon: icon.codicon,
       iconColor: icon.themeColor,
       contextValue: "signal",

@@ -5,6 +5,7 @@
 import { BackendError } from "../backend/types";
 import { Emitter, type Event } from "../util/event";
 import { folderSpelling } from "../util/paths";
+import { sameData } from "../util/same";
 import { type CatalogDocument, type CatalogSymbol, isCatalogDocument } from "./types";
 
 export type CatalogStatus = "empty" | "loading" | "ready" | "unavailable" | "error";
@@ -251,7 +252,7 @@ export class CatalogStore {
       this.replace(slot, {
         folder,
         status: "ready",
-        catalog: inFolderSpelling(document, folder),
+        catalog: sameCatalog(slot.state, inFolderSpelling(document, folder)),
         source: "cli",
         refreshing: false,
         updatedAt: now(),
@@ -299,6 +300,22 @@ export class CatalogStore {
     }
     this.emitter.dispose();
   }
+}
+
+/**
+ * The document the store already holds when `next` says the same, else `next`. Most saves change a query, which is
+ * not in the catalogue, and the views, the indexes and the graph are rebuilt per document.
+ */
+function sameCatalog(state: CatalogState, next: CatalogDocument): CatalogDocument {
+  const held = state.source === "cli" ? state.catalog : undefined;
+  if (!held) return next;
+  const same =
+    sameData(held.objects, next.objects) &&
+    sameData(held.edges, next.edges) &&
+    sameData(held.signals, next.signals) &&
+    sameData(held.attack, next.attack) &&
+    sameData(held.summary, next.summary);
+  return same ? held : next;
 }
 
 /** The document with each object's `file_path` in the folder's spelling (opentide reports real paths). */

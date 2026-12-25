@@ -334,6 +334,13 @@ server's `opentide/catalogChanged` (ask `opentide/catalog` again); subscribe to 
 `client.onNotification` for that notification, since the client keeps one handler per notification and a
 second registration replaces the first.
 
+The library asks for closed files' problems (`workspace/diagnostic`) again two seconds after every answer.
+An opentide 1.6 or later keeps the request open until something changes. The bundled module, the engine and
+an older opentide answer at once, so `PullHold` (`src/core/services/pullHold.ts`) keeps the question back
+instead: until a file is opened, edited, closed or changed on disk, a setting changes or the server asks
+for a refresh, and 30 seconds at most. The first question after a start, and one after an answer that
+failed, are never held.
+
 ### `ctx.catalog`
 
 One `info catalog` document per folder (CONTRACTS.md; types in `src/core/catalog/types.ts`).
@@ -352,7 +359,9 @@ the language server's `opentide/catalog` (names, types, files, references and si
 techniques, deployment or ATT&CK, and `unavailable` still says `editor-only`): the Catalogue, Relations,
 the graph and Find Detection use it, and the matrix and Coverage treat it as unavailable. Without a
 catalogue, `symbols` holds names and locations from the language server's `workspace/symbol`. The core refreshes on object and
-`.opentide/` file events, after writing commands, and after a runtime change.
+`.opentide/` file events, after writing commands, and after a runtime change. A refresh that finds the same
+document keeps the one it has, so `catalog` is the same object for as long as nothing changed: build what
+you need from it once, and compare documents with `===`.
 
 ### `ctx.activity`
 
@@ -442,7 +451,10 @@ opens a panel on `dist/webview/<entry>.js` with:
 
   Host: `panel.channel.post("data", …)`, `panel.channel.on("open", uuid => …)`. Webview:
   `createChannel<GraphProtocol>(webviewValidators)` from `webview/shared/channel.ts`. Messages that
-  fail validation are dropped on both sides.
+  fail validation are dropped on both sides. The host posts a payload as JSON text (`textMessage`): VS Code
+  runs a function over every value of a posted object, and copies it twice. Keep a large payload small as
+  well, and send what changed: the graph sends its model packed (`src/features/graph/packed.ts`), then
+  patches (`diff.ts`).
 
 A page's own styles go in a `<style>` element carrying the page's nonce
 (`(document.currentScript as HTMLScriptElement).nonce`); the CSP allows no other inline style, while
@@ -458,6 +470,10 @@ through the host.
 - **D3:** the UI never writes workspace files itself; opentide commands or text edits the user applies do.
 - No telemetry. No `console.log` (lint fails): use `ctx.log`.
 - No process on the activation path; start work in the background and show progress.
+- **Work in proportion to what changed, not to the repository.** An edit names one file, and a repository has
+  thousands. `onDidChangeDiagnostics` says which files changed: count and redraw those. A tree node's tooltip is
+  a function (`Lazy` in `src/features/sidebar/node.ts`), called when the row is hovered. Set a context key
+  when its value changed.
 - Read restricted settings only through `readRestricted` (`src/core/services/settings.ts`), which
   returns undefined in Restricted Mode without reading them.
 - Feature-detect newer VS Code APIs (`engines.vscode` is the floor of vscode-languageclient,

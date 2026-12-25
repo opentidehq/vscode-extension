@@ -1,6 +1,6 @@
 import * as assert from "node:assert/strict";
 
-import { parseDocument, parseProgressLine, spawnRun } from "../../src/core/backend/spawn";
+import { lineSplitter, parseDocument, parseProgressLine, spawnRun } from "../../src/core/backend/spawn";
 import { BackendError, type ProgressEvent } from "../../src/core/backend/types";
 import { CancellationTokenSource } from "../../src/core/util/cancellation";
 import { FAKE_OPENTIDE, sleep } from "./helpers";
@@ -94,5 +94,34 @@ describe("spawn backend", () => {
     assert.equal(parseDocument("[]"), undefined);
     assert.equal(parseProgressLine('{"event":"progress","step":"x"}')?.event, "progress");
     assert.equal(parseProgressLine("plain"), undefined);
+  });
+});
+
+describe("lineSplitter", () => {
+  const split = (chunks: readonly string[]): string[] => {
+    const lines: string[] = [];
+    const splitter = lineSplitter((line) => lines.push(line));
+    for (const chunk of chunks) splitter.push(chunk);
+    splitter.end();
+    return lines;
+  };
+
+  it("gives each line once, however the text was cut, without its line ending", () => {
+    const text = "one\r\n\ntwo\nthree";
+    const expected = ["one", "", "two", "three"];
+    assert.deepEqual(split([text]), expected);
+    assert.deepEqual(split([...text]), expected);
+    assert.deepEqual(split(["one\r", "\n\ntw", "o\nthree", ""]), expected);
+    assert.deepEqual(split(["last\n"]), ["last"]);
+  });
+
+  it("reads a line of 16 MB in 4 KB chunks in time that grows with its length, not with its square", () => {
+    const chunk = "x".repeat(4096);
+    const started = performance.now();
+    const lines = split([...Array.from({ length: 4096 }, () => chunk), "\n"]);
+    const took = performance.now() - started;
+    assert.equal(lines[0]?.length, 4096 * 4096);
+    // Joining at every chunk copies 32 GB: seconds. Joining once takes some 10 ms.
+    assert.ok(took < 1500, `took ${Math.round(took)} ms`);
   });
 });

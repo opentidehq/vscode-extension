@@ -2,7 +2,8 @@
 import { is, type Protocol, type Validators } from "../../core/webview/protocol";
 import { isNodeAction, type NodeAction } from "./actions";
 import type { ModelPatch } from "./diff";
-import type { GraphModel, ProblemMap } from "./model";
+import type { ProblemMap } from "./model";
+import type { PackedModel } from "./packed";
 import type { GraphMode } from "./view";
 
 export type GraphStatus = "loading" | "ready" | "unavailable" | "error" | "no-folder";
@@ -18,7 +19,7 @@ export interface GraphData {
   /** Why the catalogue is unavailable (`untrusted`, `no-runtime`, `editor-only`, `needs-command`). */
   readonly reason?: string;
   /** The whole model (the first time, or after a resync); with `patch`, neither. */
-  readonly model?: GraphModel;
+  readonly model?: PackedModel;
   /** What changed since the revision the webview has (`patch.from`). */
   readonly patch?: ModelPatch;
   /** The model's revision, with `model`, `patch` or neither (unchanged). */
@@ -106,8 +107,11 @@ export const hostValidators: Validators<GraphProtocol["toHost"]> = {
   log: (value): value is string => is.string(value) && value.length <= 2000,
 };
 
-const isModel = (value: unknown): value is GraphModel =>
-  is.object(value) && Array.isArray(value.nodes) && Array.isArray(value.edges);
+const isModel = (value: unknown): value is PackedModel =>
+  is.object(value) &&
+  Array.isArray(value.nodes) &&
+  Array.isArray(value.edgeTypes) &&
+  Array.isArray(value.edges);
 
 const isPatch = (value: unknown): value is ModelPatch =>
   is.object(value) &&

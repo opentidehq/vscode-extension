@@ -87,6 +87,28 @@ describe("the WASI serve wire (src/core/wasi/wire.ts), against the fake opentide
     assert.equal((result.document.env as Record<string, string>).OPENTIDE_REPO_ROOT, "/home/me/detections");
   });
 
+  it("hands on a message as it read it, and a line that is none as text", () => {
+    let print: (text: string) => void = () => undefined;
+    const raw = {
+      write: () => undefined,
+      onStdout: (listener: (output: string) => void) => {
+        print = listener;
+      },
+      onStderr: () => undefined,
+      onError: () => undefined,
+      onClose: () => undefined,
+      kill: () => undefined,
+    };
+    const outputs: (string | object)[] = [];
+    wasiServeWire(raw, PATHS).onStdout((output) => outputs.push(output));
+    print('{"id":1,"result":{"file":"/workspace/a.yaml"}}\nthread panicked\n7\n');
+    assert.deepEqual(outputs, [
+      { id: 1, result: { file: "/home/me/detections/a.yaml" } },
+      "thread panicked\n",
+      "7\n",
+    ]);
+  });
+
   it("maps the paths invalidate names", async () => {
     const wrote: string[] = [];
     client = new ServeClient({ start: () => wasiServeWire(fake(wrote), PATHS) });

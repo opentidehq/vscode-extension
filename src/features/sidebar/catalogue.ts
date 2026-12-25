@@ -50,13 +50,13 @@ export interface CatalogueInput {
   readonly folders: readonly CatalogueFolder[];
   readonly groupBy: GroupBy;
   readonly filter?: string;
-  /** Problems of an absolute file path (the Problems panel's counts). */
+  /** Problems of an absolute file path (the Problems panel's counts), asked for when a row is drawn or hovered. */
   readonly problems?: (file: string) => ProblemCount | undefined;
 }
 
 /** A folder's input with its relation index, for the tooltips. */
 interface ScopedInput extends CatalogueInput {
-  readonly index?: RelationIndex;
+  readonly index: () => RelationIndex;
 }
 
 /** The view's message over a catalogue from the language server's index (an editor-only runtime). */
@@ -145,8 +145,9 @@ function buildFolder(folder: CatalogueFolder, input: CatalogueInput, multi: bool
   const state = folder.state;
   const prefix = multi ? `${folder.path}|` : "";
   if (state.catalog) {
-    const scoped: ScopedInput = { ...input, index: relationIndexOf(state.catalog) };
-    const nodes = fromCatalog(state.catalog, folder.path, scoped, prefix);
+    const { catalog } = state;
+    const scoped: ScopedInput = { ...input, index: () => relationIndexOf(catalog) };
+    const nodes = fromCatalog(catalog, folder.path, scoped, prefix);
     const loadErrors = state.catalog.objects.filter((o) => o.load_error).length;
     if (state.source === "server")
       return {
@@ -229,17 +230,20 @@ function objectNode(
   id: string,
   extra: { description?: string; children?: TreeNode[] } = {},
 ): TreeNode {
-  const problems = input.problems?.(object.file_path);
+  const problems = (): ProblemCount | undefined => input.problems?.(object.file_path);
   // What sets this row apart, and nothing a row beside it says too: techniques and paths are in the tooltip.
   const description = object.type === "rule" ? platformsText(object) : (extra.description ?? "");
-  const tooltip = objectTooltip(object, input.index, [
-    `UUID ${object.uuid}`,
-    object.type === "rule" ? deploymentText(object) : "",
-    techniquesOf(object).length ? `Techniques: ${techniquesOf(object).join(", ")}` : "",
-    problems && (problems.errors || problems.warnings)
-      ? `${plural(problems.errors, "error")}, ${plural(problems.warnings, "warning")}`
-      : "",
-  ]);
+  const tooltip = (): string => {
+    const count = problems();
+    return objectTooltip(object, input.index(), [
+      `UUID ${object.uuid}`,
+      object.type === "rule" ? deploymentText(object) : "",
+      techniquesOf(object).length ? `Techniques: ${techniquesOf(object).join(", ")}` : "",
+      count && (count.errors || count.warnings)
+        ? `${plural(count.errors, "error")}, ${plural(count.warnings, "warning")}`
+        : "",
+    ]);
+  };
   const icon = objectIcon(object.type);
   const node: Omit<TreeNode, "children" | "collapsed"> = {
     id,
@@ -253,7 +257,7 @@ function objectNode(
     open: { path: object.file_path, line: Math.max(0, object.line - 1) },
     // VS Code marks the row as it marks the file in the Explorer: the label in the colour of its worst
     // problem, their number at the right edge (seen however narrow the sidebar is), and Git's state.
-    ...(problems && (problems.errors || problems.warnings) ? { spoken: problemBadge(problems) } : {}),
+    spoken: () => problemBadge(problems()) || undefined,
     ref: {
       kind: "object",
       folder,
@@ -262,7 +266,7 @@ function objectNode(
       name: object.name,
       file: object.file_path,
     },
-    search: searchText(object),
+    search: () => searchText(object),
   };
   return extra.children ? branch(node, extra.children) : node;
 }

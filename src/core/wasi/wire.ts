@@ -35,21 +35,28 @@ export function wasiServeWire(
 ): ServeProcess {
   const rawWrite = (message: object): void => raw.write(`${JSON.stringify(message)}\n`);
   const handler = fetch?.(rawWrite);
-  const listeners: ((chunk: string) => void)[] = [];
+  const listeners: ((output: string | object) => void)[] = [];
   const splitter = lineSplitter((line) => {
     if (!line.trim()) return;
     let message: unknown;
     try {
       message = JSON.parse(line);
     } catch {
-      for (const listener of listeners) listener(`${line}\n`);
-      return;
+      message = undefined;
     }
+    // What is no message goes on as it came: the client says so in the log.
+    if (!isObject(message)) for (const listener of listeners) listener(`${line}\n`);
+    else pass(message);
+  });
+  const pass = (message: object): void => {
     if (handler?.handle(message)) return;
     const mapped = paths.documentToHost(message);
-    for (const listener of listeners) listener(`${JSON.stringify(mapped)}\n`);
+    for (const listener of listeners) listener(mapped);
+  };
+  raw.onStdout((output) => {
+    if (typeof output === "string") splitter.push(output);
+    else pass(output);
   });
-  raw.onStdout((chunk) => splitter.push(chunk));
   return {
     pid: raw.pid,
     write: (text) => {

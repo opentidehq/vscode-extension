@@ -7,7 +7,7 @@ import * as vscode from "vscode";
 import { nonce, renderHtml } from "./html";
 import { pickResult, pickToHost, quickPickEntries, type PickRequest, type QuickPickEntry } from "./pick";
 import { placement } from "./placement";
-import { acceptMessage, type Protocol, type Validators } from "./protocol";
+import { acceptMessage, type Protocol, textMessage, type Validators } from "./protocol";
 import { LoadWatchdog, SILENT_PAGE_MS } from "./watchdog";
 
 /** The host's end of a webview's message channel. */
@@ -382,7 +382,7 @@ function channelOver<P extends Protocol>(
     });
   let subscription = listen(webview);
   return {
-    post: (type, payload) => webview.postMessage({ type, payload }),
+    post: (type, payload) => webview.postMessage(textMessage(type, payload)),
     on(type, handler) {
       let set = handlers.get(type);
       if (!set) {

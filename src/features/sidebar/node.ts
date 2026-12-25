@@ -61,16 +61,27 @@ export interface OpenTarget {
   readonly character?: number;
 }
 
+/**
+ * A text of a node, or what makes it. A repository has thousands of nodes and a sidebar shows some fifty: what only
+ * a hover, a screen reader or a filter reads is made when it is read.
+ */
+export type Lazy<T> = T | (() => T);
+
+/** The text itself. */
+export function textOf<T extends string | undefined>(text: Lazy<T>): T {
+  return typeof text === "function" ? text() : text;
+}
+
 export interface TreeNode {
   /** Stable across refreshes, so expansion and selection survive them. */
   readonly id: string;
   readonly label: string;
   description?: string;
   readonly tooltip?: string;
-  /** A Markdown tooltip (theme icons on), in place of `tooltip`. */
-  readonly tooltipMarkdown?: string;
-  /** What a decoration says to the eye (the number of problems), for a screen reader. */
-  readonly spoken?: string;
+  /** A Markdown tooltip (theme icons on), in place of `tooltip`. A function makes it when the row is hovered. */
+  readonly tooltipMarkdown?: Lazy<string>;
+  /** What a decoration says to the eye (the number of problems), for a screen reader; read when the row is drawn. */
+  readonly spoken?: Lazy<string | undefined>;
   /** `tooltipMarkdown` holds the HTML of core/highlight/markdown.ts (coloured code); never text from a file as is. */
   readonly tooltipHtml?: boolean;
   /** A codicon id (`shield`, `loading~spin`). */
@@ -95,7 +106,7 @@ export interface TreeNode {
   /** A synthetic group whose description is its child count. */
   readonly group?: boolean;
   /** What the filter matches against (lower case). */
-  readonly search?: string;
+  readonly search?: Lazy<string>;
   /** How a model orders the node among its siblings (not shown). */
   readonly sortKey?: string;
 }
@@ -135,7 +146,7 @@ export function filterNodes(nodes: readonly TreeNode[], query: string | undefine
   const q = query?.trim().toLowerCase();
   if (!q) return nodes.map(countGroups);
   const keep = (node: TreeNode): TreeNode | undefined => {
-    if (node.search?.includes(q)) return countGroups(node);
+    if (textOf(node.search)?.includes(q)) return countGroups(node);
     const children = (node.children ?? []).map(keep).filter((child): child is TreeNode => !!child);
     if (children.length === 0) return undefined;
     return countGroups({ ...node, children, collapsed: "expanded" });
@@ -177,7 +188,10 @@ export function uniqueIds(nodes: readonly TreeNode[]): TreeNode[] {
   return nodes.map(visit);
 }
 
-/** What a node shows, without its children: two nodes that agree on this draw the same row. */
+/**
+ * What a node shows, without its children: two nodes that agree on this draw the same row. A text made on demand is
+ * not compared (the tree asks for it again when it was shown).
+ */
 function face(node: TreeNode): string {
   return JSON.stringify([
     node.label,
@@ -200,22 +214,26 @@ function face(node: TreeNode): string {
  * The nodes to refresh so the tree shows `next` instead of `previous`, for
  * `onDidChangeTreeData(element)`: "all" when the top level changed, else the highest nodes whose row or
  * children differ (the tree maps each, by id, to the object VS Code holds, and then reads its row and
- * children by id). A refreshed node redraws its subtree. Ids must be unique.
+ * children by id). A refreshed node redraws its subtree. Ids must be unique. With `drawn`, only the nodes it
+ * accepts are compared: the others, and what is below them, were never on screen.
  */
-export function changedNodes(previous: readonly TreeNode[], next: readonly TreeNode[]): TreeNode[] | "all" {
-  const ids = (nodes: readonly TreeNode[] | undefined) => (nodes ?? []).map((n) => n.id).join("\n");
-  if (ids(previous) !== ids(next)) return "all";
-  const before = new Map<string, TreeNode>();
-  walk(previous, (node) => before.set(node.id, node));
+export function changedNodes(
+  previous: readonly TreeNode[],
+  next: readonly TreeNode[],
+  drawn: (id: string) => boolean = () => true,
+): TreeNode[] | "all" {
+  const same = (a: readonly TreeNode[] = [], b: readonly TreeNode[] = []): boolean =>
+    a.length === b.length && a.every((node, index) => node.id === b[index]?.id);
+  if (!same(previous, next)) return "all";
   const changed: TreeNode[] = [];
-  const visit = (nodes: readonly TreeNode[]): void => {
-    for (const node of nodes) {
-      const old = before.get(node.id);
-      if (!old) continue; // its parent's children differ, so the parent is refreshed already
-      if (face(old) !== face(node) || ids(old.children) !== ids(node.children)) changed.push(old);
-      else if (node.children) visit(node.children);
+  const visit = (olds: readonly TreeNode[], news: readonly TreeNode[]): void => {
+    for (const [index, node] of news.entries()) {
+      const old = olds[index];
+      if (!old || !drawn(node.id)) continue;
+      if (face(old) !== face(node) || !same(old.children, node.children)) changed.push(old);
+      else if (old.children && node.children) visit(old.children, node.children);
     }
   };
-  visit(next);
+  visit(previous, next);
   return changed;
 }

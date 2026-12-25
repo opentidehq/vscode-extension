@@ -53,6 +53,66 @@ describe("NodeTree refreshes", () => {
     assert.ok(tree.getTreeItem(tree.getChildren(a)[0] ?? a).resourceUri === undefined);
   });
 
+  it("redraws only the rows of the files whose problems changed", () => {
+    const rows = (errors: number) => ({
+      nodes: [
+        node("a", {
+          collapsed: "expanded",
+          children: [
+            node("a/1", { open: { path: "/ws/1.yaml", line: 0 }, spoken: () => `${errors} errors` }),
+            node("a/2", { open: { path: "/ws/2.yaml", line: 0 } }),
+          ],
+        }),
+      ],
+    });
+    tree.set(rows(2));
+    const [a] = tree.getChildren();
+    assert.ok(a);
+    // Not drawn yet: it is read when it is.
+    tree.redrawFiles((file) => file === "/ws/1.yaml");
+    assert.equal(fired.length, 1);
+    const [first] = tree.getChildren(a);
+    assert.ok(first);
+    assert.match(tree.getTreeItem(first).accessibilityInformation?.label ?? "", /2 errors/);
+    tree.redrawFiles((file) => file === "/ws/1.yaml");
+    assert.deepEqual(fired.slice(1), [[first]]);
+    tree.redrawFiles(() => false);
+    assert.equal(fired.length, 2);
+  });
+
+  it("makes a tooltip when its row is hovered, and redraws the row once the tooltip would read otherwise", () => {
+    let made = 0;
+    let text = "2 rules";
+    const lazy = () =>
+      model({
+        tooltipMarkdown: () => {
+          made += 1;
+          return text;
+        },
+      });
+    tree.set(lazy());
+    const [a] = tree.getChildren();
+    assert.ok(a);
+    const [row, other] = tree.getChildren(a);
+    assert.ok(row && other);
+    const item = tree.getTreeItem(row);
+    assert.equal(item.tooltip, undefined);
+    assert.equal(made, 0);
+    assert.equal((tree.resolveTreeItem(item, row).tooltip as vscode.MarkdownString).value, "2 rules");
+    // A row without one is left to VS Code.
+    assert.equal(tree.resolveTreeItem(tree.getTreeItem(other), other).tooltip, undefined);
+    tree.set(lazy());
+    assert.equal(fired.length, 1);
+    text = "3 rules";
+    tree.set(lazy());
+    assert.deepEqual(fired.slice(1), [[row]]);
+    // VS Code reads the row again, and asks for the tooltip at the next hover: nothing more to redraw.
+    tree.getTreeItem(row);
+    text = "4 rules";
+    tree.set(lazy());
+    assert.equal(fired.length, 2);
+  });
+
   it("refreshes the whole tree when its top level changes", () => {
     tree.set(model());
     tree.set({ nodes: [node("b")] });

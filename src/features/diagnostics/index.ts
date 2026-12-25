@@ -45,6 +45,7 @@ import {
   countSeverities,
   dedupeKey,
   droppedFixFor,
+  FileCounts,
   itemSignature,
   lintArgv,
   nonOverlapping,
@@ -140,6 +141,8 @@ class Diagnostics implements vscode.Disposable {
     flush: (batches) => this.flushSaves(batches),
   });
   private countTimer: NodeJS.Timeout | undefined;
+  /** The language server's problems per file, counted again only for the files an event names. */
+  private readonly serverCounts = new FileCounts();
   private startupFor: unknown;
   private knownFolders: readonly string[];
   private readonly disposables: vscode.Disposable[] = [];
@@ -805,6 +808,7 @@ class Diagnostics implements vscode.Disposable {
   private onDiagnostics(event: vscode.DiagnosticChangeEvent): void {
     for (const uri of event.uris)
       if (this.rendered.has(uri.toString()) || this.shown.has(uri.toString())) this.show(uri);
+    this.serverCounts.stale(event.uris.map((uri) => uri.toString()));
     this.scheduleCounts();
   }
 
@@ -832,16 +836,20 @@ class Diagnostics implements vscode.Disposable {
 
   /** The union of the three collections in the status bar (SPEC §6 rule 8). */
   private updateCounts(): void {
-    const severities = (diagnostics: readonly vscode.Diagnostic[]): Severity[] =>
-      diagnostics.flatMap((diagnostic) => {
-        const severity = SEVERITY_NAME.get(diagnostic.severity);
-        return severity ? [severity] : [];
-      });
-    const server: Severity[] = [];
-    for (const [, diagnostics] of vscode.languages.getDiagnostics())
-      server.push(...severities(diagnostics.filter((diagnostic) => diagnostic.source === SERVER_SOURCE)));
+    const ofServer = (diagnostics: readonly vscode.Diagnostic[]): Counts =>
+      countSeverities(
+        diagnostics.flatMap((diagnostic) =>
+          diagnostic.source === SERVER_SOURCE ? (SEVERITY_NAME.get(diagnostic.severity) ?? []) : [],
+        ),
+      );
     const counts: Record<string, Counts> = {
-      [SERVER_SOURCE]: countSeverities(server),
+      [SERVER_SOURCE]: this.serverCounts.total(
+        (uri) => ofServer(vscode.languages.getDiagnostics(vscode.Uri.parse(uri))),
+        () =>
+          vscode.languages
+            .getDiagnostics()
+            .map(([uri, diagnostics]) => [uri.toString(), ofServer(diagnostics)]),
+      ),
       [COLLECTION.validate]: { errors: 0, warnings: 0 },
       [COLLECTION.lint]: { errors: 0, warnings: 0 },
     };

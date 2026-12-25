@@ -29,6 +29,14 @@ export function skipWorkspacePull(setting: WorkspacePull, serverVersion: string 
   return serverVersion !== undefined && workspacePullIsSlow(serverVersion);
 }
 
+/** The first opentide whose language server holds `workspace/diagnostic` until it has something new to say. */
+export const HOLDS_WORKSPACE_PULL_VERSION = "1.6.0";
+
+/** Whether the language server of an installed opentide holds the question itself (`holdWorkspaceDiagnostics`). */
+export function holdsWorkspacePull(version: string): boolean {
+  return isUntaggedDevBuild(version) || atLeast(version, HOLDS_WORKSPACE_PULL_VERSION);
+}
+
 /** `opentide.diagnostics.notes`: which files' notes (information and hints) the Problems panel lists. */
 export type NotesSetting = "openFiles" | "allFiles";
 
@@ -57,5 +65,24 @@ export function withoutNotes<T extends { readonly items: readonly FileReport[] }
         ? { ...report, items: report.items.filter((item) => !isNote(item.severity)) }
         : report,
     ),
+  };
+}
+
+/**
+ * A chunk of `workspace/diagnostic` in which a file with no problem, that shows none, is `unChanged`. The language
+ * client writes every full report to the Problems panel, one file at a time: thousands of empty lists over nothing,
+ * each announced to every extension. An unchanged report only has it remember the file's result.
+ */
+export function withoutEmptyWrites<
+  T extends { readonly items: readonly (FileReport & { readonly uri: unknown })[] },
+>(chunk: T, showsProblems: (uri: T["items"][number]["uri"]) => boolean): T {
+  return {
+    ...chunk,
+    items: chunk.items.map((report) => {
+      if (report.kind !== "full" || (report.items?.length ?? 0) > 0 || showsProblems(report.uri))
+        return report;
+      const { items: _none, ...rest } = report;
+      return { ...rest, kind: "unChanged" };
+    }),
   };
 }

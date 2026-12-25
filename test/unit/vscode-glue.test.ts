@@ -19,7 +19,7 @@ import type { CancellationToken } from "../../src/core/util/cancellation";
 import type { Event } from "../../src/core/util/event";
 import { Emitter } from "../../src/core/util/event";
 import { contentSecurityPolicy, renderHtml } from "../../src/core/webview/html";
-import { acceptMessage, is } from "../../src/core/webview/protocol";
+import { acceptMessage, is, textMessage } from "../../src/core/webview/protocol";
 import { stubState } from "../stubs/vscode";
 
 describe("settings and trust", () => {
@@ -196,6 +196,18 @@ describe("webview helpers", () => {
     assert.equal(acceptMessage({ type: "open", payload: 3 }, validators), undefined);
     assert.equal(acceptMessage({ type: "toString", payload: undefined }, validators), undefined);
     assert.equal(acceptMessage("nope", validators), undefined);
+  });
+
+  it("post a payload as text, which the page reads back", () => {
+    const validators = { data: is.object, refresh: is.nothing };
+    const payload = { status: "ready", nodes: [{ id: "a", label: "Ünïcode \u2028 “quotes”" }] };
+    const posted = textMessage("data", payload);
+    assert.equal(typeof posted.json, "string", "one value for VS Code to copy, however large");
+    assert.deepEqual(acceptMessage(posted, validators), { type: "data", payload });
+    assert.deepEqual(textMessage("refresh", undefined), { type: "refresh" });
+    assert.ok(acceptMessage(textMessage("refresh", undefined), validators));
+    assert.equal(acceptMessage(textMessage("data", 3), validators), undefined, "still validated");
+    assert.equal(acceptMessage({ type: "data", json: "{" }, validators), undefined, "not JSON: dropped");
   });
 });
 

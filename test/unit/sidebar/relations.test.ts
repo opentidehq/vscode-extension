@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 
 import { RELATION_WORDS, relationIndexOf } from "../../../src/core/catalog/relations";
-import { changedNodes, type TreeNode } from "../../../src/features/sidebar/node";
+import { changedNodes, textOf, type TreeNode } from "../../../src/features/sidebar/node";
 import {
   escapeIcons,
   escapeMarkdown,
@@ -26,6 +26,18 @@ function ready(uuid: string, doc = sampleCatalog()) {
 }
 
 describe("Details view: relations", () => {
+  it("finds the object of a file however its path is written", () => {
+    const doc = sampleCatalog();
+    const file = `${ROOT}/objects/rules/suspicious-lsass-access.yaml`;
+    const linux = graphFromCatalog(doc, ROOT, "linux");
+    assert.equal(linux.objectAt(file)?.uuid, UUID.rule);
+    assert.equal(linux.objectAt(file.replace("/rules/", "/objectives/../rules/./"))?.uuid, UUID.rule);
+    assert.equal(linux.objectAt(file.replace("/rules/", "//rules/"))?.uuid, UUID.rule);
+    assert.equal(linux.objectAt(file.replace("/rules/", "/Rules/")), undefined);
+    const mac = graphFromCatalog(sampleCatalog(), ROOT, "darwin");
+    assert.equal(mac.objectAt(file.replace("/rules/", "/Rules/"))?.uuid, UUID.rule);
+  });
+
   it("heads the view with the object's name and type, then outgoing groups, then incoming", () => {
     const model = ready(UUID.objective);
     assert.deepEqual(labels(model.nodes), [
@@ -40,13 +52,16 @@ describe("Details view: relations", () => {
     assert.equal(model.message, undefined);
     const [head, covers, signals, technique, implemented] = model.nodes;
     assert.equal(head?.description, "Objective");
-    assert.match(head?.tooltipMarkdown ?? "", /objects\/objectives\/detect-lsass-access\.yaml/);
+    assert.match(textOf(head?.tooltipMarkdown) ?? "", /objects\/objectives\/detect-lsass-access\.yaml/);
     assert.equal(head?.icon, "flag");
     assert.equal(head?.iconColor, "charts.blue");
     assert.equal(covers?.icon, RELATION_WORDS.covers.icon);
     assert.deepEqual(labels(covers?.children), ["Credential Dumping"]);
     assert.equal(covers?.children?.[0]?.description, undefined);
-    assert.match(covers?.children?.[0]?.tooltipMarkdown ?? "", /objects\/threats\/credential-dumping\.yaml/);
+    assert.match(
+      textOf(covers?.children?.[0]?.tooltipMarkdown) ?? "",
+      /objects\/threats\/credential-dumping\.yaml/,
+    );
     assert.equal(covers?.children?.[0]?.icon, "flame");
     assert.equal(covers?.children?.[0]?.iconFile, "objects/threat");
     assert.equal(covers?.children?.[0]?.contextValue, "object.threat");

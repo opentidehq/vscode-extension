@@ -1,7 +1,7 @@
 // A TreeDataProvider over the plain nodes the view models build, and the TreeView around it.
 import * as vscode from "vscode";
 
-import { changedNodes, type TreeNode, uniqueIds, type ViewModel, walk } from "./node";
+import { changedNodes, textOf, type TreeNode, uniqueIds, type ViewModel, walk } from "./node";
 
 /** The extension's `images/` folder, where a node's `iconFile` is (set when the feature activates). */
 let images: vscode.Uri | undefined;
@@ -27,6 +27,12 @@ export function openTargetUri(node: TreeNode): vscode.Uri | undefined {
   return node.open.path ? vscode.Uri.file(node.open.path) : undefined;
 }
 
+function markdownOf(text: string, node: TreeNode): vscode.MarkdownString {
+  const markdown = new vscode.MarkdownString(text, true);
+  markdown.supportHtml = node.tooltipHtml === true;
+  return markdown;
+}
+
 export function toTreeItem(node: TreeNode): vscode.TreeItem {
   const state =
     node.collapsed === "expanded"
@@ -37,11 +43,9 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
   const item = new vscode.TreeItem(node.label, state);
   item.id = node.id;
   if (node.description) item.description = node.description;
-  if (node.tooltipMarkdown) {
-    const markdown = new vscode.MarkdownString(node.tooltipMarkdown, true);
-    markdown.supportHtml = node.tooltipHtml === true;
-    item.tooltip = markdown;
-  } else if (node.tooltip) item.tooltip = node.tooltip;
+  // One made on demand is left out: VS Code then asks for it (`resolveTreeItem`) when the row is hovered.
+  if (typeof node.tooltipMarkdown === "string") item.tooltip = markdownOf(node.tooltipMarkdown, node);
+  else if (node.tooltip && !node.tooltipMarkdown) item.tooltip = node.tooltip;
   const icon = iconOf(node);
   if (icon) item.iconPath = icon;
   if (node.contextValue) item.contextValue = node.contextValue;
@@ -58,7 +62,7 @@ export function toTreeItem(node: TreeNode): vscode.TreeItem {
     item.command = { command: "opentide.sidebar.open", title: "Open", arguments: [node] };
   }
   item.accessibilityInformation = {
-    label: [node.label, node.description, node.spoken].filter(Boolean).join(", "),
+    label: [node.label, node.description, textOf(node.spoken)].filter(Boolean).join(", "),
   };
   return item;
 }
@@ -76,6 +80,8 @@ export class NodeTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispo
    * identity, and a model rebuilt without changes has new objects it never saw.
    */
   private readonly handed = new Map<string, TreeNode>();
+  /** The tooltips made on demand that VS Code holds, by id: it keeps one until its row is refreshed. */
+  private readonly tooltips = new Map<string, string>();
   private readonly emitter = new vscode.EventEmitter<TreeNode | TreeNode[] | undefined>();
   readonly onDidChangeTreeData = this.emitter.event;
   readonly view: vscode.TreeView<TreeNode>;
@@ -113,19 +119,50 @@ export class NodeTree implements vscode.TreeDataProvider<TreeNode>, vscode.Dispo
     if (this.view.description !== model.description) this.view.description = model.description;
     if (this.view.badge?.value !== model.badge?.value || this.view.badge?.tooltip !== model.badge?.tooltip)
       this.view.badge = model.badge;
-    const changed = changedNodes(previous, this.model.nodes);
-    if (changed === "all" || changed.length > MAX_PARTIAL) {
-      this.handed.clear();
-      this.emitter.fire(undefined);
-      return;
-    }
     // A row VS Code never drew is read fresh when it is.
-    const known = changed.map((node) => this.handed.get(node.id)).filter((n): n is TreeNode => !!n);
-    if (known.length > 0) this.emitter.fire(known);
+    const changed = changedNodes(previous, this.model.nodes, (id) => this.handed.has(id));
+    if (changed === "all" || changed.length > MAX_PARTIAL) this.redrawAll();
+    else this.redraw([...changed.map((node) => node.id), ...this.staleTooltips()]);
+  }
+
+  /** Draw the rows of the files `changed` accepts (absolute paths) again: only their problems changed. */
+  redrawFiles(changed: (file: string) => boolean): void {
+    const rows = [...this.handed.values()].filter((node) => node.open?.path && changed(node.open.path));
+    if (rows.length > MAX_PARTIAL) this.redrawAll();
+    else this.redraw([...rows.map((node) => node.id), ...this.staleTooltips()]);
+  }
+
+  private redrawAll(): void {
+    this.handed.clear();
+    this.tooltips.clear();
+    this.emitter.fire(undefined);
+  }
+
+  private redraw(ids: readonly string[]): void {
+    const rows = [...new Set(ids)].map((id) => this.handed.get(id)).filter((n): n is TreeNode => !!n);
+    if (rows.length > 0) this.emitter.fire(rows);
+  }
+
+  /** The rows whose tooltip, made when they were hovered, would now read otherwise. */
+  private staleTooltips(): string[] {
+    return [...this.tooltips].flatMap(([id, shown]) =>
+      textOf(this.byId.get(id)?.tooltipMarkdown) === shown ? [] : [id],
+    );
   }
 
   getTreeItem(node: TreeNode): vscode.TreeItem {
+    this.tooltips.delete(node.id);
     return toTreeItem(this.byId.get(node.id) ?? node);
+  }
+
+  resolveTreeItem(item: vscode.TreeItem, element: TreeNode): vscode.TreeItem {
+    const node = this.byId.get(element.id) ?? element;
+    if (typeof node.tooltipMarkdown === "function") {
+      const text = node.tooltipMarkdown();
+      this.tooltips.set(node.id, text);
+      item.tooltip = markdownOf(text, node);
+    }
+    return item;
   }
 
   getChildren(node?: TreeNode): TreeNode[] {

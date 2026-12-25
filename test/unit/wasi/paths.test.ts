@@ -1,12 +1,6 @@
 import * as assert from "node:assert/strict";
 
-import {
-  GuestPaths,
-  guestPathOf,
-  launcherMounts,
-  type Mount,
-  rewriteStrings,
-} from "../../../src/core/wasi/paths";
+import { GuestPaths, guestPathOf, launcherMounts, type Mount, rewriter } from "../../../src/core/wasi/paths";
 
 const POSIX: Mount = {
   host: "/home/me/detections",
@@ -141,8 +135,27 @@ describe("WASI guest paths (src/core/wasi/paths.ts)", () => {
     assert.equal(paths.mounted("c:\\Users\\me\\detections\\objects"), true);
   });
 
+  it("copies nothing it does not change: a folder the module sees where it is, a message with no path", () => {
+    const message = {
+      jsonrpc: "2.0",
+      result: { objects: [{ file: "/home/me/detections/a.yaml" }, { n: 1 }] },
+    };
+    // Where the launcher mounts a folder on macOS and Linux.
+    const same = new GuestPaths([{ ...POSIX, guest: POSIX.host, guestUri: POSIX.hostUri }], "linux");
+    for (const map of [same.lspToGuest, same.lspToHost, same.paramsToGuest, same.documentToHost])
+      assert.equal(map.call(same, message), message);
+    const moved = new GuestPaths([POSIX], "linux");
+    const [first, second] = message.result.objects;
+    const mapped = moved.paramsToGuest(message);
+    assert.deepEqual(mapped.result.objects, [{ file: "/workspace/a.yaml" }, { n: 1 }]);
+    assert.equal(mapped.result.objects[1], second);
+    // The message itself is left as it was.
+    assert.deepEqual(first, { file: "/home/me/detections/a.yaml" });
+    assert.equal(moved.documentToHost(message), message);
+  });
+
   it("changes nothing without a mount, and leaves keys alone", () => {
-    assert.deepEqual(rewriteStrings({ "/workspace": "/workspace/a" }, []), { "/workspace": "/workspace/a" });
+    assert.deepEqual(rewriter([])({ "/workspace": "/workspace/a" }), { "/workspace": "/workspace/a" });
     const paths = new GuestPaths([POSIX], "linux");
     assert.deepEqual(paths.documentToHost({ "/workspace": "/workspace/a" }), {
       "/workspace": "/home/me/detections/a",

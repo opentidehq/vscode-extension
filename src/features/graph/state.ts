@@ -6,6 +6,7 @@ import type { CatalogState } from "../../core/catalog/store";
 import type { CatalogDocument } from "../../core/catalog/types";
 import type { ModelSender } from "./diff";
 import { buildModel, type GraphModel, type NodeProblems, objectNodeId } from "./model";
+import { packModel } from "./packed";
 import type { ExportFormat, GraphData } from "./protocol";
 import type { GraphMode } from "./view";
 
@@ -23,7 +24,10 @@ export class ModelCache {
   }
 }
 
-export function graphData(state: CatalogState, folder: string, cache: ModelCache): GraphData {
+/** What the graph shows for a catalogue state, before outgoingData() makes it what one webview needs. */
+export type GraphState = Omit<GraphData, "model" | "patch" | "revision"> & { readonly model?: GraphModel };
+
+export function graphData(state: CatalogState, folder: string, cache: ModelCache): GraphState {
   const refreshing = state.refreshing;
   if (state.catalog) {
     return {
@@ -71,17 +75,17 @@ export function graphData(state: CatalogState, folder: string, cache: ModelCache
  * `data` as one webview should get it: its model as the whole model the first time, then as a patch
  * against what `sender` last sent, or not at all when it did not change.
  */
-export function outgoingData(data: GraphData, sender: ModelSender): GraphData {
-  if (!data.model) {
+export function outgoingData(data: GraphState, sender: ModelSender): GraphData {
+  const { model, ...rest } = data;
+  if (!model) {
     // A webview told anything but `ready` drops its model: the next one must go whole.
     sender.reset();
-    return data;
+    return rest;
   }
-  const { model, ...rest } = data;
   const message = sender.next(model);
   switch (message.kind) {
     case "full":
-      return { ...rest, model: message.model, revision: message.revision };
+      return { ...rest, model: packModel(message.model), revision: message.revision };
     case "patch":
       return { ...rest, patch: message.patch, revision: message.revision };
     case "same":
@@ -132,15 +136,26 @@ export interface FileProblems {
   readonly warnings: number;
 }
 
+const pathIndexes = new WeakMap<CatalogDocument, ReadonlyMap<string, string>>();
+
+/** The node of each file, once per catalogue: every change of a problem looks here. */
+function nodesByPath(catalog: CatalogDocument, platform: NodeJS.Platform): ReadonlyMap<string, string> {
+  const known = pathIndexes.get(catalog);
+  if (known) return known;
+  const byPath = new Map<string, string>();
+  for (const object of catalog.objects)
+    if (object.file_path) byPath.set(pathKey(object.file_path, platform), objectNodeId(object));
+  pathIndexes.set(catalog, byPath);
+  return byPath;
+}
+
 /** Problem counts per node id, from the Problems panel's counts per file. */
 export function problemMap(
   catalog: CatalogDocument,
   files: readonly FileProblems[],
   platform: NodeJS.Platform,
 ): Record<string, NodeProblems> {
-  const byPath = new Map<string, string>();
-  for (const object of catalog.objects)
-    if (object.file_path) byPath.set(pathKey(object.file_path, platform), objectNodeId(object));
+  const byPath = nodesByPath(catalog, platform);
   const map: Record<string, NodeProblems> = {};
   for (const file of files) {
     const id = byPath.get(pathKey(file.file, platform));

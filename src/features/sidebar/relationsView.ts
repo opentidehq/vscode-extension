@@ -12,6 +12,7 @@ import {
 import type { FeatureContext } from "../../core/context";
 import { isObjectLanguage, objectSelector } from "../../core/lsp";
 import { type LineSource, linesOf } from "../../core/positions";
+import { setContext } from "./contextKeys";
 import type { Facts, Problem, ProblemSeverity } from "./details";
 import { debounce } from "./loader";
 import type { NodeRef, TreeNode } from "./node";
@@ -62,9 +63,6 @@ interface Shown {
   readonly folder: string;
   readonly uuid: string;
 }
-
-const setContext = (key: string, value: unknown) =>
-  void vscode.commands.executeCommand("setContext", key, value);
 
 /** A `{uuid, folder}` argument (the CodeLens, another feature). */
 function uuidArg(arg: unknown): Shown | undefined {

@@ -66,7 +66,8 @@ export function tokenizeYaml(code: string, embedded?: Embedded): Token[] {
       continue;
     }
     block = undefined;
-    const key = KEY.exec(line);
+    // KEY rereads a line it does not match from every space of it, so only a line with a key's colon gets there.
+    const key = /:(?:\s|$)/.test(line) ? KEY.exec(line) : null;
     if (key) {
       const rest = line.slice(key[0].length);
       if (/^\s*[|>][+-]?\d*\s*(?:#.*)?$/.test(rest)) block = indent;
