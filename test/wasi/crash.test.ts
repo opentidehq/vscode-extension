@@ -43,9 +43,11 @@ describe("a language server that keeps crashing", function () {
     try {
       for (let crash = 1; crash <= CRASH_CEILING; crash += 1) {
         const running = await waitFor(() => api.ctx.client.current, 45_000);
+        const seen = events.length;
         await running.sendNotification("exit").catch(() => undefined);
-        // The client has noticed: nothing answers until the restart (or the engine) does.
-        await waitFor(() => (api.ctx.client.current === undefined ? true : undefined), 15_000);
+        // The client has noticed: nothing answers until the restart (or the engine) does. Read from the events, as the
+        // engine can take over within 100 ms, between two looks at `current`.
+        await waitFor(() => events.slice(seen).find((event) => !event.up), 15_000);
         if (crash < CRASH_CEILING) await waitFor(() => api.ctx.client.current, 45_000);
       }
       // After the ceiling the engine runs, and says why it does.
