@@ -3592,7 +3592,7 @@
     "@vscode/codicons": "0.0.45",
     "@vscode/wasm-wasi": "1.0.1",
     "cytoscape": "3.35.1",
-    "effect": "4.2.1",
+    "effect": "4.2.2",
     "vscode-jsonrpc": "10.0.2",
     "vscode-languageclient": "12.0.0"
   },
